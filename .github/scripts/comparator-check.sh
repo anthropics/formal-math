@@ -13,16 +13,22 @@
 # Configurations checked, relative to the project directory:
 #     comparator*.json            (Palomar template layout: comparator.json next to the lakefile)
 #     comparator/config*.json     (a comparator/ directory of trusted statement files with per-topic configs)
+# or, when COMPARATOR_CONFIGS is set, the configurations it lists (separated by spaces).
 #
 # Tool pins default to those of the Palomar registry's verifier
 # (https://github.com/PalomarRegistry/PalomarSubmission, .github/workflows/submission.yml); lean4export is
 # taken at the release tag named after the project's Lean version unless LEAN4EXPORT_COMMIT is set.
 # This repository's addition: when a stable patch release (vX.Y.Z, Z > 0) has no tag of its own, the vX.Y.0
 # tag is taken and built with the project's toolchain; release candidates do not fall back.
+# A project may have pins of its own in .github/pins/<project>.env; they replace the defaults.
 set -euo pipefail
+
+# shellcheck source=/dev/null
+. "$(dirname "${BASH_SOURCE[0]}")/read-pins.sh"
 
 COMPARATOR_COMMIT="${COMPARATOR_COMMIT:-575674928e239f5bc452aab72d1dd7b0f1326494}"
 NANODA_COMMIT="${NANODA_COMMIT:-68d5ca9db226849b41a6fff59d796ff19d0a8840}"
+NANODA_REPO="${NANODA_REPO:-https://github.com/robsimmons/nanoda_lib.git}"
 LANDRUN_COMMIT="${LANDRUN_COMMIT:-811cfff51ceaf3d9843708aa6d22e9b84ccac8b4}"
 TOOLS_DIR="${TOOLS_DIR:-$HOME/.cache/lean-ci-tools}"
 LOG_DIR="${LOG_DIR:-$PWD/.lake/comparator-logs}"
@@ -54,6 +60,12 @@ fi
 shopt -s nullglob
 configs=(comparator*.json comparator/config*.json)
 shopt -u nullglob
+if [ -n "${COMPARATOR_CONFIGS:-}" ]; then
+  read -ra configs <<<"$COMPARATOR_CONFIGS"
+  for cfg in "${configs[@]}"; do
+    [ -f "$cfg" ] || die "no such comparator configuration: $cfg"
+  done
+fi
 [ "${#configs[@]}" -gt 0 ] || die "no comparator configuration found (comparator*.json or comparator/config*.json)"
 echo "project $(pwd), toolchain $toolchain, configurations: ${configs[*]}"
 
@@ -64,6 +76,7 @@ checkout_at() {  # <url> <dir> <commit>
     git clone --quiet --filter=blob:none "$1" "$2"
   fi
   if [ "$(git -C "$2" rev-parse HEAD)" != "$3" ]; then
+    git -C "$2" remote set-url origin "$1"
     git -C "$2" fetch --quiet --depth 1 origin "$3"
     git -C "$2" checkout --quiet --detach "$3"
   fi
@@ -87,7 +100,7 @@ fi
 lean4export_bin="$TOOLS_DIR/lean4export/.lake/build/bin/lean4export"
 
 echo "== nanoda_lib @ $NANODA_COMMIT"
-checkout_at https://github.com/robsimmons/nanoda_lib.git "$TOOLS_DIR/nanoda" "$NANODA_COMMIT"
+checkout_at "$NANODA_REPO" "$TOOLS_DIR/nanoda" "$NANODA_COMMIT"
 cargo build --release --locked --quiet --manifest-path "$TOOLS_DIR/nanoda/Cargo.toml"
 nanoda_bin="$TOOLS_DIR/nanoda/target/release/nanoda_bin"
 

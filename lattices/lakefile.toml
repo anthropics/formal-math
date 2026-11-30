@@ -1,0 +1,100 @@
+name = "lattices"
+version = "0.1.0"
+defaultTargets = [
+  "CryptoDefs",
+  "ConsistencyDefs",
+  "PaperDefs",
+  "PaperDetails",
+  "Challenge",
+  "Solution",
+  "CryptoMeta",
+  "Crypto",
+  "CryptoConsistency",
+  "QLStatement",
+  "QLMeta",
+  "QL",
+]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "d13f23b723b8a846827a245b89c10fc7d3f11612"
+
+# Trusted: the machine, problems and complexity classes. It imports Mathlib and Batteries alone.
+[[lean_lib]]
+name = "CryptoDefs"
+globs = ["CryptoDefs.*"]
+leanOptions = { warningAsError = true, maxHeartbeats = 50000 }
+
+# Trusted: Turing machines, circuits and the other textbook notions of which Challenge/Machine speaks.
+[[lean_lib]]
+name = "ConsistencyDefs"
+globs = ["ConsistencyDefs.*"]
+leanOptions = { warningAsError = true, maxHeartbeats = 50000 }
+
+# Trusted: the main theorems of the papers. It imports Mathlib and CryptoDefs.
+[[lean_lib]]
+name = "PaperDefs"
+globs = ["PaperDefs.*"]
+leanOptions = { warningAsError = true }
+
+# Trusted: further statements of the papers. It imports Mathlib, CryptoDefs and PaperDefs.
+[[lean_lib]]
+name = "PaperDetails"
+globs = ["PaperDetails.*"]
+leanOptions = { warningAsError = true }
+
+# Trusted: the statements, each with sorry in place of its proof, for the tool Comparator.
+[[lean_lib]]
+name = "Challenge"
+globs = ["Challenge.+"]
+
+# Untrusted: for each file of Challenge, a file of the same name that imports the proofs.
+[[lean_lib]]
+name = "Solution"
+globs = ["Solution.+"]
+
+# Untrusted: tactics that import Lean alone. They are compiled to native code, which the files above them run.
+[[lean_lib]]
+name = "CryptoMeta"
+srcDir = "proof"
+globs = ["CryptoMeta.*"]
+precompileModules = true
+leanOptions = { warningAsError = true, maxHeartbeats = 50000 }
+
+# Untrusted: the library on the machine.
+[[lean_lib]]
+name = "Crypto"
+srcDir = "proof"
+globs = ["Crypto.*"]
+leanOptions = { warningAsError = true, maxHeartbeats = 50000 }
+
+# The theorems that relate the machine to textbook notions.
+[[lean_lib]]
+name = "CryptoConsistency"
+srcDir = "proof"
+globs = ["CryptoConsistency.*"]
+leanOptions = { warningAsError = true, maxHeartbeats = 50000 }
+
+# The full statements, which also say that the programs are the printed algorithms. Comparator does not compare them.
+[[lean_lib]]
+name = "QLStatement"
+srcDir = "proof"
+globs = ["QLStatement.*"]
+
+# Untrusted: programs on terms that import Lean and CryptoMeta alone, compiled to native code in the same way.
+[[lean_lib]]
+name = "QLMeta"
+srcDir = "proof"
+globs = ["QLMeta.*"]
+precompileModules = true
+
+# Untrusted: the proofs.
+[[lean_lib]]
+name = "QL"
+srcDir = "proof"
+globs = ["QL.*"]

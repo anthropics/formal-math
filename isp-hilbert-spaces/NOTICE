@@ -1,0 +1,47 @@
+isp-hilbert-spaces: a Lean 4 formalization of "A counterexample to the invariant subspace problem on l^2"
+Copyright 2026 Anthropic, PBC
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The comments of the Lean files and the documents of this product quote statements and sentences of the paper named
+above, which lies in this folder as paper.pdf with its LaTeX source paper.tex. The paper is included under the Apache
+License, Version 2.0.
+
+This product depends on, but does not include, Lean 4 (https://github.com/leanprover/lean4) and
+mathlib4 with its standard dependency set, fetched by the build tool from their public repositories at the
+revisions pinned in lake-manifest.json: batteries, aesop, Qq, ProofWidgets4, import-graph, LeanSearchClient and
+plausible are released under the Apache License, Version 2.0; Cli (leanprover/lean4-cli) is released under the
+MIT License (Copyright (c) 2021 mhuisi). None of these dependencies is included in this product, apart from
+the short proofs listed below.
+
+The following short proofs track proofs in mathlib4 (https://github.com/leanprover-community/mathlib4), which is
+released under the Apache License, Version 2.0. Each carries the same credit in a comment at its place in the source,
+and each mathlib4 file is named here with the notice it carries:
+  - Minimal/Lemma2Split.lean: the proof of norm_mul_le_of_le tracks that of norm_mul_le_of_le in
+    Mathlib/Analysis/Normed/Ring/Basic.lean:
+      Copyright (c) 2018 Patrick Massot. All rights reserved.
+      Released under Apache 2.0 license as described in the file LICENSE.
+      Authors: Patrick Massot, Johannes Hölzl
+  - Minimal/Slots.lean: the proof of le_of_sq_le tracks that of le_of_sq_le_sq in Mathlib/Algebra/Order/Ring/Abs.lean:
+      Copyright (c) 2016 Jeremy Avigad. All rights reserved.
+      Released under Apache 2.0 license as described in the file LICENSE.
+      Authors: Jeremy Avigad, Leonardo de Moura, Mario Carneiro
+  - Minimal/Lemma1.lean: the proof of descPochhammer_smeval_eq_prod tracks two proofs: its statement and induction
+    track descPochhammer_eval_eq_prod_range in Mathlib/RingTheory/Polynomial/Pochhammer.lean:
+      Copyright (c) 2020 Kim Morrison. All rights reserved.
+      Released under Apache 2.0 license as described in the file LICENSE.
+      Authors: Kim Morrison
+    and its smeval rewrites track Polynomial.descPochhammer_smeval_eq_descFactorial in
+    Mathlib/RingTheory/Binomial.lean:
+      Copyright (c) 2023 Scott Carnahan. All rights reserved.
+      Released under Apache 2.0 license as described in the file LICENSE.
+      Authors: Scott Carnahan
+  - Minimal/Limit.lean and Minimal/Main.lean: in Limit.lean, the proof of embed_e_orthonormal tracks that of
+    HilbertBasis.orthonormal, and the proof of embed_single tracks the lp.single_smul step in that of
+    HilbertBasis.hasSum_repr_symm; in Main.lean, the density step in the proof of ℓ2_separable tracks the proof of
+    HilbertBasis.dense_span and the lp.hasSum_single and lp.single_smul steps in that of
+    HilbertBasis.hasSum_repr_symm, and the orthonormality step in the proof of ℓ2_not_finiteDimensional tracks the
+    proof of HilbertBasis.orthonormal; all in Mathlib/Analysis/InnerProductSpace/l2Space.lean:
+      Copyright (c) 2022 Heather Macbeth. All rights reserved.
+      Released under Apache 2.0 license as described in the file LICENSE.
+      Authors: Heather Macbeth

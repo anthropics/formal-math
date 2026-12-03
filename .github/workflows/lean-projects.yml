@@ -129,8 +129,11 @@ jobs:
           elif $all; then
             selected=("${projects[@]}")
           elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            # Manual run with an explicit list: keep the names that are projects.
+            # Keep each named project once, in the requested order.
             for want in $DISPATCH_PROJECTS; do
+              if grep -qxF -- "$want" <<<"$(printf '%s\n' "${selected[@]}")"; then
+                continue
+              fi
               for p in "${projects[@]}"; do
                 if [ "$want" = "$p" ]; then selected+=("$p"); fi
               done

@@ -54,6 +54,7 @@ lemma centers_far (h : Adm freq δ) {t t' : ι} (htt : t ≠ t') :
   rw [abs_sub_comm] at h2
   rcases le_total (δ t) (δ t') with hd | hd <;> linarith
 
+omit [Fintype ι] [DecidableEq ι] in
 /-- The intervals are pairwise disjoint. -/
 lemma itv_disjoint (h : Adm freq δ) :
     Set.univ.PairwiseDisjoint (fun t : ι => Adm.itv (freq := freq) (δ := δ) t) := by
@@ -86,62 +87,25 @@ lemma abs_le_of_mem_itv (h : Adm freq δ) {s t : ι} (hts : t ≠ s) {u : ℝ}
     rw [abs_sub_comm u (freq s)]
     linarith
 
-/-- Closed-form tail integrals: `∫_{Icc a b} (u−c)⁻² du = (a−c)⁻¹ − (b−c)⁻¹` for `c ∉ [a,b]`. -/
-lemma integral_inv_sq_Icc {a b c : ℝ} (hab : a ≤ b) (hc : c < a ∨ b < c) :
-    ∫ u in Set.Icc a b, ((u - c) ^ 2)⁻¹ = (a - c)⁻¹ - (b - c)⁻¹ := by
-  have h0 : (0:ℝ) ∉ Set.uIcc (a - c) (b - c) := by
-    rw [Set.mem_uIcc]
-    rcases hc with hc | hc
-    · push Not; constructor <;> intro <;> nlinarith
-    · push Not; constructor <;> intro <;> nlinarith
+/-- Closed-form tail integral: `∫_{Icc a b} (u−c)^{-2m} du = ((a−c)^{-(2m-1)} − (b−c)^{-(2m-1)})/(2m-1)`
+for `m ≥ 1` and `c ∉ [a,b]`. -/
+lemma integral_inv_even_pow_Icc {a b c : ℝ} (hab : a ≤ b) (hc : c < a ∨ b < c) {m : ℕ} (hm : 0 < m) :
+    ∫ u in Set.Icc a b, ((u - c) ^ (2 * m))⁻¹
+      = ((a - c) ^ (2 * m - 1))⁻¹ / (2 * m - 1 : ℝ) - ((b - c) ^ (2 * m - 1))⁻¹ / (2 * m - 1 : ℝ) := by
+  have h0 : (0 : ℝ) ∉ Set.uIcc (a - c) (b - c) := by
+    rw [Set.mem_uIcc]; rcases hc with hc | hc <;> (push Not; constructor <;> intro <;> linarith)
   rw [MeasureTheory.integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hab]
-  have e1 : ∀ u : ℝ, ((u - c) ^ 2)⁻¹ = (u - c) ^ (-2 : ℤ) := by
-    intro u; rw [zpow_neg]; norm_cast
+  have e1 : ∀ u : ℝ, ((u - c) ^ (2 * m))⁻¹ = (u - c) ^ (-(2 * m : ℤ)) := fun u => by
+    rw [zpow_neg]; norm_cast
   simp_rw [e1]
-  rw [intervalIntegral.integral_comp_sub_right (fun x => x ^ (-2:ℤ)) c,
-    integral_zpow (Or.inr ⟨by norm_num, h0⟩)]
-  norm_num [zpow_neg]
+  have hne : (-(2 * m : ℤ)) ≠ -1 := by omega
+  rw [intervalIntegral.integral_comp_sub_right (fun x => x ^ (-(2 * m : ℤ))) c,
+    integral_zpow (Or.inr ⟨hne, h0⟩)]
+  have hexp : (-(2 * m : ℤ) + 1) = -((2 * m - 1 : ℕ) : ℤ) := by omega
+  rw [hexp, zpow_neg, zpow_neg, zpow_natCast, zpow_natCast,
+    show (((-(2 * (m : ℤ)) : ℤ) : ℝ) + 1) = -(2 * (m : ℝ) - 1) by push_cast; ring,
+    div_neg]
   ring
-
-/-- `∫_{Icc a b} (u−c)⁻⁴ du = ((a−c)⁻³ − (b−c)⁻³)/3` for `c ∉ [a,b]`. -/
-lemma integral_inv_four_Icc {a b c : ℝ} (hab : a ≤ b) (hc : c < a ∨ b < c) :
-    ∫ u in Set.Icc a b, ((u - c) ^ 4)⁻¹ = ((a - c) ^ (3:ℕ))⁻¹ / 3 - ((b - c) ^ (3:ℕ))⁻¹ / 3 := by
-  have h0 : (0:ℝ) ∉ Set.uIcc (a - c) (b - c) := by
-    rw [Set.mem_uIcc]
-    rcases hc with hc | hc
-    · push Not; constructor <;> intro <;> nlinarith
-    · push Not; constructor <;> intro <;> nlinarith
-  rw [MeasureTheory.integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hab]
-  have e1 : ∀ u : ℝ, ((u - c) ^ 4)⁻¹ = (u - c) ^ (-4 : ℤ) := by
-    intro u; rw [zpow_neg]; norm_cast
-  simp_rw [e1]
-  rw [intervalIntegral.integral_comp_sub_right (fun x => x ^ (-4:ℤ)) c,
-    integral_zpow (Or.inr ⟨by norm_num, h0⟩)]
-  norm_num [zpow_neg]
-  norm_cast
-  push_cast
-  set A := ((b - c) ^ (3:ℕ))⁻¹
-  set B := ((a - c) ^ (3:ℕ))⁻¹
-  linarith
-
-omit [Fintype ι] [DecidableEq ι] in
-/-- Closed-interval version of the membership bounds (for use on closures `J t`). -/
-lemma abs_bounds_closed (h : Adm freq δ) {s t : ι} (hts : t ≠ s) {u : ℝ}
-    (hut : |u - freq t| ≤ δ t / 2) :
-    |freq s - u| ≤ 3 / 2 * |freq s - freq t| ∧ δ s / 2 ≤ |u - freq s| := by
-  have hst : δ t ≤ |freq s - freq t| := by rw [abs_sub_comm]; exact h.le t s hts
-  have hss : δ s ≤ |freq s - freq t| := h.le s t (Ne.symm hts)
-  constructor
-  · calc |freq s - u| = |(freq s - freq t) + (freq t - u)| := by ring_nf
-      _ ≤ |freq s - freq t| + |freq t - u| := abs_add_le _ _
-      _ = |freq s - freq t| + |u - freq t| := by rw [abs_sub_comm (freq t) u]
-      _ ≤ |freq s - freq t| + δ t / 2 := by linarith
-      _ ≤ 3 / 2 * |freq s - freq t| := by linarith
-  · have key : |freq s - freq t| ≤ |freq s - u| + |u - freq t| := by
-      calc |freq s - freq t| = |(freq s - u) + (u - freq t)| := by ring_nf
-        _ ≤ |freq s - u| + |u - freq t| := abs_add_le _ _
-    rw [abs_sub_comm u (freq s)]
-    linarith
 
 section MainSpacing
 variable (h : Adm freq δ) (s : ι)
@@ -150,300 +114,132 @@ variable (h : Adm freq δ) (s : ι)
 private def window (freq δ : ι → ℝ) (s : ι) (R : ℝ) : Set ℝ :=
   Set.Icc (freq s - R) (freq s - δ s / 2) ∪ Set.Icc (freq s + δ s / 2) (freq s + R)
 
+omit [Fintype ι] [DecidableEq ι] in
 private lemma mem_window (h : Adm freq δ) {s t : ι} (hts : t ≠ s) {R : ℝ}
     (hR : 3 / 2 * |freq s - freq t| ≤ R) {u : ℝ}
     (hu : u ∈ Adm.itv (freq := freq) (δ := δ) t) : u ∈ window freq δ s R := by
   have hb := h.abs_le_of_mem_itv hts hu
-  have h1 : |u - freq s| ≤ R := by
-    rw [abs_sub_comm]; exact hb.1.trans hR
+  have h1 : |u - freq s| ≤ R := by rw [abs_sub_comm]; exact hb.1.trans hR
   rcases le_total u (freq s) with hle | hle
   · left
-    rw [abs_of_nonpos (by linarith : u - freq s ≤ 0)] at h1
-    rw [abs_of_nonpos (by linarith : u - freq s ≤ 0)] at hb
+    rw [abs_of_nonpos (by linarith : u - freq s ≤ 0)] at h1 hb
     exact ⟨by linarith, by linarith [hb.2]⟩
   · right
-    rw [abs_of_nonneg (by linarith : 0 ≤ u - freq s)] at h1
-    rw [abs_of_nonneg (by linarith : 0 ≤ u - freq s)] at hb
+    rw [abs_of_nonneg (by linarith : 0 ≤ u - freq s)] at h1 hb
     exact ⟨by linarith [hb.2], by linarith⟩
 
 omit [Fintype ι] [DecidableEq ι] in
-private lemma window_integrable {s : ι} {R : ℝ} (hδs : 0 < δ s) {k : ℕ} (_hk : k ≠ 0) :
+private lemma window_integrable {s : ι} {R : ℝ} (hδs : 0 < δ s) {k : ℕ} :
     MeasureTheory.IntegrableOn (fun u => ((u - freq s) ^ k)⁻¹) (window freq δ s R) := by
-  have hcompact : IsCompact (window freq δ s R) := (isCompact_Icc).union isCompact_Icc
-  refine ContinuousOn.integrableOn_compact hcompact ?_
-  have hne : ∀ u ∈ window freq δ s R, (u - freq s) ^ k ≠ 0 := by
-    intro u hu
-    apply pow_ne_zero
-    rcases hu with hu | hu
-    · simp only [Set.mem_Icc] at hu; intro hh; nlinarith [hu.2]
-    · simp only [Set.mem_Icc] at hu; intro hh; nlinarith [hu.1]
-  exact ((continuous_sub_right (freq s)).pow k).continuousOn.inv₀ hne
+  refine ContinuousOn.integrableOn_compact (isCompact_Icc.union isCompact_Icc)
+    (((continuous_sub_right (freq s)).pow k).continuousOn.inv₀ fun u hu => pow_ne_zero k ?_)
+  rcases hu with hu | hu <;> (simp only [Set.mem_Icc] at hu; intro hh; linarith)
+
+/-- **Unified even-power spacing lemma** (`σ = 2m`, `m ≥ 1`):
+`Σ_{t≠s} δ t / (freq s − freq t)^{2m} ≤ 3^{2m} / ((2m − 1) · (δ s)^{2m − 1})`. -/
+theorem spacing_even_pow (h : Adm freq δ) (s : ι) (m : ℕ) (hm : 0 < m) :
+    ∑ t ∈ Finset.univ.erase s, δ t / (freq s - freq t) ^ (2 * m)
+      ≤ 3 ^ (2 * m) / ((2 * m - 1 : ℝ) * δ s ^ (2 * m - 1)) := by
+  classical
+  have hδs := h.pos s
+  have hm1 : (0 : ℝ) < 2 * m - 1 := by
+    have : (1 : ℝ) ≤ m := by exact_mod_cast hm
+    linarith
+  rcases Finset.eq_empty_or_nonempty (Finset.univ.erase s) with he | ⟨t₀, ht₀⟩
+  · rw [he, Finset.sum_empty]; positivity
+  set g : ℝ → ℝ := fun u => ((u - freq s) ^ (2 * m))⁻¹
+  set M : ℝ := Finset.univ.sup' ⟨s, Finset.mem_univ s⟩ (fun t => |freq s - freq t|)
+  set R : ℝ := 3 / 2 * M + 1 with hR
+  have hMle : ∀ t : ι, |freq s - freq t| ≤ M := fun t =>
+    Finset.le_sup' (fun r => |freq s - freq r|) (Finset.mem_univ t)
+  have hδM : δ s ≤ M := (h.le s t₀ (Finset.ne_of_mem_erase ht₀).symm).trans (hMle t₀)
+  have hRδ : δ s / 2 ≤ R := by linarith
+  have hintW : MeasureTheory.IntegrableOn g (window freq δ s R) :=
+    window_integrable (freq := freq) (δ := δ) hδs
+  have hsub : ∀ t ∈ Finset.univ.erase s, Adm.itv (freq := freq) (δ := δ) t ⊆ window freq δ s R :=
+    fun t ht _ hu => mem_window h (Finset.ne_of_mem_erase ht) (by linarith [hMle t]) hu
+  have heven : ∀ x : ℝ, x ^ (2 * m) = |x| ^ (2 * m) := fun x => by
+    rw [pow_mul, pow_mul, sq_abs]
+  have hper : ∀ t ∈ Finset.univ.erase s, δ t / (freq s - freq t) ^ (2 * m)
+      ≤ (3 / 2 : ℝ) ^ (2 * m) * ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u := by
+    intro t ht
+    have hts : t ≠ s := Finset.ne_of_mem_erase ht
+    have hfst : 0 < |freq s - freq t| := abs_pos.2 (sub_ne_zero.2 fun hh => hts (h.inj hh.symm))
+    have hδt := h.pos t
+    have hlow : ∀ u ∈ Adm.itv (freq := freq) (δ := δ) t,
+        ((3 / 2 : ℝ) ^ (2 * m) * (freq s - freq t) ^ (2 * m))⁻¹ ≤ g u := by
+      intro u hu
+      have hb := h.abs_le_of_mem_itv hts hu
+      have hu0 : 0 < |u - freq s| := lt_of_lt_of_le (by linarith) hb.2
+      have hpow : (u - freq s) ^ (2 * m) ≤ (3 / 2 : ℝ) ^ (2 * m) * (freq s - freq t) ^ (2 * m) := by
+        rw [heven (u - freq s), heven (freq s - freq t), ← mul_pow, abs_sub_comm u]
+        exact pow_le_pow_left₀ (abs_nonneg _) hb.1 (2 * m)
+      exact (inv_le_inv₀ (mul_pos (by positivity) (by rw [heven]; positivity))
+        (by rw [heven]; positivity)).2 hpow
+    have h1 := MeasureTheory.setIntegral_mono_on
+      (MeasureTheory.integrableOn_const (by simp [Adm.itv]))
+      (hintW.mono_set (hsub t ht)) measurableSet_Ioo hlow
+    have hvol : (volume (Adm.itv (freq := freq) (δ := δ) t)).toReal = δ t := by
+      rw [Adm.itv, Real.volume_Ioo, ENNReal.toReal_ofReal (by linarith)]; ring
+    rw [MeasureTheory.setIntegral_const, smul_eq_mul, MeasureTheory.measureReal_def, hvol] at h1
+    calc δ t / (freq s - freq t) ^ (2 * m)
+        = (3 / 2 : ℝ) ^ (2 * m) * (δ t * ((3 / 2 : ℝ) ^ (2 * m) * (freq s - freq t) ^ (2 * m))⁻¹) := by
+          field_simp
+      _ ≤ (3 / 2 : ℝ) ^ (2 * m) * ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u := by gcongr
+  have hsum : ∑ t ∈ Finset.univ.erase s, ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u
+      = ∫ u in ⋃ t ∈ Finset.univ.erase s, Adm.itv (freq := freq) (δ := δ) t, g u :=
+    (MeasureTheory.integral_biUnion_finset (Finset.univ.erase s) (fun _ _ => measurableSet_Ioo)
+      (h.itv_disjoint.subset (Set.subset_univ _)) (fun t ht => hintW.mono_set (hsub t ht))).symm
+  have hUmono : ∫ u in ⋃ t ∈ Finset.univ.erase s, Adm.itv (freq := freq) (δ := δ) t, g u
+      ≤ ∫ u in window freq δ s R, g u :=
+    MeasureTheory.setIntegral_mono_set hintW
+      (Filter.Eventually.of_forall fun u => by simp only [g]; rw [heven]; positivity)
+      (Filter.Eventually.of_forall (Set.iUnion₂_subset hsub))
+  have hwindow : ∫ u in window freq δ s R, g u
+      ≤ 2 * ((δ s / 2) ^ (2 * m - 1))⁻¹ / (2 * m - 1 : ℝ) := by
+    have hd : Disjoint (Set.Icc (freq s - R) (freq s - δ s / 2))
+        (Set.Icc (freq s + δ s / 2) (freq s + R)) := by
+      rw [Set.disjoint_left]; intro u hu hu'; simp only [Set.mem_Icc] at hu hu'; linarith
+    rw [window, MeasureTheory.setIntegral_union hd measurableSet_Icc
+      (hintW.mono_set Set.subset_union_left) (hintW.mono_set Set.subset_union_right)]
+    have hodd : Odd (2 * m - 1) := ⟨m - 1, by omega⟩
+    have hleft : ∫ u in Set.Icc (freq s - R) (freq s - δ s / 2), g u
+        = ((δ s / 2) ^ (2 * m - 1))⁻¹ / (2 * m - 1 : ℝ) - (R ^ (2 * m - 1))⁻¹ / (2 * m - 1 : ℝ) := by
+      rw [integral_inv_even_pow_Icc (by linarith) (Or.inr (by linarith)) hm,
+        show freq s - R - freq s = -R by ring, show freq s - δ s / 2 - freq s = -(δ s / 2) by ring,
+        hodd.neg_pow, hodd.neg_pow, inv_neg, inv_neg]
+      ring
+    have hright : ∫ u in Set.Icc (freq s + δ s / 2) (freq s + R), g u
+        = ((δ s / 2) ^ (2 * m - 1))⁻¹ / (2 * m - 1 : ℝ) - (R ^ (2 * m - 1))⁻¹ / (2 * m - 1 : ℝ) := by
+      rw [integral_inv_even_pow_Icc (by linarith) (Or.inl (by linarith)) hm,
+        show freq s + δ s / 2 - freq s = δ s / 2 by ring, show freq s + R - freq s = R by ring]
+    rw [hleft, hright]
+    have hR0 : 0 < R := by linarith
+    have : 0 < (R ^ (2 * m - 1))⁻¹ / (2 * m - 1 : ℝ) := by positivity
+    linarith [show 2 * ((δ s / 2) ^ (2 * m - 1))⁻¹ / (2 * m - 1 : ℝ)
+      = ((δ s / 2) ^ (2 * m - 1))⁻¹ / (2 * m - 1 : ℝ) + ((δ s / 2) ^ (2 * m - 1))⁻¹ / (2 * m - 1 : ℝ) by ring]
+  calc ∑ t ∈ Finset.univ.erase s, δ t / (freq s - freq t) ^ (2 * m)
+      ≤ (3 / 2 : ℝ) ^ (2 * m) * ∑ t ∈ Finset.univ.erase s, ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u := by
+        rw [Finset.mul_sum]; exact Finset.sum_le_sum hper
+    _ ≤ (3 / 2 : ℝ) ^ (2 * m) * (2 * ((δ s / 2) ^ (2 * m - 1))⁻¹ / (2 * m - 1 : ℝ)) := by
+        rw [hsum]; exact mul_le_mul_of_nonneg_left (hUmono.trans hwindow) (by positivity)
+    _ = 3 ^ (2 * m) / ((2 * m - 1 : ℝ) * δ s ^ (2 * m - 1)) := by
+        have h2p : (2 : ℝ) ^ (2 * m) = 2 * 2 ^ (2 * m - 1) := by
+          rw [← pow_succ', Nat.sub_add_cancel (by omega)]
+        rw [div_pow, div_pow, inv_div, h2p]
+        field_simp
 
 /-- **Spacing lemma, σ = 2**: `Σ_{t≠s} δ t/(freq s − freq t)² ≤ 9/δ s`. -/
 theorem spacing_sq (h : Adm freq δ) (s : ι) :
-    ∑ t ∈ Finset.univ.erase s, δ t / (freq s - freq t) ^ 2 ≤ 9 / δ s := by
-  classical
-  have hδs := h.pos s
-  rcases Finset.eq_empty_or_nonempty (Finset.univ.erase s) with he | hne
-  · rw [he, Finset.sum_empty]; positivity
-  obtain ⟨t₀, ht₀⟩ := hne
-  set g : ℝ → ℝ := fun u => ((u - freq s) ^ 2)⁻¹ with hg
-  set M : ℝ := Finset.univ.sup' ⟨s, Finset.mem_univ s⟩ (fun t => |freq s - freq t|) with hM
-  set R : ℝ := 3 / 2 * M + 1 with hR
-  have hMle : ∀ t : ι, |freq s - freq t| ≤ M := fun t =>
-    Finset.le_sup' (fun r => |freq s - freq r|) (Finset.mem_univ t)
-  have hM0 : 0 ≤ M := le_trans (abs_nonneg _) (hMle s)
-  have hδM : δ s ≤ M := (h.le s t₀ (Finset.ne_of_mem_erase ht₀).symm).trans (hMle t₀)
-  have hRδ : δ s / 2 ≤ R := by linarith
-  -- integrability on the window
-  have hintW : MeasureTheory.IntegrableOn g (window freq δ s R) :=
-    window_integrable (freq := freq) (δ := δ) hδs two_ne_zero
-  -- each interval sits in the window
-  have hsub : ∀ t ∈ Finset.univ.erase s, Adm.itv (freq := freq) (δ := δ) t ⊆ window freq δ s R := by
-    intro t ht u hu
-    exact mem_window h (Finset.ne_of_mem_erase ht) (by linarith [hMle t]) hu
-  -- per-term comparison
-  have hper : ∀ t ∈ Finset.univ.erase s, δ t / (freq s - freq t) ^ 2
-      ≤ 9 / 4 * ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u := by
-    intro t ht
-    have hts : t ≠ s := Finset.ne_of_mem_erase ht
-    have hfst : (freq s - freq t) ≠ 0 := sub_ne_zero.2 fun hh => hts (h.inj hh.symm)
-    have hpos2 : 0 < (freq s - freq t) ^ 2 := pow_two_pos_of_ne_zero hfst
-    have hδt := h.pos t
-    have hlow : ∀ u ∈ Adm.itv (freq := freq) (δ := δ) t,
-        (9 / 4 * (freq s - freq t) ^ 2)⁻¹ ≤ g u := by
-      intro u hu
-      have hb := h.abs_le_of_mem_itv hts hu
-      have hu0 : 0 < |u - freq s| := lt_of_lt_of_le (by linarith) hb.2
-      have hsq : (u - freq s) ^ 2 ≤ 9 / 4 * (freq s - freq t) ^ 2 := by
-        have h1 : |u - freq s| ≤ 3 / 2 * |freq s - freq t| := by
-          rw [abs_sub_comm]; exact hb.1
-        calc (u - freq s) ^ 2 = |u - freq s| ^ 2 := (sq_abs _).symm
-          _ ≤ (3 / 2 * |freq s - freq t|) ^ 2 := by gcongr
-          _ = 9 / 4 * |freq s - freq t| ^ 2 := by ring
-          _ = 9 / 4 * (freq s - freq t) ^ 2 := by rw [sq_abs]
-      have hupos : 0 < (u - freq s) ^ 2 := pow_two_pos_of_ne_zero (abs_pos.1 hu0)
-      show _ ≤ ((u - freq s) ^ 2)⁻¹
-      exact (inv_le_inv₀ (by positivity) hupos).2 hsq
-    have hintT : MeasureTheory.IntegrableOn g (Adm.itv (freq := freq) (δ := δ) t) :=
-      hintW.mono_set (hsub t ht)
-    have h1 : ∫ _u in Adm.itv (freq := freq) (δ := δ) t, (9 / 4 * (freq s - freq t) ^ 2)⁻¹
-        ≤ ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u := by
-      apply MeasureTheory.setIntegral_mono_on
-      · exact MeasureTheory.integrableOn_const (by simp [Adm.itv])
-      · exact hintT
-      · exact measurableSet_Ioo
-      · exact hlow
-    rw [MeasureTheory.setIntegral_const, smul_eq_mul] at h1
-    have hvol : (volume (Adm.itv (freq := freq) (δ := δ) t)).toReal = δ t := by
-      rw [Adm.itv, Real.volume_Ioo, ENNReal.toReal_ofReal (by linarith)]
-      ring
-    rw [MeasureTheory.measureReal_def, hvol] at h1
-    calc δ t / (freq s - freq t) ^ 2
-        = 9 / 4 * (δ t * (9 / 4 * (freq s - freq t) ^ 2)⁻¹) := by
-          field_simp
-      _ ≤ 9 / 4 * ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u := by
-          gcongr
-  -- sum the comparisons, merge the disjoint intervals, pass to the window
-  have hdisj : (↑(Finset.univ.erase s) : Set ι).PairwiseDisjoint
-      (fun t => Adm.itv (freq := freq) (δ := δ) t) :=
-    (h.itv_disjoint).subset (Set.subset_univ _)
-  have hsum : ∑ t ∈ Finset.univ.erase s, ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u
-      = ∫ u in ⋃ t ∈ Finset.univ.erase s, Adm.itv (freq := freq) (δ := δ) t, g u := by
-    rw [MeasureTheory.integral_biUnion_finset]
-    · exact fun t _ => measurableSet_Ioo
-    · exact hdisj
-    · exact fun t ht => hintW.mono_set (hsub t ht)
-  have hUsub : (⋃ t ∈ Finset.univ.erase s, Adm.itv (freq := freq) (δ := δ) t)
-      ⊆ window freq δ s R := by
-    simp only [Set.iUnion_subset_iff]
-    exact fun t ht => hsub t ht
-  have hUmono : ∫ u in ⋃ t ∈ Finset.univ.erase s, Adm.itv (freq := freq) (δ := δ) t, g u
-      ≤ ∫ u in window freq δ s R, g u := by
-    apply MeasureTheory.setIntegral_mono_set hintW
-    · exact Filter.Eventually.of_forall fun u => by positivity
-    · exact Filter.Eventually.of_forall hUsub
-  -- evaluate the window integral
-  have hwindow : ∫ u in window freq δ s R, g u ≤ 4 / δ s := by
-    have hd : Disjoint (Set.Icc (freq s - R) (freq s - δ s / 2))
-        (Set.Icc (freq s + δ s / 2) (freq s + R)) := by
-      rw [Set.disjoint_left]
-      intro u hu hu'
-      simp only [Set.mem_Icc] at hu hu'
-      linarith [hu.2, hu'.1]
-    have hil : MeasureTheory.IntegrableOn g (Set.Icc (freq s - R) (freq s - δ s / 2)) :=
-      hintW.mono_set Set.subset_union_left
-    have hir : MeasureTheory.IntegrableOn g (Set.Icc (freq s + δ s / 2) (freq s + R)) :=
-      hintW.mono_set Set.subset_union_right
-    rw [window, MeasureTheory.setIntegral_union hd measurableSet_Icc hil hir]
-    have hleft : ∫ u in Set.Icc (freq s - R) (freq s - δ s / 2), g u
-        = (- R)⁻¹ + (δ s / 2)⁻¹ := by
-      rw [hg]
-      rw [integral_inv_sq_Icc (by linarith) (Or.inr (by linarith))]
-      have e1 : freq s - R - freq s = -R := by ring
-      have e2 : freq s - δ s / 2 - freq s = -(δ s / 2) := by ring
-      rw [e1, e2]
-      rw [inv_neg]
-      ring
-    have hright : ∫ u in Set.Icc (freq s + δ s / 2) (freq s + R), g u
-        = (δ s / 2)⁻¹ - R⁻¹ := by
-      rw [hg]
-      rw [integral_inv_sq_Icc (by linarith) (Or.inl (by linarith))]
-      have e1 : freq s + δ s / 2 - freq s = δ s / 2 := by ring
-      have e2 : freq s + R - freq s = R := by ring
-      rw [e1, e2]
-    rw [hleft, hright]
-    have hR0 : 0 < R := by linarith
-    have : (δ s / 2)⁻¹ = 2 / δ s := by field_simp
-    rw [this, inv_neg]
-    have hRi : 0 < R⁻¹ := by positivity
-    have h4 : 4 / δ s = 2 / δ s + 2 / δ s := by ring
-    linarith
-  -- assemble
-  calc ∑ t ∈ Finset.univ.erase s, δ t / (freq s - freq t) ^ 2
-      ≤ ∑ t ∈ Finset.univ.erase s, 9 / 4 * ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u :=
-        Finset.sum_le_sum hper
-    _ = 9 / 4 * ∑ t ∈ Finset.univ.erase s, ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u := by
-        rw [Finset.mul_sum]
-    _ = 9 / 4 * ∫ u in ⋃ t ∈ Finset.univ.erase s, Adm.itv (freq := freq) (δ := δ) t, g u := by
-        rw [hsum]
-    _ ≤ 9 / 4 * (4 / δ s) := by
-        have := hUmono.trans hwindow
-        gcongr
-    _ = 9 / δ s := by field_simp
-
-end MainSpacing
-
+    ∑ t ∈ Finset.univ.erase s, δ t / (freq s - freq t) ^ 2 ≤ 9 / δ s :=
+  (h.spacing_even_pow s 1 one_pos).trans_eq (by norm_num)
 
 /-- **Spacing lemma, σ = 4**: `Σ_{t≠s} δ t/(freq s − freq t)⁴ ≤ 27/(δ s)³`. -/
 theorem spacing_four (h : Adm freq δ) (s : ι) :
-    ∑ t ∈ Finset.univ.erase s, δ t / (freq s - freq t) ^ 4 ≤ 27 / δ s ^ 3 := by
-  classical
-  have hδs := h.pos s
-  rcases Finset.eq_empty_or_nonempty (Finset.univ.erase s) with he | hne
-  · rw [he, Finset.sum_empty]; positivity
-  obtain ⟨t₀, ht₀⟩ := hne
-  set g : ℝ → ℝ := fun u => ((u - freq s) ^ 4)⁻¹ with hg
-  set M : ℝ := Finset.univ.sup' ⟨s, Finset.mem_univ s⟩ (fun t => |freq s - freq t|) with hM
-  set R : ℝ := 3 / 2 * M + 1 with hR
-  have hMle : ∀ t : ι, |freq s - freq t| ≤ M := fun t =>
-    Finset.le_sup' (fun r => |freq s - freq r|) (Finset.mem_univ t)
-  have hM0 : 0 ≤ M := le_trans (abs_nonneg _) (hMle s)
-  have hδM : δ s ≤ M := (h.le s t₀ (Finset.ne_of_mem_erase ht₀).symm).trans (hMle t₀)
-  have hRδ : δ s / 2 ≤ R := by linarith
-  have hintW : MeasureTheory.IntegrableOn g (window freq δ s R) :=
-    window_integrable (freq := freq) (δ := δ) hδs four_ne_zero
-  have hsub : ∀ t ∈ Finset.univ.erase s, Adm.itv (freq := freq) (δ := δ) t ⊆ window freq δ s R := by
-    intro t ht u hu
-    exact mem_window h (Finset.ne_of_mem_erase ht) (by linarith [hMle t]) hu
-  have hper : ∀ t ∈ Finset.univ.erase s, δ t / (freq s - freq t) ^ 4
-      ≤ 81 / 16 * ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u := by
-    intro t ht
-    have hts : t ≠ s := Finset.ne_of_mem_erase ht
-    have hfst : (freq s - freq t) ≠ 0 := sub_ne_zero.2 fun hh => hts (h.inj hh.symm)
-    have hpos4 : 0 < (freq s - freq t) ^ 4 := by positivity
-    have hδt := h.pos t
-    have hlow : ∀ u ∈ Adm.itv (freq := freq) (δ := δ) t,
-        (81 / 16 * (freq s - freq t) ^ 4)⁻¹ ≤ g u := by
-      intro u hu
-      have hb := h.abs_le_of_mem_itv hts hu
-      have hu0 : 0 < |u - freq s| := lt_of_lt_of_le (by linarith) hb.2
-      have hsq : (u - freq s) ^ 4 ≤ 81 / 16 * (freq s - freq t) ^ 4 := by
-        have h1 : |u - freq s| ≤ 3 / 2 * |freq s - freq t| := by
-          rw [abs_sub_comm]; exact hb.1
-        calc (u - freq s) ^ 4 = |u - freq s| ^ 4 := by rw [← abs_pow, abs_of_nonneg (by positivity)]
-          _ ≤ (3 / 2 * |freq s - freq t|) ^ 4 := by gcongr
-          _ = 81 / 16 * |freq s - freq t| ^ 4 := by ring
-          _ = 81 / 16 * (freq s - freq t) ^ 4 := by rw [← abs_pow, abs_of_nonneg (by positivity)]
-      have hupos : 0 < (u - freq s) ^ 4 := by
-        have := abs_pos.1 hu0; positivity
-      show _ ≤ ((u - freq s) ^ 4)⁻¹
-      exact (inv_le_inv₀ (by positivity) hupos).2 hsq
-    have hintT : MeasureTheory.IntegrableOn g (Adm.itv (freq := freq) (δ := δ) t) :=
-      hintW.mono_set (hsub t ht)
-    have h1 : ∫ _u in Adm.itv (freq := freq) (δ := δ) t, (81 / 16 * (freq s - freq t) ^ 4)⁻¹
-        ≤ ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u := by
-      apply MeasureTheory.setIntegral_mono_on
-      · exact MeasureTheory.integrableOn_const (by simp [Adm.itv])
-      · exact hintT
-      · exact measurableSet_Ioo
-      · exact hlow
-    rw [MeasureTheory.setIntegral_const, smul_eq_mul] at h1
-    have hvol : (volume (Adm.itv (freq := freq) (δ := δ) t)).toReal = δ t := by
-      rw [Adm.itv, Real.volume_Ioo, ENNReal.toReal_ofReal (by linarith)]
-      ring
-    rw [MeasureTheory.measureReal_def, hvol] at h1
-    calc δ t / (freq s - freq t) ^ 4
-        = 81 / 16 * (δ t * (81 / 16 * (freq s - freq t) ^ 4)⁻¹) := by
-          field_simp
-      _ ≤ 81 / 16 * ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u := by
-          gcongr
-  have hdisj : (↑(Finset.univ.erase s) : Set ι).PairwiseDisjoint
-      (fun t => Adm.itv (freq := freq) (δ := δ) t) :=
-    (h.itv_disjoint).subset (Set.subset_univ _)
-  have hsum : ∑ t ∈ Finset.univ.erase s, ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u
-      = ∫ u in ⋃ t ∈ Finset.univ.erase s, Adm.itv (freq := freq) (δ := δ) t, g u := by
-    rw [MeasureTheory.integral_biUnion_finset]
-    · exact fun t _ => measurableSet_Ioo
-    · exact hdisj
-    · exact fun t ht => hintW.mono_set (hsub t ht)
-  have hUsub : (⋃ t ∈ Finset.univ.erase s, Adm.itv (freq := freq) (δ := δ) t)
-      ⊆ window freq δ s R := by
-    simp only [Set.iUnion_subset_iff]
-    exact fun t ht => hsub t ht
-  have hUmono : ∫ u in ⋃ t ∈ Finset.univ.erase s, Adm.itv (freq := freq) (δ := δ) t, g u
-      ≤ ∫ u in window freq δ s R, g u := by
-    apply MeasureTheory.setIntegral_mono_set hintW
-    · exact Filter.Eventually.of_forall fun u => by positivity
-    · exact Filter.Eventually.of_forall hUsub
-  have hwindow : ∫ u in window freq δ s R, g u ≤ 16 / (3 * δ s ^ 3) := by
-    have hd : Disjoint (Set.Icc (freq s - R) (freq s - δ s / 2))
-        (Set.Icc (freq s + δ s / 2) (freq s + R)) := by
-      rw [Set.disjoint_left]
-      intro u hu hu'
-      simp only [Set.mem_Icc] at hu hu'
-      linarith [hu.2, hu'.1]
-    have hil : MeasureTheory.IntegrableOn g (Set.Icc (freq s - R) (freq s - δ s / 2)) :=
-      hintW.mono_set Set.subset_union_left
-    have hir : MeasureTheory.IntegrableOn g (Set.Icc (freq s + δ s / 2) (freq s + R)) :=
-      hintW.mono_set Set.subset_union_right
-    rw [window, MeasureTheory.setIntegral_union hd measurableSet_Icc hil hir]
-    have hleft : ∫ u in Set.Icc (freq s - R) (freq s - δ s / 2), g u
-        = -((R ^ (3:ℕ))⁻¹ / 3) + ((δ s / 2) ^ (3:ℕ))⁻¹ / 3 := by
-      rw [hg, integral_inv_four_Icc (by linarith) (Or.inr (by linarith))]
-      have e1 : freq s - R - freq s = -R := by ring
-      have e2 : freq s - δ s / 2 - freq s = -(δ s / 2) := by ring
-      rw [e1, e2]
-      have e3 : (-R) ^ (3:ℕ) = -(R ^ (3:ℕ)) := by ring
-      have e4 : (-(δ s / 2)) ^ (3:ℕ) = -((δ s / 2) ^ (3:ℕ)) := by ring
-      rw [e3, e4, inv_neg, inv_neg]
-      ring
-    have hright : ∫ u in Set.Icc (freq s + δ s / 2) (freq s + R), g u
-        = ((δ s / 2) ^ (3:ℕ))⁻¹ / 3 - (R ^ (3:ℕ))⁻¹ / 3 := by
-      rw [hg, integral_inv_four_Icc (by linarith) (Or.inl (by linarith))]
-      have e1 : freq s + δ s / 2 - freq s = δ s / 2 := by ring
-      have e2 : freq s + R - freq s = R := by ring
-      rw [e1, e2]
-    rw [hleft, hright]
-    have hR0 : 0 < R := by linarith
-    have hRi : 0 < (R ^ (3:ℕ))⁻¹ := by positivity
-    have hhalf : ((δ s / 2) ^ (3:ℕ))⁻¹ = 8 / δ s ^ 3 := by
-      rw [div_pow]
-      norm_num
-    have h16 : 16 / (3 * δ s ^ 3) = 8 / δ s ^ 3 / 3 + 8 / δ s ^ 3 / 3 := by ring
-    rw [hhalf]
-    linarith
-  calc ∑ t ∈ Finset.univ.erase s, δ t / (freq s - freq t) ^ 4
-      ≤ ∑ t ∈ Finset.univ.erase s, 81 / 16 * ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u :=
-        Finset.sum_le_sum hper
-    _ = 81 / 16 * ∑ t ∈ Finset.univ.erase s, ∫ u in Adm.itv (freq := freq) (δ := δ) t, g u := by
-        rw [Finset.mul_sum]
-    _ = 81 / 16 * ∫ u in ⋃ t ∈ Finset.univ.erase s, Adm.itv (freq := freq) (δ := δ) t, g u := by
-        rw [hsum]
-    _ ≤ 81 / 16 * (16 / (3 * δ s ^ 3)) := by
-        have := hUmono.trans hwindow
-        gcongr
-    _ = 27 / δ s ^ 3 := by field_simp; ring
+    ∑ t ∈ Finset.univ.erase s, δ t / (freq s - freq t) ^ 4 ≤ 27 / δ s ^ 3 :=
+  (h.spacing_even_pow s 2 (by norm_num)).trans_eq (by norm_num; ring)
+
+end MainSpacing
 
 /-- **Two-point lemma** (replaces Preissmann Lemme 6 at constant 36). -/
 theorem two_point (h : Adm freq δ) {l m : ι} (hlm : l ≠ m) :
@@ -537,7 +333,6 @@ theorem two_point (h : Adm freq δ) {l m : ι} (hlm : l ≠ m) :
     _ = 36 * (δ l + δ m) / (δ l * δ m * (freq l - freq m) ^ 2) := by
         field_simp
         ring
-
 
 end Adm
 end MV

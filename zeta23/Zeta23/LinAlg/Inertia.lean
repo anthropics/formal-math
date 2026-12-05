@@ -45,46 +45,6 @@ namespace RHLinalg
 variable {𝕜 : Type*} [RCLike 𝕜]
 variable {m d : Type*} [Fintype m] [DecidableEq m] [Fintype d] [DecidableEq d]
 
-/-- **Inertia under pull-back** (paper `lem:inertia`, matrix form).
-For Hermitian `Q` and any matrix `B`, the pulled-back form `BᴴQB` has
-positive index at most that of `Q`. -/
-theorem posIndex_conj_le {Q : Matrix m m 𝕜} (hQ : Q.IsHermitian) (B : Matrix m d 𝕜) :
-    posIndex (isHermitian_conjTranspose_mul_mul B hQ) ≤ posIndex hQ := by
-  set M := Bᴴ * Q * B
-  set hM : M.IsHermitian := isHermitian_conjTranspose_mul_mul B hQ
-  -- `Vp := range M₊`, dim = posIndex hM, M pos-def on it.
-  set Vp := LinearMap.range (hermPosPart hM).mulVecLin
-  have hdimV : Module.finrank 𝕜 Vp = posIndex hM := finrank_range_hermPosPart hM
-  have hposV : PosDefOn M Vp := posDefOn_range_hermPosPart hM
-  -- `B|_{Vp}` is injective (kernel vector `x ≠ 0` has `(Bx)ᴴQ(Bx) = xᴴMx > 0`,
-  -- so `Bx ≠ 0`).
-  set LB : (d → 𝕜) →ₗ[𝕜] (m → 𝕜) := B.mulVecLin
-  have hinj : Function.Injective (LB.domRestrict Vp) := by
-    rw [← LinearMap.ker_eq_bot, eq_bot_iff]
-    rintro ⟨x, hxV⟩ hxL
-    simp only [LinearMap.mem_ker, LinearMap.domRestrict_apply] at hxL
-    have hxL' : B *ᵥ x = 0 := hxL
-    simp only [mem_bot]
-    by_contra hne
-    have hne' : x ≠ 0 := fun h => hne (Subtype.ext h)
-    have hpos : 0 < hermForm M x := hposV x hxV hne'
-    rw [hermForm_conj Q B x, hxL'] at hpos
-    simp [hermForm] at hpos
-  -- `B(Vp) ⊆ 𝕜ᵐ` has `Q` pos-def on it.
-  have hposBV : PosDefOn Q (LinearMap.range (LB.domRestrict Vp)) := by
-    rintro _ ⟨⟨x, hxV⟩, rfl⟩ hne
-    simp only [LinearMap.domRestrict_apply, LB, mulVecLin_apply] at *
-    have hne' : x ≠ 0 := by
-      rintro rfl; apply hne; simp
-    rw [← hermForm_conj Q B x]
-    exact hposV x hxV hne'
-  -- Chain: posIndex hM = dim Vp = dim B(Vp) ≤ posIndex hQ.
-  calc posIndex hM
-      = Module.finrank 𝕜 Vp := hdimV.symm
-    _ = Module.finrank 𝕜 (LinearMap.range (LB.domRestrict Vp)) :=
-        (LinearMap.finrank_range_of_inj hinj).symm
-    _ ≤ posIndex hQ := finrank_le_posIndex_of_posDefOn hQ hposBV
-
 /-- **Subadditivity of the positive index** (paper §3, after `lem:inertia`).
 `n₊(Q₁ + Q₂) ≤ n₊(Q₁) + n₊(Q₂)`. -/
 theorem posIndex_add_le {Q₁ Q₂ : Matrix m m 𝕜}

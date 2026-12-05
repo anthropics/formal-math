@@ -63,4 +63,59 @@ lemma Nd_le_N : Z.Nd T₁ T₂ ≤ Z.N T₁ T₂ := (Z.trivial_chain T₁ T₂).
 lemma N0star_le_Nd : Z.N0star T₁ T₂ ≤ Z.Nd T₁ T₂ :=
   Z.ncard_mono T₁ T₂ inter_subset_left subset_rfl
 
+/-- Window splitting: `(a, c] = (a, b] ∪ (b, c]` for `a ≤ b ≤ c`. -/
+lemma window_union {a b c : ℝ} (hab : a ≤ b) (hbc : b ≤ c) :
+    Z.window a c = Z.window a b ∪ Z.window b c := by
+  ext ρ
+  simp only [ZeroConfig.window, mem_inter_iff, mem_ofPred_eq, mem_union]
+  constructor
+  · rintro ⟨h, h1, h2⟩
+    rcases le_or_gt ρ.im b with hb | hb
+    · exact Or.inl ⟨h, h1, hb⟩
+    · exact Or.inr ⟨h, hb, h2⟩
+  · rintro (⟨h, h1, h2⟩ | ⟨h, h1, h2⟩)
+    · exact ⟨h, h1, h2.trans hbc⟩
+    · exact ⟨h, lt_of_le_of_lt hab h1, h2⟩
+
+/-- Adjacent windows `(a, b]` and `(b, c]` are disjoint. -/
+lemma window_disjoint (a b c : ℝ) : Disjoint (Z.window a b) (Z.window b c) := by
+  rw [Set.disjoint_left]
+  rintro ρ ⟨_, _, h2⟩ ⟨_, h1, _⟩
+  exact absurd h1 (not_lt.2 h2)
+
+/-- Interval additivity of `N` (with multiplicity): `N(a, c] = N(a, b] + N(b, c]`. -/
+lemma N_add {a b c : ℝ} (hab : a ≤ b) (hbc : b ≤ c) : Z.N a c = Z.N a b + Z.N b c := by
+  unfold ZeroConfig.N
+  rw [Z.window_union hab hbc, finsum_mem_union (Z.window_disjoint a b c)
+    (Z.window_finite a b) (Z.window_finite b c)]
+
+/-- Window monotonicity: `(a, b] ⊆ (c, d]` implies `N(a, b] ≤ N(c, d]`. -/
+lemma N_mono {a b c d : ℝ} (hca : c ≤ a) (hbd : b ≤ d) : Z.N a b ≤ Z.N c d := by
+  refine Z.finsum_mult_mono c d ?_ subset_rfl
+  rintro ρ ⟨hρ, ha, hb⟩
+  exact ⟨hρ, lt_of_le_of_lt hca ha, le_trans hb hbd⟩
+
 end Zeta23.ZeroConfig
+
+namespace Zeta23
+
+/-- Classical seam facts needed to package a zero set `P` with multiplicity `mult` as a
+`ZeroConfig` (shared by `ZetaSeam`, `ThmE.LSeam`, and `XiPrime.XiDerivSeam`). -/
+structure ZeroSeam (P : ℂ → Prop) (mult : ℂ → ℕ) : Prop where
+  one_le_mult : ∀ ρ, P ρ → 1 ≤ mult ρ
+  reflect_zero : ∀ ρ, P ρ → P (reflect ρ)
+  mult_reflect : ∀ ρ, P ρ → mult (reflect ρ) = mult ρ
+  finite_window : ∀ T₁ T₂ : ℝ, ({ρ | P ρ} ∩ {ρ | T₁ < ρ.im ∧ ρ.im ≤ T₂}).Finite
+
+/-- Build a `ZeroConfig` from a `ZeroSeam` and the strip bound `0 ≤ Re ρ ≤ 1`. -/
+def ZeroSeam.toZeroConfig {P : ℂ → Prop} {mult : ℂ → ℕ} (hs : ZeroSeam P mult)
+    (hstrip : ∀ ρ, P ρ → 0 ≤ ρ.re ∧ ρ.re ≤ 1) : ZeroConfig where
+  carrier := {ρ | P ρ}
+  mult := mult
+  one_le_mult := hs.one_le_mult
+  strip := hstrip
+  reflect_mem := hs.reflect_zero
+  mult_reflect := hs.mult_reflect
+  finite_window := hs.finite_window
+
+end Zeta23

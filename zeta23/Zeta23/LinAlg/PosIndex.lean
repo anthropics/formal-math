@@ -41,18 +41,10 @@ dimension of a subspace on which the form `x ↦ xᴴAx` is positive definite. -
 def posIndex {A : Matrix n n 𝕜} (hA : A.IsHermitian) : ℕ :=
   #{i | 0 < hA.eigenvalues i}
 
-/-- The negative index `n₋(A)`: the number of strictly negative eigenvalues. -/
-def negIndex {A : Matrix n n 𝕜} (hA : A.IsHermitian) : ℕ :=
-  #{i | hA.eigenvalues i < 0}
-
 /-- The thresholded positive index `n₊^θ(A)`: the number of eigenvalues
 strictly above `θ`. `posIndexAbove hA 0 = posIndex hA`. -/
 def posIndexAbove {A : Matrix n n 𝕜} (hA : A.IsHermitian) (θ : ℝ) : ℕ :=
   #{i | θ < hA.eigenvalues i}
-
-lemma posIndex_le_card {A : Matrix n n 𝕜} (hA : A.IsHermitian) :
-    posIndex hA ≤ Fintype.card n :=
-  (card_filter_le _ _).trans_eq card_univ
 
 /-- For a PSD Hermitian matrix the positive index is the rank (every nonzero
 eigenvalue is positive). -/

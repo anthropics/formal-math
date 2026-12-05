@@ -12,8 +12,6 @@ partial-fraction series), stirling (Zeta23/GammaFacts/StirlingVert.lean, C = 20/
 int_mu/int_mu_sq (Zeta23/GammaFacts/IntMu.lean, from stirling + FTC).
 -/
 import Zeta23.Hypotheses
-import Zeta23.GammaFacts
-import Zeta23.GammaFacts.Mu
 import Zeta23.GammaFacts.IntMu
 import Zeta23.GammaFacts.StirlingVert
 

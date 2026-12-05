@@ -20,11 +20,10 @@ Zeta23.EF.norm_paperFT_mul_one_add_sq_le × Σ Λ(n)n^{−c} < ∞) gives the pr
 import Zeta23.WeilEF.XiLogDeriv
 import Zeta23.GammaFacts.StirlingVert
 import Mathlib.NumberTheory.LSeries.Dirichlet
-import Zeta23.ExplicitFormula
 import Zeta23.ExplicitFormula.Bridge
 import Zeta23.WeilEF.GammaRBracket
-import Zeta23.Poisson.PaperFT
 import Mathlib.Analysis.SpecialFunctions.JapaneseBracket
+import Mathlib.Analysis.Normed.Group.FunctionSeries
 
 noncomputable section
 
@@ -79,170 +78,215 @@ theorem tilted_inversion {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCom
   rfl
 
 
+/-- The L-series term on the vertical line `Re s = c`, factored as `a n · n^{-c} · e^{-it log n}`. -/
+theorem LSeries_term_line (a : ℕ → ℂ) (c t : ℝ) {n : ℕ} (hn : n ≠ 0) :
+    LSeries.term a ((c : ℂ) + t * I) n
+      = a n * ((((n : ℝ) ^ (-c) : ℝ)) : ℂ) * cexp (-I * t * Real.log n) := by
+  have hn0 : (0 : ℝ) < (n : ℝ) := by exact_mod_cast Nat.pos_of_ne_zero hn
+  have hnC : (n : ℂ) ≠ 0 := by exact_mod_cast hn
+  rw [LSeries.term_of_ne_zero hn, div_eq_mul_inv, ← Complex.cpow_neg,
+    show (-((c : ℂ) + t * I)) = (-(c : ℂ)) + (-(I * t)) by ring, Complex.cpow_add _ _ hnC]
+  have h1 : (n : ℂ) ^ (-(c : ℂ)) = (((n : ℝ) ^ (-c) : ℝ) : ℂ) := by
+    rw [show (n : ℂ) = ((n : ℝ) : ℂ) by push_cast; rfl,
+      show (-(c : ℂ)) = ((-c : ℝ) : ℂ) by push_cast; rfl, ← Complex.ofReal_cpow hn0.le]
+  have h2 : (n : ℂ) ^ (-(I * t)) = cexp (-I * t * Real.log n) := by
+    rw [Complex.cpow_def_of_ne_zero hnC]; congr 1
+    rw [show (n : ℂ) = ((n : ℝ) : ℂ) by push_cast; rfl, ← Complex.ofReal_log hn0.le]; ring
+  rw [h1, h2]; ring
+
+/-- Norm of the L-series term on the vertical line `Re s = c`. -/
+theorem norm_LSeries_term_line (a : ℕ → ℂ) (c t : ℝ) (n : ℕ) :
+    ‖LSeries.term a ((c : ℂ) + t * I) n‖ = if n = 0 then (0 : ℝ) else ‖a n‖ * ((n : ℝ) ^ (-c)) := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp [LSeries.term_zero]
+  · rw [LSeries.term_of_ne_zero hn, norm_div,
+      Complex.norm_natCast_cpow_of_pos (Nat.pos_of_ne_zero hn),
+      show ((c : ℂ) + t * I).re = c by simp, if_neg hn,
+      Real.rpow_neg (Nat.cast_nonneg n), div_eq_mul_inv]
+
+/-- General per-n vertical-line integral:
+`(1/2π) ∫ paperFT (tilt k (c − 1/2)) t · term_n(a, c+it) dt = a_n · n^{-1/2} · k(log n)`. -/
+theorem per_n_line_integral_gen {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
+    (a : ℕ → ℂ) (c : ℝ) (n : ℕ) :
+    (1 / (2 * Real.pi) : ℂ) * ∫ t : ℝ,
+        paperFT (tilt k (c - 1/2)) t * LSeries.term a (c + t * I) n
+      = a n / ((Real.sqrt n : ℝ) : ℂ) * k (Real.log n) := by
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · simp [LSeries.term]
+  · have hn0 : (0 : ℝ) < (n : ℝ) := by exact_mod_cast hn
+    simp_rw [LSeries_term_line a c _ hn.ne']
+    have hre : (fun t : ℝ => paperFT (tilt k (c - 1/2)) t
+        * (a n * (((n : ℝ) ^ (-c) : ℝ) : ℂ) * cexp (-I * t * Real.log n)))
+        = fun t : ℝ => (a n * (((n : ℝ) ^ (-c) : ℝ) : ℂ))
+          * (paperFT (tilt k (c - 1/2)) t * cexp (-I * t * Real.log n)) := by funext t; ring
+    rw [hre, Zeta23.EF.cintegral_const_mul,
+      show (1 / (2 * (Real.pi : ℂ))) * ((a n * (((n : ℝ) ^ (-c) : ℝ) : ℂ))
+        * ∫ t : ℝ, paperFT (tilt k (c - 1/2)) t * cexp (-I * t * Real.log n))
+        = (a n * (((n : ℝ) ^ (-c) : ℝ) : ℂ))
+          * ((1 / (2 * (Real.pi : ℂ))) * ∫ t : ℝ, paperFT (tilt k (c - 1/2)) t
+            * cexp (-I * t * Real.log n)) from by ring,
+      tilted_inversion hk hkc (c - 1/2) (Real.log n)]
+    have hexp : Real.exp ((c - 1/2) * Real.log n) = (n : ℝ) ^ (c - 1/2) := by
+      rw [Real.rpow_def_of_pos hn0]; ring_nf
+    have hpow : ((n : ℝ) ^ (-c) : ℝ) * ((n : ℝ) ^ (c - 1/2) : ℝ) = 1 / Real.sqrt n := by
+      rw [← Real.rpow_add hn0, show -c + (c - 1 / 2) = -(1 / 2 : ℝ) by ring,
+        Real.rpow_neg hn0.le, Real.sqrt_eq_rpow, ← one_div]
+    rw [hexp]
+    calc a n * (((n : ℝ) ^ (-c) : ℝ) : ℂ) * (k (Real.log n) * (((n : ℝ) ^ (c - 1/2) : ℝ) : ℂ))
+        = a n * ((((n : ℝ) ^ (-c) * (n : ℝ) ^ (c - 1/2) : ℝ)) : ℂ) * k (Real.log n) := by
+          push_cast; ring
+      _ = a n / ((Real.sqrt n : ℝ) : ℂ) * k (Real.log n) := by rw [hpow]; push_cast; ring
+
+/-- Continuity of each L-series term along the vertical line `Re s = c`. -/
+theorem continuous_LSeries_term_line (a : ℕ → ℂ) (c : ℝ) (n : ℕ) :
+    Continuous (fun t : ℝ => LSeries.term a ((c : ℂ) + t * I) n) := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · simpa [LSeries.term_zero] using continuous_const
+  · simp only [LSeries.term_of_ne_zero hn]
+    exact continuous_const.div (Continuous.const_cpow (by fun_prop) (Or.inl (by exact_mod_cast hn)))
+      (fun _ => cpow_ne_zero_iff.mpr (Or.inl (by exact_mod_cast hn)))
+
+/-- Summable majorant of the vertical-line term norms. -/
+theorem summable_coeff_bound (a : ℕ → ℂ) (c : ℝ)
+    (ha : Summable (fun N : ℕ => ‖a N‖ * (N : ℝ) ^ (-c))) :
+    Summable (fun n : ℕ => if n = 0 then (0 : ℝ) else ‖a n‖ * ((n : ℝ) ^ (-c))) :=
+  (summable_nat_add_iff 1).mp (((summable_nat_add_iff 1).mpr ha).congr fun _ => by simp)
+
+/-- Continuity of `t ↦ LSeries a (c + it)` under absolute convergence. -/
+theorem continuous_LSeries_line (a : ℕ → ℂ) (c : ℝ)
+    (ha : Summable (fun N : ℕ => ‖a N‖ * (N : ℝ) ^ (-c))) :
+    Continuous (fun t : ℝ => LSeries a ((c : ℂ) + t * I)) :=
+  continuous_tsum (continuous_LSeries_term_line a c) (summable_coeff_bound a c ha)
+    (fun n t => le_of_eq (norm_LSeries_term_line a c t n))
+
+/-- General tsum/integral swap on `Re s = c` for any absolutely convergent Dirichlet series. -/
+theorem line_integral_swap_gen {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
+    (a : ℕ → ℂ) (c : ℝ) (ha : Summable (fun N : ℕ => ‖a N‖ * (N : ℝ) ^ (-c))) :
+    ∫ t : ℝ, (∑' n : ℕ, paperFT (tilt k (c - 1/2)) t * LSeries.term a (c + t * I) n)
+      = ∑' n : ℕ, ∫ t : ℝ, paperFT (tilt k (c - 1/2)) t * LSeries.term a (c + t * I) n := by
+  have hpfi : Integrable (fun t : ℝ => paperFT (tilt k (c - 1/2)) t) :=
+    Zeta23.EF.integrable_paperFT_ofReal
+      (Zeta23.EF.integrable_fourier_of_contDiff_two (tilt_contDiff hk _) (tilt_hasCompactSupport hkc _))
+  have hint : ∀ n : ℕ, Integrable (fun t : ℝ => paperFT (tilt k (c - 1/2)) t
+      * LSeries.term a ((c : ℂ) + t * I) n) := fun n =>
+    hpfi.mul_bdd (c := if n = 0 then (0 : ℝ) else ‖a n‖ * ((n : ℝ) ^ (-c)))
+      (continuous_LSeries_term_line a c n).aestronglyMeasurable
+      (Filter.Eventually.of_forall fun t => (norm_LSeries_term_line a c t n).le)
+  have hsum : Summable (fun n : ℕ => ∫ t : ℝ, ‖paperFT (tilt k (c - 1/2)) t
+      * LSeries.term a ((c : ℂ) + t * I) n‖) := by
+    refine ((summable_coeff_bound a c ha).mul_left
+      (∫ t : ℝ, ‖paperFT (tilt k (c - 1/2)) t‖)).congr fun n => ?_
+    rw [← integral_mul_const]
+    exact integral_congr_ae (Filter.Eventually.of_forall fun t => by
+      simp only [norm_mul, norm_LSeries_term_line])
+  exact (MeasureTheory.hasSum_integral_of_summable_integral_norm hint hsum).tsum_eq.symm
+
+/-- **General Dirichlet-line integral**:
+`(1/2π) ∫_ℝ H(c+it) · L(a, c+it) dt = Σ_N a_N N^{-1/2} k(log N)`, plus integrability. -/
+theorem dirichlet_line {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k) (c : ℝ)
+    (a : ℕ → ℂ) (ha : Summable (fun N : ℕ => ‖a N‖ * (N : ℝ) ^ (-c))) :
+    Integrable (fun t : ℝ => Hfn k ((c : ℂ) + t * I) * LSeries a ((c : ℂ) + t * I)) ∧
+    (1 / (2 * Real.pi) : ℂ) * (∫ t : ℝ, Hfn k ((c : ℂ) + t * I) * LSeries a ((c : ℂ) + t * I))
+      = ∑' N : ℕ, a N / ((Real.sqrt N : ℝ) : ℂ) * k (Real.log N) := by
+  have hpfi : Integrable (fun t : ℝ => Hfn k ((c : ℂ) + t * I)) :=
+    (Zeta23.EF.integrable_paperFT_ofReal
+      (Zeta23.EF.integrable_fourier_of_contDiff_two (tilt_contDiff hk _)
+        (tilt_hasCompactSupport hkc _))).congr
+      (Filter.Eventually.of_forall fun t => (Hfn_line k c t).symm)
+  refine ⟨hpfi.mul_bdd (c := ∑' n : ℕ, (if n = 0 then (0 : ℝ) else ‖a n‖ * ((n : ℝ) ^ (-c))))
+      (continuous_LSeries_line a c ha).aestronglyMeasurable
+      (Filter.Eventually.of_forall fun t => by
+        have hs : Summable (fun n : ℕ => ‖LSeries.term a ((c : ℂ) + t * I) n‖) :=
+          (summable_coeff_bound a c ha).congr fun n => (norm_LSeries_term_line a c t n).symm
+        exact (norm_tsum_le_tsum_norm hs).trans_eq
+          (tsum_congr fun n => norm_LSeries_term_line a c t n)), ?_⟩
+  have h1 : ∀ t : ℝ, Hfn k (c + t * I) * LSeries a (c + t * I)
+      = ∑' n : ℕ, paperFT (tilt k (c - 1/2)) t * LSeries.term a (c + t * I) n := fun t => by
+    rw [Hfn_line, LSeries, ← tsum_mul_left]
+  calc (1 / (2 * Real.pi) : ℂ) * ∫ t : ℝ, Hfn k (c + t * I) * LSeries a (c + t * I)
+      = (1 / (2 * Real.pi) : ℂ) * ∫ t : ℝ, ∑' n : ℕ, paperFT (tilt k (c - 1/2)) t
+          * LSeries.term a (c + t * I) n := by rw [integral_congr_ae (Filter.Eventually.of_forall h1)]
+    _ = (1 / (2 * Real.pi) : ℂ) * ∑' n : ℕ, ∫ t : ℝ, paperFT (tilt k (c - 1/2)) t
+          * LSeries.term a (c + t * I) n := by rw [line_integral_swap_gen hk hkc a c ha]
+    _ = ∑' n : ℕ, (1 / (2 * Real.pi) : ℂ) * ∫ t : ℝ, paperFT (tilt k (c - 1/2)) t
+          * LSeries.term a (c + t * I) n := by rw [← tsum_mul_left]
+    _ = ∑' n : ℕ, a n / ((Real.sqrt n : ℝ) : ℂ) * k (Real.log n) :=
+        tsum_congr fun n => per_n_line_integral_gen hk hkc a c n
+
 /-- Step 1 (pointwise on the line): the integrand is the tsum of tilted-transform × L-series
 terms.  −ζ'/ζ = LSeries ↗Λ on Re s > 1 (Mathlib), then distribute paperFT (tilt k b) t. -/
 theorem integrand_eq_tsum {k : ℝ → ℂ} {c : ℝ} (hc1 : 1 < c) (t : ℝ) :
     Hfn k (c + t * I) * (-logDeriv riemannZeta (c + t * I))
       = ∑' n : ℕ, paperFT (tilt k (c - 1/2)) t * LSeries.term (fun n => (Λ n : ℂ)) (c + t * I) n := by
-  have hre : 1 < ((c : ℂ) + t * I).re := by
-    simp only [Complex.add_re, Complex.ofReal_re, Complex.mul_re, Complex.ofReal_im,
-      Complex.I_re, Complex.I_im]
-    simpa using hc1
-  have h1 : -logDeriv riemannZeta ((c : ℂ) + t * I) = LSeries (fun n => (Λ n : ℂ)) ((c:ℂ) + t * I) := by
-    have h2 := ArithmeticFunction.LSeries_vonMangoldt_eq_deriv_riemannZeta_div hre
-    rw [logDeriv, Pi.div_apply, h2]
-    ring
+  have hre : 1 < ((c : ℂ) + t * I).re := by simpa using hc1
+  have h1 : -logDeriv riemannZeta ((c : ℂ) + t * I) = LSeries (fun n => (Λ n : ℂ)) ((c : ℂ) + t * I) := by
+    rw [logDeriv, Pi.div_apply, ArithmeticFunction.LSeries_vonMangoldt_eq_deriv_riemannZeta_div hre]; ring
   rw [Hfn_line, h1, LSeries, ← tsum_mul_left]
 
-/-- Step 2 (per-n line integral): (1/2π)∫ paperFT(tilt k b) t · term_n(c+it) dt
-  = Λ(n) n^{−1/2} k(log n). -/
+/-- Step 2 (per-n line integral): specialization of `per_n_line_integral_gen` to `Λ`. -/
 theorem per_n_line_integral {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
     {c : ℝ} (n : ℕ) :
     (1 / (2 * Real.pi) : ℂ) * ∫ t : ℝ,
         paperFT (tilt k (c - 1/2)) t * LSeries.term (fun n => (Λ n : ℂ)) (c + t * I) n
       = ((Λ n / Real.sqrt n : ℝ) : ℂ) * k (Real.log n) := by
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · simp [LSeries.term]
-  · have hn1 : (1:ℝ) ≤ (n:ℝ) := by exact_mod_cast hn
-    have hn0 : (0:ℝ) < (n:ℝ) := by linarith
-    have hnC : (n:ℂ) ≠ 0 := by exact_mod_cast hn.ne'
-    have hterm : ∀ t : ℝ, LSeries.term (fun n => (Λ n : ℂ)) (c + t * I) n
-        = ((Λ n : ℝ) : ℂ) * (((n:ℝ) ^ (-c) : ℝ) : ℂ) * cexp (-I * t * Real.log n) := by
-      intro t
-      rw [LSeries.term_of_ne_zero hn.ne', div_eq_mul_inv, ← Complex.cpow_neg]
-      have hsplit : (-((c:ℂ) + t * I)) = (-(c:ℂ)) + (-(I * t)) := by ring
-      rw [hsplit, Complex.cpow_add _ _ hnC]
-      have h1 : (n:ℂ) ^ (-(c:ℂ)) = (((n:ℝ) ^ (-c) : ℝ) : ℂ) := by
-        rw [show ((n:ℂ)) = (((n:ℝ):ℂ)) by push_cast; rfl,
-          show (-(c:ℂ)) = ((-c : ℝ) : ℂ) by push_cast; rfl,
-          ← Complex.ofReal_cpow hn0.le]
-      have h2 : (n:ℂ) ^ (-(I * t)) = cexp (-I * t * Real.log n) := by
-        rw [Complex.cpow_def_of_ne_zero hnC]
-        congr 1
-        rw [show ((n:ℂ)) = (((n:ℝ):ℂ)) by push_cast; rfl, ← Complex.ofReal_log hn0.le]
-        ring
-      rw [h1, h2]
-      ring
-    simp_rw [hterm]
-    have hre : (fun t : ℝ => paperFT (tilt k (c - 1/2)) t
-        * (((Λ n : ℝ) : ℂ) * (((n:ℝ) ^ (-c) : ℝ) : ℂ) * cexp (-I * t * Real.log n)))
-        = fun t : ℝ => (((Λ n : ℝ) : ℂ) * (((n:ℝ) ^ (-c) : ℝ) : ℂ))
-          * (paperFT (tilt k (c - 1/2)) t * cexp (-I * t * Real.log n)) := by
-      funext t
-      ring
-    rw [hre, Zeta23.EF.cintegral_const_mul]
-    rw [show (1 / (2 * (Real.pi : ℂ))) * ((((Λ n : ℝ) : ℂ) * (((n:ℝ) ^ (-c) : ℝ) : ℂ))
-        * ∫ t : ℝ, paperFT (tilt k (c - 1/2)) t * cexp (-I * t * Real.log n))
-        = (((Λ n : ℝ) : ℂ) * (((n:ℝ) ^ (-c) : ℝ) : ℂ))
-          * ((1 / (2 * (Real.pi : ℂ))) * ∫ t : ℝ, paperFT (tilt k (c - 1/2)) t
-            * cexp (-I * t * Real.log n)) from by ring]
-    rw [tilted_inversion hk hkc (c - 1/2) (Real.log n)]
-    have hexp : Real.exp ((c - 1/2) * Real.log n) = (n:ℝ) ^ (c - 1/2) := by
-      rw [Real.rpow_def_of_pos hn0]
-      ring_nf
-    have hpow : ((n:ℝ) ^ (-c) : ℝ) * ((n:ℝ) ^ (c - 1/2) : ℝ) = ((n:ℝ) ^ (-(1/2) : ℝ) : ℝ) := by
-      rw [← Real.rpow_add hn0]
-      congr 1
-      ring
-    have hsqrt : ((n:ℝ) ^ (-(1/2) : ℝ) : ℝ) = 1 / Real.sqrt n := by
-      rw [Real.rpow_neg hn0.le, Real.sqrt_eq_rpow]
-      exact (one_div _).symm
-    calc ((Λ n : ℝ) : ℂ) * (((n:ℝ) ^ (-c) : ℝ) : ℂ)
-        * (k (Real.log n) * ((Real.exp ((c - 1/2) * Real.log n) : ℝ) : ℂ))
-        = ((Λ n : ℝ) : ℂ) * (((n:ℝ) ^ (-c) : ℝ) : ℂ)
-          * (k (Real.log n) * (((n:ℝ) ^ (c - 1/2) : ℝ) : ℂ)) := by rw [hexp]
-      _ = ((((Λ n : ℝ) * ((n:ℝ) ^ (-c) * (n:ℝ) ^ (c - 1/2)) : ℝ)) : ℂ) * k (Real.log n) := by
-          push_cast
-          ring
-      _ = ((Λ n / Real.sqrt n : ℝ) : ℂ) * k (Real.log n) := by
-          rw [hpow, hsqrt, mul_one_div]
+  simpa [Complex.ofReal_div] using per_n_line_integral_gen hk hkc (fun n => (Λ n : ℂ)) c n
 
-/-- Step 3 (tsum/integral swap): dominated by ‖paperFT (tilt k b)‖ ∈ L¹ × Σ Λ(n)n^{−c} < ∞. -/
+/-- Summability of `‖a n * Λ n‖ · n^{-c}` for `‖a n‖ ≤ 1` and `1 < c`. -/
+private lemma summable_twist_vonMangoldt (a : ℕ → ℂ) (ha : ∀ n : ℕ, ‖a n‖ ≤ 1)
+    {c : ℝ} (hc1 : 1 < c) :
+    Summable (fun n : ℕ => ‖a n * (Λ n : ℂ)‖ * (n : ℝ) ^ (-c)) := by
+  have hns : Summable (fun n : ℕ => ‖LSeries.term (fun n => (Λ n : ℂ)) (c : ℂ) n‖) :=
+    summable_norm_iff.mpr (ArithmeticFunction.LSeriesSummable_vonMangoldt (by simpa using hc1))
+  refine (summable_nat_add_iff 1).mp ?_
+  refine Summable.of_nonneg_of_le (fun n => by positivity) (fun n => ?_)
+    ((summable_nat_add_iff 1).mpr hns)
+  have hn : n + 1 ≠ 0 := Nat.succ_ne_zero n
+  rw [LSeries.term_of_ne_zero hn, norm_div, norm_mul,
+    Complex.norm_natCast_cpow_of_pos (Nat.succ_pos n), Complex.ofReal_re,
+    Real.rpow_neg (Nat.cast_nonneg _), div_eq_mul_inv]
+  have := ha (n + 1)
+  have hΛ : 0 ≤ ‖((Λ (n + 1) : ℝ) : ℂ)‖ := norm_nonneg _
+  have hrp : 0 ≤ (((n + 1 : ℕ) : ℝ) ^ c)⁻¹ := by positivity
+  calc ‖a (n + 1)‖ * ‖((Λ (n + 1) : ℝ) : ℂ)‖ * (((n + 1 : ℕ) : ℝ) ^ c)⁻¹
+      ≤ 1 * ‖((Λ (n + 1) : ℝ) : ℂ)‖ * (((n + 1 : ℕ) : ℝ) ^ c)⁻¹ := by gcongr
+    _ = ‖((Λ (n + 1) : ℝ) : ℂ)‖ * (((n.succ : ℕ) : ℝ) ^ c)⁻¹ := by rw [one_mul]
+
+/-- Step 3 (tsum/integral swap, with any bounded twist `‖a n‖ ≤ 1`): specialization of
+`line_integral_swap_gen`. -/
+theorem line_integral_swap_twist (a : ℕ → ℂ) (ha : ∀ n : ℕ, ‖a n‖ ≤ 1)
+    {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
+    {c : ℝ} (hc1 : 1 < c) :
+    ∫ t : ℝ, (∑' n : ℕ, paperFT (tilt k (c - 1/2)) t
+        * LSeries.term (fun n => a n * (Λ n : ℂ)) (((c : ℝ) : ℂ) + t * I) n)
+      = ∑' n : ℕ, ∫ t : ℝ, paperFT (tilt k (c - 1/2)) t
+        * LSeries.term (fun n => a n * (Λ n : ℂ)) (((c : ℝ) : ℂ) + t * I) n :=
+  line_integral_swap_gen hk hkc (fun n => a n * (Λ n : ℂ)) c (summable_twist_vonMangoldt a ha hc1)
+
+/-- Step 3 (tsum/integral swap): untwisted specialization of `line_integral_swap_twist`. -/
 theorem line_integral_swap {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
     {c : ℝ} (hc1 : 1 < c) :
     ∫ t : ℝ, (∑' n : ℕ, paperFT (tilt k (c - 1/2)) t
         * LSeries.term (fun n => (Λ n : ℂ)) (c + t * I) n)
       = ∑' n : ℕ, ∫ t : ℝ, paperFT (tilt k (c - 1/2)) t
         * LSeries.term (fun n => (Λ n : ℂ)) (c + t * I) n := by
-  have hkb2 : ContDiff ℝ 2 (tilt k (c - 1/2)) := tilt_contDiff hk _
-  have hkbc : HasCompactSupport (tilt k (c - 1/2)) := tilt_hasCompactSupport hkc _
-  have hFkb := Zeta23.EF.integrable_fourier_of_contDiff_two hkb2 hkbc
-  have hpfi : Integrable (fun t : ℝ => paperFT (tilt k (c - 1/2)) t) :=
-    Zeta23.EF.integrable_paperFT_ofReal hFkb
-  have hre : ∀ t : ℝ, ((c:ℂ) + t * I).re = c := by
-    intro t
-    simp
-  have hnorm : ∀ (n : ℕ) (t : ℝ), ‖LSeries.term (fun n => (Λ n : ℂ)) ((c:ℂ) + t * I) n‖
-      = if n = 0 then (0:ℝ) else (Λ n : ℝ) * ((n:ℝ) ^ (-c)) := by
-    intro n t
-    rw [LSeries.norm_term_eq, hre, Complex.norm_real, Real.norm_eq_abs,
-      abs_of_nonneg ArithmeticFunction.vonMangoldt_nonneg, Real.rpow_neg (Nat.cast_nonneg n),
-      div_eq_mul_inv]
-  have hcont : ∀ n : ℕ, Continuous (fun t : ℝ =>
-      LSeries.term (fun n => (Λ n : ℂ)) ((c:ℂ) + t * I) n) := by
-    intro n
-    rcases eq_or_ne n 0 with rfl | hn
-    · simpa [LSeries.term_zero] using continuous_const
-    · simp only [LSeries.term_of_ne_zero hn]
-      refine continuous_const.div ?_ (fun t => ?_)
-      · refine Continuous.const_cpow (by fun_prop) (Or.inl ?_)
-        exact_mod_cast hn
-      · exact cpow_ne_zero_iff.mpr (Or.inl (by exact_mod_cast hn))
-  have hint : ∀ n : ℕ, Integrable (fun t : ℝ => paperFT (tilt k (c - 1/2)) t
-      * LSeries.term (fun n => (Λ n : ℂ)) ((c:ℂ) + t * I) n) := by
-    intro n
-    refine hpfi.mul_bdd (c := if n = 0 then (0:ℝ) else (Λ n : ℝ) * ((n:ℝ) ^ (-c)))
-      (hcont n).aestronglyMeasurable ?_
-    filter_upwards with t
-    rw [hnorm n t]
-  have heval : ∀ n : ℕ, (∫ t : ℝ, ‖paperFT (tilt k (c - 1/2)) t
-      * LSeries.term (fun n => (Λ n : ℂ)) ((c:ℂ) + t * I) n‖)
-      = (∫ t : ℝ, ‖paperFT (tilt k (c - 1/2)) t‖)
-        * (if n = 0 then (0:ℝ) else (Λ n : ℝ) * ((n:ℝ) ^ (-c))) := by
-    intro n
-    rw [← integral_mul_const]
-    refine integral_congr_ae (Filter.Eventually.of_forall fun t => ?_)
-    simp only
-    rw [norm_mul, hnorm n t]
-  have hcn : Summable (fun n : ℕ => if n = 0 then (0:ℝ) else (Λ n : ℝ) * ((n:ℝ) ^ (-c))) := by
-    have hs : LSeriesSummable (fun n => (Λ n : ℂ)) (c : ℂ) :=
-      ArithmeticFunction.LSeriesSummable_vonMangoldt (by simpa using hc1)
-    have hns : Summable (fun n : ℕ => ‖LSeries.term (fun n => (Λ n : ℂ)) (c : ℂ) n‖) :=
-      summable_norm_iff.mpr hs
-    refine hns.congr fun n => ?_
-    simpa using hnorm n 0
-  have hsum : Summable (fun n : ℕ => ∫ t : ℝ, ‖paperFT (tilt k (c - 1/2)) t
-      * LSeries.term (fun n => (Λ n : ℂ)) ((c:ℂ) + t * I) n‖) := by
-    refine ((hcn.mul_left (∫ t : ℝ, ‖paperFT (tilt k (c - 1/2)) t‖)).congr fun n => ?_)
-    rw [heval n]
-  exact (MeasureTheory.hasSum_integral_of_summable_integral_norm hint hsum).tsum_eq.symm
+  simpa using line_integral_swap_twist (fun _ => (1 : ℂ)) (fun _ => by simp) hk hkc hc1
 
-/-- **Prime side on Re s = c ∈ (1, 3/2]**:
-(1/2π)∫_ℝ H(c+it)·(−ζ'/ζ)(c+it) dt = Σ_{n≥1} Λ(n) n^{−1/2} k(log n). -/
+/-- **Prime side on Re s = c ∈ (1, 3/2]**: specialization of `dirichlet_line` to `Λ`. -/
 theorem prime_side_line {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
     {c : ℝ} (hc1 : 1 < c) :
     (1 / (2 * Real.pi) : ℂ) * ∫ t : ℝ, Hfn k (c + t * I) * (-logDeriv riemannZeta (c + t * I))
       = ∑' n : ℕ, ((Λ n / Real.sqrt n : ℝ) : ℂ) * k (Real.log n) := by
+  have ha : Summable (fun n : ℕ => ‖(Λ n : ℂ)‖ * (n : ℝ) ^ (-c)) := by
+    simpa using summable_twist_vonMangoldt (fun _ => 1) (fun _ => by simp) hc1
   have h1 : ∀ t : ℝ, Hfn k (c + t * I) * (-logDeriv riemannZeta (c + t * I))
-      = ∑' n : ℕ, paperFT (tilt k (c - 1/2)) t
-        * LSeries.term (fun n => (Λ n : ℂ)) (c + t * I) n := fun t => integrand_eq_tsum hc1 t
-  calc (1 / (2 * Real.pi) : ℂ) * ∫ t : ℝ, Hfn k (c + t * I) * (-logDeriv riemannZeta (c + t * I))
-      = (1 / (2 * Real.pi) : ℂ) * ∫ t : ℝ, ∑' n : ℕ, paperFT (tilt k (c - 1/2)) t
-          * LSeries.term (fun n => (Λ n : ℂ)) (c + t * I) n := by
-        rw [integral_congr_ae (Filter.Eventually.of_forall h1)]
-    _ = (1 / (2 * Real.pi) : ℂ) * ∑' n : ℕ, ∫ t : ℝ, paperFT (tilt k (c - 1/2)) t
-          * LSeries.term (fun n => (Λ n : ℂ)) (c + t * I) n := by
-        rw [line_integral_swap hk hkc hc1]
-    _ = ∑' n : ℕ, (1 / (2 * Real.pi) : ℂ) * ∫ t : ℝ, paperFT (tilt k (c - 1/2)) t
-          * LSeries.term (fun n => (Λ n : ℂ)) (c + t * I) n := by
-        rw [← tsum_mul_left]
-    _ = ∑' n : ℕ, ((Λ n / Real.sqrt n : ℝ) : ℂ) * k (Real.log n) :=
-        tsum_congr fun n => per_n_line_integral hk hkc n
+      = Hfn k (c + t * I) * LSeries (fun n => (Λ n : ℂ)) (c + t * I) := fun t => by
+    rw [integrand_eq_tsum hc1 t, Hfn_line, LSeries, ← tsum_mul_left]
+  rw [integral_congr_ae (Filter.Eventually.of_forall h1), (dirichlet_line hk hkc c _ ha).2]
+  exact tsum_congr fun n => by simp [Complex.ofReal_div]
 
-/-- Coarse digamma growth on the right half-plane strip (consumed by the Γℝ line shift and the
-horizontal-segment estimates; any polynomial bound works — dischargeable via a Stirling-type
-estimate or directly). -/
-theorem digamma_growth_strip : ∃ C : ℝ, 0 < C ∧ ∀ s : ℂ, 1/4 ≤ s.re → s.re ≤ 1 →
+/-- Coarse digamma growth on the wide right half-plane strip `1/4 ≤ Re s ≤ 2`
+(consumed by both the ζ and χ Γℝ line shifts and horizontal-segment estimates). -/
+theorem digamma_growth_wide : ∃ C : ℝ, 0 < C ∧ ∀ s : ℂ, 1/4 ≤ s.re → s.re ≤ 2 →
     ‖Complex.digamma s‖ ≤ C * Real.log (2 + |s.im|) := by
   -- differentiability of ψ on the right half-plane
   have hdiff : ∀ s : ℂ, 0 < s.re → DifferentiableAt ℂ Complex.digamma s := by
@@ -271,10 +315,10 @@ theorem digamma_growth_strip : ∃ C : ℝ, 0 < C ∧ ∀ s : ℂ, 1/4 ≤ s.re 
         rfl)
     exact hψan.differentiableAt
   -- bound on the compact rectangle |Im| ≤ 1/2
-  have hK : IsCompact (Complex.reProdIm (Set.Icc (1/4 : ℝ) 1) (Set.Icc (-(1/2) : ℝ) (1/2))) :=
+  have hK : IsCompact (Complex.reProdIm (Set.Icc (1/4 : ℝ) 2) (Set.Icc (-(1/2) : ℝ) (1/2))) :=
     isCompact_Icc.reProdIm isCompact_Icc
   have hcontK : ContinuousOn Complex.digamma
-      (Complex.reProdIm (Set.Icc (1/4 : ℝ) 1) (Set.Icc (-(1/2) : ℝ) (1/2))) := by
+      (Complex.reProdIm (Set.Icc (1/4 : ℝ) 2) (Set.Icc (-(1/2) : ℝ) (1/2))) := by
     intro s hs
     have hsre : 1/4 ≤ s.re := (Complex.mem_reProdIm.mp hs).1.1
     exact ((hdiff s (by linarith)).continuousAt).continuousWithinAt
@@ -300,7 +344,7 @@ theorem digamma_growth_strip : ∃ C : ℝ, 0 < C ∧ ∀ s : ℂ, 1/4 ≤ s.re 
   have hlogpos : (0 : ℝ) < Real.log (2 + |s.im|) := lt_of_lt_of_le hlog2 hlogmono
   rcases le_or_gt (|s.im|) (1/2) with him | him
   · -- compact part
-    have hsK : s ∈ Complex.reProdIm (Set.Icc (1/4 : ℝ) 1) (Set.Icc (-(1/2) : ℝ) (1/2)) := by
+    have hsK : s ∈ Complex.reProdIm (Set.Icc (1/4 : ℝ) 2) (Set.Icc (-(1/2) : ℝ) (1/2)) := by
       rw [Complex.mem_reProdIm]
       refine ⟨⟨hre1, hre2⟩, ?_⟩
       rw [Set.mem_Icc]
@@ -322,10 +366,10 @@ theorem digamma_growth_strip : ∃ C : ℝ, 0 < C ∧ ∀ s : ℂ, 1/4 ≤ s.re 
       intro h
       rw [h, norm_zero] at hsnorm0
       exact lt_irrefl 0 hsnorm0
-    have hsnorm_hi : ‖s‖ ≤ 1 + |s.im| := by
+    have hsnorm_hi : ‖s‖ ≤ 2 + |s.im| := by
       calc ‖s‖ ≤ |s.re| + |s.im| := Complex.norm_le_abs_re_add_abs_im s
-        _ ≤ 1 + |s.im| := by
-            have : |s.re| ≤ 1 := by
+        _ ≤ 2 + |s.im| := by
+            have : |s.re| ≤ 2 := by
               rw [abs_le]
               constructor <;> linarith
             linarith
@@ -409,6 +453,12 @@ theorem digamma_growth_strip : ∃ C : ℝ, 0 < C ∧ ∀ s : ℂ, 1/4 ≤ s.re 
           calc (1 + K₀ / Real.log 2) ≤ max (M / Real.log 2) (1 + K₀ / Real.log 2) :=
                 le_max_right _ _
             _ ≤ max (M / Real.log 2) (1 + K₀ / Real.log 2) + 1 := by linarith
+
+/-- Coarse digamma growth on `1/4 ≤ Re s ≤ 1` (specialization of `digamma_growth_wide`). -/
+theorem digamma_growth_strip : ∃ C : ℝ, 0 < C ∧ ∀ s : ℂ, 1/4 ≤ s.re → s.re ≤ 1 →
+    ‖Complex.digamma s‖ ≤ C * Real.log (2 + |s.im|) := by
+  obtain ⟨C, hC, h⟩ := digamma_growth_wide
+  exact ⟨C, hC, fun s h1 h2 => h s h1 (by linarith)⟩
 
 /-- continuity ⇒ integrability on vertical lines under a majorant (used by vertical_line_shift). -/
 lemma integrable_line {f : ℂ → ℂ} {σ : ℝ} (hf : ∀ t : ℝ, DifferentiableAt ℂ f (σ + t * I))
@@ -637,33 +687,28 @@ lemma norm_logDeriv_Gammaℝ_le : ∃ C : ℝ, 0 < C ∧ ∀ σ t : ℝ, 1 / 2 �
         nlinarith [hC.le, hloght, Real.log_nonneg (show (1:ℝ) ≤ 2 + |t/2| by linarith [abs_nonneg (t/2)])]
     _ = (2 * Real.log Real.pi + C) * Real.log (2 + |t|) := by ring
 
-/-- **Archimedean line shift**: the Γℝ'/Γℝ-part of the two
-vertical lines shifts to the critical line (rectangle with no poles of Γℝ'/Γℝ in Re s > 0,
-horizontal pieces vanish by digamma growth × [eq:hfbound] decay of paperFT k). -/
-theorem gamma_line_shift {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
+/-- `H = Hfn k` is entire (paperFT of a compactly supported C² function). -/
+theorem differentiable_Hfn {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k) :
+    Differentiable ℂ (Hfn k) :=
+  (differentiable_paperFT hk.continuous hkc).comp ((differentiable_id.sub_const _).div_const I)
+
+/-- **G-generic archimedean line shift**: shifts `(H(c+it) + H(1−c−it))·G(c+it)` from `Re s = c`
+to the critical line `Re s = 1/2` for any `G` holomorphic on `Re s > 0` with
+`‖G(σ+it)‖ ≤ C_G log(2+|t|)` on `1/2 ≤ σ ≤ 3/2`. -/
+theorem line_shift_generic {G : ℂ → ℂ} (hGd : ∀ s : ℂ, 0 < s.re → DifferentiableAt ℂ G s)
+    (hGgrowth : ∃ C : ℝ, 0 < C ∧ ∀ σ t : ℝ, 1 / 2 ≤ σ → σ ≤ 3 / 2 →
+      ‖G (σ + t * I)‖ ≤ C * Real.log (2 + |t|))
+    {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
     {c : ℝ} (hc1 : 1 < c) (hc2 : c ≤ 3/2) :
-    ∫ t : ℝ, (Hfn k (c + t * I) + Hfn k (1 - c - t * I)) * logDeriv Complex.Gammaℝ (c + t * I)
-      = ∫ t : ℝ, paperFT k t
-        * (logDeriv Complex.Gammaℝ (1/2 + t * I) + logDeriv Complex.Gammaℝ (1/2 - t * I)) := by
-  set G := logDeriv Complex.Gammaℝ with hG
-  -- differentiability
-  have hHd : Differentiable ℂ (Hfn k) := by
-    have h := differentiable_paperFT hk.continuous hkc
-    show Differentiable ℂ (fun s => paperFT k ((s - 1/2) / I))
-    exact h.comp ((differentiable_id.sub_const _).div_const I)
-  have hGd : ∀ s : ℂ, 0 < s.re → DifferentiableAt ℂ G s := by
-    intro s hs
-    have hA := analyticAt_Gammaℝ hs
-    have : G = fun z => deriv Gammaℝ z / Gammaℝ z := by funext z; rw [hG, logDeriv_apply]
-    rw [this]
-    exact hA.deriv.differentiableAt.div hA.differentiableAt (Gammaℝ_ne_zero_of_re_pos hs)
+    ∫ t : ℝ, (Hfn k (c + t * I) + Hfn k (1 - c - t * I)) * G (c + t * I)
+      = ∫ t : ℝ, paperFT k t * (G (1/2 + t * I) + G (1/2 - t * I)) := by
+  have hHd : Differentiable ℂ (Hfn k) := differentiable_Hfn hk hkc
   set f₁ : ℂ → ℂ := fun s => Hfn k s * G s with hf₁
   set f₂ : ℂ → ℂ := fun s => Hfn k (1 - s) * G s with hf₂
   have hf₁d : ∀ s : ℂ, 1 / 2 ≤ s.re → s.re ≤ c → DifferentiableAt ℂ f₁ s := fun s h1 _ =>
     (hHd s).mul (hGd s (by linarith))
   have hf₂d : ∀ s : ℂ, 1 / 2 ≤ s.re → s.re ≤ c → DifferentiableAt ℂ f₂ s := fun s h1 _ =>
     ((hHd (1 - s)).comp s ((differentiableAt_const _).sub differentiableAt_id)).mul (hGd s (by linarith))
-  -- the majorant
   obtain ⟨Lam₁, hLam₁⟩ := Zeta23.EF.exists_abs_le_of_hasCompactSupport hkc
   set Lam : ℝ := max Lam₁ 0 with hLam
   have hLam0 : 0 ≤ Lam := le_max_right _ _
@@ -671,29 +716,23 @@ theorem gamma_line_shift {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCom
   have hki : Integrable k := hk.continuous.integrable_of_hasCompactSupport hkc
   set N : ℝ := (∫ u, ‖k u‖) + ∫ u, ‖deriv (deriv k) u‖ with hN
   have hN0 : 0 ≤ N := add_nonneg (integral_nonneg fun _ => norm_nonneg _) (integral_nonneg fun _ => norm_nonneg _)
-  obtain ⟨CG, hCG, hGb⟩ := norm_logDeriv_Gammaℝ_le
+  obtain ⟨CG, hCG, hGb⟩ := hGgrowth
   set M : ℝ := 2 * Real.exp Lam * N * CG * 6 with hM
   have hM0 : 0 ≤ M := by positivity
   set φ : ℝ → ℝ := fun t => M * (1 + ‖t‖) ^ (-(3 / 2 : ℝ)) with hφ
-  have hφi : Integrable φ := by
-    have := (integrable_one_add_norm (E := ℝ) (μ := volume) (r := 3/2)
+  have hφi : Integrable φ :=
+    (integrable_one_add_norm (E := ℝ) (μ := volume) (r := 3/2)
       (by rw [Module.finrank_self]; norm_num)).const_mul M
-    exact this
   have hφlim : Filter.Tendsto (fun x : ℝ => M * (1 + x) ^ (-(3 / 2 : ℝ))) Filter.atTop (nhds 0) := by
     have h1 : Filter.Tendsto (fun x : ℝ => (1 + x) ^ (-(3 / 2 : ℝ))) Filter.atTop (nhds 0) :=
       (tendsto_rpow_neg_atTop (by norm_num)).comp (Filter.tendsto_atTop_add_const_left _ 1 Filter.tendsto_id)
     simpa using h1.const_mul M
-  have hφtop : Filter.Tendsto φ Filter.atTop (nhds 0) := by
-    have : φ = (fun x : ℝ => M * (1 + x) ^ (-(3 / 2 : ℝ))) ∘ (fun t : ℝ => ‖t‖) := by
-      funext t; simp [hφ]
-    rw [this]
-    exact hφlim.comp (by simpa using Filter.tendsto_abs_atTop_atTop)
-  have hφbot : Filter.Tendsto φ Filter.atBot (nhds 0) := by
-    have : φ = (fun x : ℝ => M * (1 + x) ^ (-(3 / 2 : ℝ))) ∘ (fun t : ℝ => ‖t‖) := by
-      funext t; simp [hφ]
-    rw [this]
-    exact hφlim.comp (by simpa using Filter.tendsto_abs_atBot_atTop)
-  -- the key pointwise bound: for |Im z| ≤ 1, ‖paperFT k z‖·‖G(σ+it)‖ ≤ φ t when Re z = ±t
+  have hφtop : Filter.Tendsto φ Filter.atTop (nhds 0) :=
+    hφlim.comp (show Filter.Tendsto (fun t : ℝ => ‖t‖) Filter.atTop Filter.atTop by
+      simpa only [Real.norm_eq_abs] using Filter.tendsto_abs_atTop_atTop)
+  have hφbot : Filter.Tendsto φ Filter.atBot (nhds 0) :=
+    hφlim.comp (show Filter.Tendsto (fun t : ℝ => ‖t‖) Filter.atBot Filter.atTop by
+      simpa only [Real.norm_eq_abs] using Filter.tendsto_abs_atBot_atTop)
   have hkey : ∀ (σ t : ℝ) (z : ℂ), 1 / 2 ≤ σ → σ ≤ c → |z.im| ≤ 1 → z.re ^ 2 = t ^ 2 →
       ‖paperFT k z‖ * ‖G (σ + t * I)‖ ≤ φ t := by
     intro σ t z h1 h2 hz hzt
@@ -709,32 +748,25 @@ theorem gamma_line_shift {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCom
       _ ≤ (2 * Real.exp Lam * N * CG) * (6 * (1 + |t|) ^ (-(3 / 2 : ℝ))) :=
           mul_le_mul_of_nonneg_left hl (by positivity)
       _ = φ t := by simp only [hφ, hM, Real.norm_eq_abs]; ring
-  -- z-bookkeeping for Hfn on the two lines
   have hz₁ : ∀ σ t : ℝ, ((σ : ℂ) + t * I - 1 / 2) / I = (t : ℂ) + ((1 / 2 - σ : ℝ) : ℂ) * I := by
     intro σ t; field_simp; push_cast; ring_nf; simp [I_sq]; ring
   have hz₂ : ∀ σ t : ℝ, ((1 - ((σ : ℂ) + t * I)) - 1 / 2) / I = ((-t : ℝ) : ℂ) + ((σ - 1 / 2 : ℝ) : ℂ) * I := by
     intro σ t; field_simp; push_cast; ring_nf; simp [I_sq]; ring
   have hb₁ : ∀ σ t : ℝ, 1 / 2 ≤ σ → σ ≤ c → ‖f₁ (σ + t * I)‖ ≤ φ t := by
     intro σ t h1 h2
-    simp only [hf₁, Hfn, norm_mul]
-    rw [hz₁]
-    refine hkey σ t _ h1 h2 ?_ ?_
-    · simp only [add_im, ofReal_im, mul_im, ofReal_re, I_re, I_im, mul_zero, mul_one, zero_add, add_zero]
-      rw [abs_le]; constructor <;> linarith
-    · simp
+    simp only [hf₁, Hfn, norm_mul]; rw [hz₁]
+    refine hkey σ t _ h1 h2 ?_ (by simp)
+    simp only [add_im, ofReal_im, mul_im, ofReal_re, I_re, I_im, mul_zero, mul_one, zero_add, add_zero]
+    rw [abs_le]; constructor <;> linarith
   have hb₂ : ∀ σ t : ℝ, 1 / 2 ≤ σ → σ ≤ c → ‖f₂ (σ + t * I)‖ ≤ φ t := by
     intro σ t h1 h2
-    simp only [hf₂, Hfn, norm_mul]
-    rw [hz₂]
-    refine hkey σ t _ h1 h2 ?_ ?_
-    · simp only [add_im, ofReal_im, mul_im, ofReal_re, I_re, I_im, mul_zero, mul_one, zero_add, add_zero]
-      rw [abs_le]; constructor <;> linarith
-    · simp
-  -- shift both lines
+    simp only [hf₂, Hfn, norm_mul]; rw [hz₂]
+    refine hkey σ t _ h1 h2 ?_ (by simp)
+    simp only [add_im, ofReal_im, mul_im, ofReal_re, I_re, I_im, mul_zero, mul_one, zero_add, add_zero]
+    rw [abs_le]; constructor <;> linarith
   have hab : (1:ℝ) / 2 ≤ c := by linarith
   have hs₁ := vertical_line_shift hab hf₁d hφi hb₁ hφtop hφbot
   have hs₂ := vertical_line_shift hab hf₂d hφi hb₂ hφtop hφbot
-  -- integrability on the lines
   have hi₁c : Integrable (fun t : ℝ => f₁ (c + t * I)) :=
     integrable_line (fun t => hf₁d _ (by simp; linarith) (by simp)) hφi (fun t => hb₁ c t hab le_rfl)
   have hi₂c : Integrable (fun t : ℝ => f₂ (c + t * I)) :=
@@ -743,46 +775,48 @@ theorem gamma_line_shift {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCom
     integrable_line (fun t => hf₁d _ (by simp) (by simp; linarith)) hφi (fun t => hb₁ (1/2) t le_rfl hab)
   have hi₂h : Integrable (fun t : ℝ => f₂ ((1/2 : ℝ) + t * I)) :=
     integrable_line (fun t => hf₂d _ (by simp) (by simp; linarith)) hφi (fun t => hb₂ (1/2) t le_rfl hab)
-  -- LHS = ∫ f₁(c+it) + ∫ f₂(c+it)
   have hL : ∫ t : ℝ, (Hfn k (c + t * I) + Hfn k (1 - c - t * I)) * G (c + t * I)
       = (∫ t : ℝ, f₁ (c + t * I)) + ∫ t : ℝ, f₂ (c + t * I) := by
     rw [← integral_add hi₁c hi₂c]
     refine integral_congr_ae (Filter.Eventually.of_forall fun t => ?_)
     simp only [hf₁, hf₂]
-    rw [show (1 : ℂ) - (↑c + ↑t * I) = 1 - ↑c - ↑t * I by ring]
-    ring
+    rw [show (1 : ℂ) - (↑c + ↑t * I) = 1 - ↑c - ↑t * I by ring]; ring
   rw [hL, hs₁, hs₂]
-  -- evaluate on the critical line
-  have e₁ : ∀ t : ℝ, f₁ ((1/2 : ℝ) + t * I) = paperFT k t * G (1/2 + t * I) := by
-    intro t
-    simp only [hf₁, Hfn]
-    congr 2
+  have e₁ : ∀ t : ℝ, f₁ ((1/2 : ℝ) + t * I) = paperFT k t * G (1/2 + t * I) := fun t => by
+    simp only [hf₁, Hfn]; congr 2
     · push_cast; field_simp; ring
     · push_cast; ring
-  have e₂ : ∀ t : ℝ, f₂ ((1/2 : ℝ) + t * I) = paperFT k (((-t : ℝ) : ℂ)) * G (1/2 + t * I) := by
-    intro t
-    simp only [hf₂, Hfn]
-    congr 2
+  have e₂ : ∀ t : ℝ, f₂ ((1/2 : ℝ) + t * I) = paperFT k (((-t : ℝ) : ℂ)) * G (1/2 + t * I) := fun t => by
+    simp only [hf₂, Hfn]; congr 2
     · push_cast; field_simp; ring
     · push_cast; ring
   simp_rw [e₁, e₂]
-  -- t ↦ −t in the second integral
   have hneg : ∫ t : ℝ, paperFT k (((-t : ℝ) : ℂ)) * G (1/2 + t * I)
       = ∫ t : ℝ, paperFT k t * G (1/2 - t * I) := by
     rw [← integral_neg_eq_self]
     refine integral_congr_ae (Filter.Eventually.of_forall fun t => ?_)
-    simp only [neg_neg]
-    push_cast
-    ring_nf
+    simp only [neg_neg]; push_cast; ring_nf
   rw [hneg, ← integral_add]
-  · refine integral_congr_ae (Filter.Eventually.of_forall fun t => ?_)
-    ring
+  · refine integral_congr_ae (Filter.Eventually.of_forall fun t => ?_); ring
   · have := hi₁h; simp_rw [e₁] at this; exact this
   · have := hi₂h; simp_rw [e₂] at this
-    have h2 := this.comp_neg
-    simp only [neg_neg] at h2
-    refine (h2.congr (Filter.Eventually.of_forall fun t => ?_))
-    push_cast; ring_nf
+    exact this.comp_neg.congr (Filter.Eventually.of_forall fun t => by simp only [neg_neg]; push_cast; ring_nf)
+
+/-- **Archimedean line shift**: the Γℝ'/Γℝ-part of the two
+vertical lines shifts to the critical line (instantiation of `line_shift_generic`). -/
+theorem gamma_line_shift {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
+    {c : ℝ} (hc1 : 1 < c) (hc2 : c ≤ 3/2) :
+    ∫ t : ℝ, (Hfn k (c + t * I) + Hfn k (1 - c - t * I)) * logDeriv Complex.Gammaℝ (c + t * I)
+      = ∫ t : ℝ, paperFT k t
+        * (logDeriv Complex.Gammaℝ (1/2 + t * I) + logDeriv Complex.Gammaℝ (1/2 - t * I)) :=
+  line_shift_generic
+    (fun s hs => by
+      have hA := analyticAt_Gammaℝ hs
+      have : logDeriv Complex.Gammaℝ = fun z => deriv Gammaℝ z / Gammaℝ z := by
+        funext z; exact logDeriv_apply _ z
+      rw [this]
+      exact hA.deriv.differentiableAt.div hA.differentiableAt (Gammaℝ_ne_zero_of_re_pos hs))
+    norm_logDeriv_Gammaℝ_le hk hkc hc1 hc2
 
 end WeilEF
 end Zeta23

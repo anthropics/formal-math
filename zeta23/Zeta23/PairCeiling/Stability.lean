@@ -46,7 +46,7 @@ lemma cell_subset (hN : 0 < N) {m : ℕ} (hm : m < N) : uIcc ((m:ℝ)/N) ((m+1:�
 lemma Cstep_ae_cell (hN : 0 < N) {m : ℕ} (hm : m < N) :
     ∀ᵐ x ∂volume, x ∈ Ι ((m:ℝ)/N) ((m+1:ℝ)/N) → Cstep s N x = Csum s m := by
   have : ∀ᵐ x ∂volume, x ≠ ((m+1:ℝ)/N) := by
-    simpa [ae_iff] using (measure_singleton ((m+1:ℝ)/N) : volume {((m+1:ℝ)/N)} = 0)
+    simp [ae_iff]
   filter_upwards [this] with x hxb hx
   rw [uIoc_of_le (cell_le hN m)] at hx
   exact Cstep_eq_Csum_of_mem hN (Nat.succ_le_of_lt hm) ⟨hx.1.le, lt_of_le_of_ne hx.2 hxb⟩
@@ -161,36 +161,7 @@ theorem abel_ibp_first (hN : 0 < N) {r g : ℝ → ℝ}
   rw [hsplit, hA, hB, Dfun_one hN]
   ring
 
-
-
 /-! ### 3. first-order bound -/
-
-/-- |Σ s_j r(j/N) − ∫₀¹ r x·x| ≤ |r 1|·|D 1| + M₁·∫₀¹|g| whenever |D| ≤ M₁ on [0,1]. -/
-theorem first_order_bound (hN : 0 < N) {r g : ℝ → ℝ} {M₁ : ℝ}
-    (hr : ∀ x ∈ Icc (0:ℝ) 1, HasDerivAt r (g x) x) (hg : ContinuousOn g (Icc (0:ℝ) 1))
-    (hM : ∀ x ∈ Icc (0:ℝ) 1, |Dfun s N x| ≤ M₁) :
-    |∑ j ∈ Finset.Icc 1 N, s j * r ((j:ℝ)/N) - ∫ x in (0:ℝ)..1, r x * x|
-      ≤ |r 1| * |Dfun s N 1| + M₁ * ∫ x in (0:ℝ)..1, |g x| := by
-  rw [abel_ibp_first hN hr hg]
-  have hgi : IntervalIntegrable g volume 0 1 := by
-    rw [← uIcc_of_le zero_le_one] at hg; exact hg.intervalIntegrable
-  have hM0 : 0 ≤ M₁ := le_trans (abs_nonneg _) (hM 0 ⟨le_rfl, zero_le_one⟩)
-  refine (abs_sub _ _).trans ?_
-  rw [abs_mul]
-  gcongr
-  -- |∫ g D| ≤ ∫ |g|·M₁
-  calc |∫ x in (0:ℝ)..1, g x * Dfun s N x|
-      ≤ ∫ x in (0:ℝ)..1, |g x| * M₁ := by
-        refine intervalIntegral.abs_integral_le_integral_abs (by norm_num) |>.trans ?_
-        refine intervalIntegral.integral_mono_on (by norm_num) ?_ (hgi.abs.mul_const _) ?_
-        · exact ((intervalIntegrable_gC (s := s) hN hg).sub
-            (hgi.mul_continuousOn ((by fun_prop : Continuous fun x : ℝ => x ^ 2 / 2).continuousOn))).abs.congr_ae
-            (by filter_upwards with x; simp [Dfun, mul_sub])
-        · intro x hx
-          rw [abs_mul]
-          exact mul_le_mul_of_nonneg_left (hM x hx) (abs_nonneg _)
-    _ = M₁ * ∫ x in (0:ℝ)..1, |g x| := by
-        rw [intervalIntegral.integral_mul_const]; ring
 
 /-! ### 4. E is continuous, and E′ = D off the grid -/
 
@@ -242,7 +213,6 @@ lemma exists_cell (hN : 0 < N) {x : ℝ} (hx : x ∈ Ioo (0:ℝ) 1 \ grid N) :
       rw [h]; field_simp
   · rw [lt_div_iff₀ hNr]
     have := Nat.lt_floor_add_one ((N:ℝ) * x)
-    push_cast at this ⊢
     linarith [mul_comm (N:ℝ) x]
 
 /-- on an open cell D agrees with the continuous function C_m − t²/2. -/

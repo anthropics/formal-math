@@ -20,7 +20,6 @@ See Zeta23/XiPrime/Statement.lean for the Props.
        rtrace/frobSq of Ĝ(T).
 -/
 import Zeta23.XiPrime.Statement
-import Zeta23.XiPrime.CertificateFn
 import Zeta23.FinalMult
 
 noncomputable section
@@ -82,22 +81,6 @@ theorem kappa_nonneg_of_coeffMoments (Z : ZeroConfig) (hR : RiemannVonMangoldt Z
       exact mul_neg_of_neg_of_pos hk hNT
     linarith
 
-/-- same for GzMoments. -/
-theorem kappa_nonneg_of_gzMoments (Z : ZeroConfig) (hR : RiemannVonMangoldt Z) (Pf : ℝ → Params)
-    {κ : ℝ} (hM : GzMoments Z Pf κ) : 0 ≤ κ := by
-  rcases le_or_gt 0 κ with h | hneg
-  · exact h
-  · exfalso
-    obtain ⟨-, hfr⟩ := hM
-    have hδ : 0 < -κ / 2 := by linarith
-    have hN := (tendsto_N_atTop Z hR).eventually_gt_atTop 0
-    obtain ⟨T, hT, hNT⟩ := ((hfr (-κ / 2) hδ).and hN).exists
-    have h0 := frobSq_nonneg ((Pf T).hat T (Z.Gz (Pf T) T))
-    have : (κ + -κ / 2) * (Z.N T (2 * T) : ℝ) < 0 := by
-      have hk : κ + -κ / 2 < 0 := by linarith
-      exact mul_neg_of_neg_of_pos hk hNT
-    linarith
-
 /-! ## §A2. The fixed-λ certificate bounds from GzMoments, flat family, abstract Z -/
 
 section Flat
@@ -105,23 +88,11 @@ section Flat
 variable (Z : ZeroConfig) (hR : RiemannVonMangoldt Z) (P : Params) (hP : P.Valid) (hlam : P.lam < 1)
 
 include hR hP in
-/-- prop:tail package for Z from the LOCAL COUNT alone (Zeta23.Tail.eventually_tailPackage takes the whole
-PaperInputs bundle but uses only RvM.local_count; this is that proof with the bundle opened). -/
+/-- prop:tail package for Z from the LOCAL COUNT alone (delegates to `Tail.eventually_tailPackage_of_rvm`). -/
 theorem eventually_tailPackage_of_rvm :
     ∃ θ₀ : ℝ → ℝ, (∀ᶠ T in atTop, Assembly.TailInputs Z P T (θ₀ T)) ∧
-      ∃ C : ℝ, ∀ᶠ T in atTop, θ₀ T ≤ C * l T * T ^ (P.lam / 2 - 1) := by
-  obtain ⟨A₀, hA₀, hloc⟩ := hR.local_count
-  have hwL : ∀ᶠ T in atTop, 8 * P.w ≤ P.L T := (tendsto_L_atTop P hP.lam_pos).eventually_ge_atTop _
-  refine ⟨fun T => Tail.theta0 A₀ (Real.exp (P.L T / 4) * P.C1 T) T, ?_, ?_⟩
-  · refine Tail.eventually_tailInputs Z P hP hA₀ hloc (fun T => P.C1 T) (fun T => Tail.C1_nonneg P T)
-      ?_ ?_ ?_
-    · filter_upwards [hwL] with T hwL
-      exact fun r y hy hz => Params.norm_phiHat_sub_I_mul_le hP hwL r y hy hz
-    · filter_upwards [hwL] with T hwL
-      linarith [Params.half_le_a hP hwL]
-    · exact Eventually.of_forall fun T z => GzGp.phiHat_conj P T z
-  · exact Tail.eventually_theta0_le P hP hA₀ (fun T => P.C1 T) (fun T => Tail.C1_nonneg P T)
-      (hwL.mono fun T hwL => Params.C1_le hP hwL)
+      ∃ C : ℝ, ∀ᶠ T in atTop, θ₀ T ≤ C * l T * T ^ (P.lam / 2 - 1) :=
+  Tail.eventually_tailPackage_of_rvm Z hR.local_count P hP
 
 include hR hP in
 /-- the two zero-side side conditions the endgame needs, from RvM.local_count and the taper facts. -/
@@ -136,126 +107,25 @@ theorem eventually_side_conditions_of_rvm :
     exact Tail.eventually_NII_le Z hA₀ hloc
 
 include hR hP hlam in
-/-- **(2 − κ − ε)·N(T,2T) ≤ N₀ˢ(T,2T)** at fixed λ ∈ (0,1), flat window, abstract Z, from GzMoments. -/
-theorem simple_bound_of_gzMoments {κ : ℝ} (hM : GzMoments Z (fun _ => P) κ) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (2 - κ - ε) * (Z.N T (2 * T) : ℝ) ≤ Z.N0s T (2 * T) := by
-  have hlam0 := hP.lam_pos
-  have hlam1 : P.lam ≤ 1 := hlam.le
+private lemma bounds_of_gzMoments {κ : ℝ} (hM : GzMoments Z (fun _ => P) κ) :
+    DyadicLowerBound (2 - κ) (fun T => Z.N0s T (2 * T)) (fun T => Z.N T (2 * T)) ∧
+    DyadicLowerBound (3 / 2 - κ / 2) (fun T => Z.Nd T (2 * T)) (fun T => Z.N T (2 * T)) := by
   obtain ⟨ha, hNII⟩ := eventually_side_conditions_of_rvm Z hR P hP
   obtain ⟨θ₀, hTail, Cθ, hθ⟩ := eventually_tailPackage_of_rvm Z hR P hP
-  obtain ⟨htrace, hfrob⟩ := hM
-  have hLtop := tendsto_L_atTop P hlam0
-  have hapos : ∀ᶠ T in atTop, 1 / 2 ≤ P.a T := by
-    filter_upwards [ha, hLtop.eventually_ge_atTop (4 * P.w)] with T h hL4
-    have hw := hP.one_le_w
-    have hLpos : 0 < P.L T := by linarith
-    have : 2 * P.w / P.L T ≤ 1 / 2 := by rw [div_le_iff₀ hLpos]; linarith
-    linarith [h.1]
-  have hwL : ∀ᶠ T in atTop, 8 * P.w ≤ P.L T := hLtop.eventually_ge_atTop _
-  have h0 : ∀ᶠ T in atTop, 4 * rtrace (P.hat T (Z.Gz P T)) - frobSq (P.hat T (Z.Gz P T))
-      - 2 * (Z.N T (2 * T) : ℝ) - 3 * (NII Z T : ℝ)
-      - θ₀ T / (P.a T * P.L T)
-          * (4 + 2 * Real.sqrt (frobSq (P.hat T (Z.Gz P T))) + θ₀ T / (P.a T * P.L T))
-      ≤ (Z.N0s T (2 * T) : ℝ) := by
-    filter_upwards [hTail, hwL, hapos, eventually_ge_atTop (0:ℝ), eventually_l_pos]
-      with T hTl h8 ha2 hT0 hl
-    have hLpos : 0 < P.L T := by simp only [Params.L]; positivity
-    exact seamA_mult2 hT0 ZeroSide.phiHatConj ZeroSide.phiHatReal (ZeroSide.poissonSq hP h8) hTl
-      (by linarith) hLpos
-  have hB0 : ∀ᶠ T in atTop, 0 ≤ θ₀ T / (P.a T * P.L T) := by
-    filter_upwards [hTail, hapos, eventually_l_pos] with T hTl ha2 hl
-    have hLpos : 0 < P.L T := by simp only [Params.L]; positivity
-    exact div_nonneg hTl.theta_nonneg (by positivity)
-  have hBto : Tendsto (fun T => θ₀ T / (P.a T * P.L T)) atTop (𝓝 0) := by
-    have hup : Tendsto (fun T => 2 * |Cθ| * (l T * T ^ (P.lam / 2 - 1) / P.L T)) atTop (𝓝 0) := by
-      simpa using (tendsto_theta_over_L P hlam0 hlam1).const_mul (2 * |Cθ|)
-    refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hup hB0 ?_
-    filter_upwards [hTail, hapos, eventually_l_pos, hθ, eventually_gt_atTop (0:ℝ)]
-      with T hTl ha2 hl hθT hT0
-    have hLpos : 0 < P.L T := by simp only [Params.L]; positivity
-    have hapos' : 0 < P.a T := by linarith
-    have hq' : 0 ≤ l T * T ^ (P.lam / 2 - 1) / P.L T := by positivity
-    rw [div_le_iff₀ (mul_pos hapos' hLpos)]
-    calc θ₀ T ≤ Cθ * l T * T ^ (P.lam / 2 - 1) := hθT
-      _ ≤ |Cθ| * l T * T ^ (P.lam / 2 - 1) := by gcongr; exact le_abs_self _
-      _ = |Cθ| * (l T * T ^ (P.lam / 2 - 1) / P.L T) * P.L T := by field_simp
-      _ ≤ (2 * |Cθ| * (l T * T ^ (P.lam / 2 - 1) / P.L T)) * (P.a T * P.L T) := by
-          have e : |Cθ| * (l T * T ^ (P.lam / 2 - 1) / P.L T) * P.L T
-              = (2 * |Cθ| * (l T * T ^ (P.lam / 2 - 1) / P.L T)) * (1 / 2 * P.L T) := by ring
-          rw [e]; gcongr
-  have hNII_o : (fun T => (NII Z T : ℝ)) =o[atTop] (fun T => (Z.N T (2 * T) : ℝ)) := by
-    obtain ⟨CII, hII⟩ := hNII
-    have hO : (fun T => (NII Z T : ℝ)) =O[atTop] (fun T => Real.sqrt T * l T) := by
-      refine IsBigO.of_bound CII ?_
-      filter_upwards [hII, eventually_l_pos] with T h hl
-      rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg (Nat.cast_nonneg _),
-        abs_of_nonneg (by positivity)]
-      simpa [mul_assoc] using h
-    exact hO.trans_isLittleO (isLittleO_N_of_isLittleO_Tl Z hR isLittleO_sqrt_mul_l_Tl)
-  have hNtop := tendsto_N_atTop Z hR
-  exact count_certificate Z P κ (fun T => (Z.N0s T (2 * T) : ℝ)) θ₀ h0 hB0 hBto
-    hNII_o hNtop htrace hfrob
+  exact multBC_of_moments Z P hP hlam κ ha hTail ⟨Cθ, hθ⟩ hNII
+    (tendsto_N_atTop Z hR) (fun _ => isLittleO_N_of_isLittleO_Tl Z hR) hM.1 hM.2
+
+include hR hP hlam in
+/-- **(2 − κ − ε)·N(T,2T) ≤ N₀ˢ(T,2T)** at fixed λ ∈ (0,1), flat window, abstract Z, from GzMoments. -/
+theorem simple_bound_of_gzMoments {κ : ℝ} (hM : GzMoments Z (fun _ => P) κ) :
+    DyadicLowerBound (2 - κ) (fun T => Z.N0s T (2 * T)) (fun T => Z.N T (2 * T)) :=
+  (bounds_of_gzMoments Z hR P hP hlam hM).1
 
 include hR hP hlam in
 /-- **(3/2 − κ/2 − ε)·N(T,2T) ≤ N_d(T,2T)** at fixed λ ∈ (0,1), flat window, abstract Z, from GzMoments. -/
 theorem dist_bound_of_gzMoments {κ : ℝ} (hM : GzMoments Z (fun _ => P) κ) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (3 / 2 - κ / 2 - ε) * (Z.N T (2 * T) : ℝ) ≤ Z.Nd T (2 * T) := by
-  have hlam0 := hP.lam_pos
-  have hlam1 : P.lam ≤ 1 := hlam.le
-  obtain ⟨ha, hNII⟩ := eventually_side_conditions_of_rvm Z hR P hP
-  obtain ⟨θ₀, hTail, Cθ, hθ⟩ := eventually_tailPackage_of_rvm Z hR P hP
-  obtain ⟨htrace, hfrob⟩ := hM
-  have hLtop := tendsto_L_atTop P hlam0
-  have hapos : ∀ᶠ T in atTop, 1 / 2 ≤ P.a T := by
-    filter_upwards [ha, hLtop.eventually_ge_atTop (4 * P.w)] with T h hL4
-    have hw := hP.one_le_w
-    have hLpos : 0 < P.L T := by linarith
-    have : 2 * P.w / P.L T ≤ 1 / 2 := by rw [div_le_iff₀ hLpos]; linarith
-    linarith [h.1]
-  have hwL : ∀ᶠ T in atTop, 8 * P.w ≤ P.L T := hLtop.eventually_ge_atTop _
-  have h0 : ∀ᶠ T in atTop, 6 * rtrace (P.hat T (Z.Gz P T)) - frobSq (P.hat T (Z.Gz P T))
-      - 3 * (Z.N T (2 * T) : ℝ) - 5 * (NII Z T : ℝ)
-      - θ₀ T / (P.a T * P.L T)
-          * (6 + 2 * Real.sqrt (frobSq (P.hat T (Z.Gz P T))) + θ₀ T / (P.a T * P.L T))
-      ≤ 2 * (Z.Nd T (2 * T) : ℝ) := by
-    filter_upwards [hTail, hwL, hapos, eventually_ge_atTop (0:ℝ), eventually_l_pos]
-      with T hTl h8 ha2 hT0 hl
-    have hLpos : 0 < P.L T := by simp only [Params.L]; positivity
-    exact seamA_mult3 hT0 ZeroSide.phiHatConj ZeroSide.phiHatReal (ZeroSide.poissonSq hP h8) hTl
-      (by linarith) hLpos
-  have hB0 : ∀ᶠ T in atTop, 0 ≤ θ₀ T / (P.a T * P.L T) := by
-    filter_upwards [hTail, hapos, eventually_l_pos] with T hTl ha2 hl
-    have hLpos : 0 < P.L T := by simp only [Params.L]; positivity
-    exact div_nonneg hTl.theta_nonneg (by positivity)
-  have hBto : Tendsto (fun T => θ₀ T / (P.a T * P.L T)) atTop (𝓝 0) := by
-    have hup : Tendsto (fun T => 2 * |Cθ| * (l T * T ^ (P.lam / 2 - 1) / P.L T)) atTop (𝓝 0) := by
-      simpa using (tendsto_theta_over_L P hlam0 hlam1).const_mul (2 * |Cθ|)
-    refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hup hB0 ?_
-    filter_upwards [hTail, hapos, eventually_l_pos, hθ, eventually_gt_atTop (0:ℝ)]
-      with T hTl ha2 hl hθT hT0
-    have hLpos : 0 < P.L T := by simp only [Params.L]; positivity
-    have hapos' : 0 < P.a T := by linarith
-    have hq' : 0 ≤ l T * T ^ (P.lam / 2 - 1) / P.L T := by positivity
-    rw [div_le_iff₀ (mul_pos hapos' hLpos)]
-    calc θ₀ T ≤ Cθ * l T * T ^ (P.lam / 2 - 1) := hθT
-      _ ≤ |Cθ| * l T * T ^ (P.lam / 2 - 1) := by gcongr; exact le_abs_self _
-      _ = |Cθ| * (l T * T ^ (P.lam / 2 - 1) / P.L T) * P.L T := by field_simp
-      _ ≤ (2 * |Cθ| * (l T * T ^ (P.lam / 2 - 1) / P.L T)) * (P.a T * P.L T) := by
-          have e : |Cθ| * (l T * T ^ (P.lam / 2 - 1) / P.L T) * P.L T
-              = (2 * |Cθ| * (l T * T ^ (P.lam / 2 - 1) / P.L T)) * (1 / 2 * P.L T) := by ring
-          rw [e]; gcongr
-  have hNII_o : (fun T => (NII Z T : ℝ)) =o[atTop] (fun T => (Z.N T (2 * T) : ℝ)) := by
-    obtain ⟨CII, hII⟩ := hNII
-    have hO : (fun T => (NII Z T : ℝ)) =O[atTop] (fun T => Real.sqrt T * l T) := by
-      refine IsBigO.of_bound CII ?_
-      filter_upwards [hII, eventually_l_pos] with T h hl
-      rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg (Nat.cast_nonneg _),
-        abs_of_nonneg (by positivity)]
-      simpa [mul_assoc] using h
-    exact hO.trans_isLittleO (isLittleO_N_of_isLittleO_Tl Z hR isLittleO_sqrt_mul_l_Tl)
-  have hNtop := tendsto_N_atTop Z hR
-  exact count_certificate_c3 Z P κ (fun T => (Z.Nd T (2 * T) : ℝ)) θ₀ h0 hB0 hBto
-    hNII_o hNtop htrace hfrob
+    DyadicLowerBound (3 / 2 - κ / 2) (fun T => Z.Nd T (2 * T)) (fun T => Z.N T (2 * T)) :=
+  (bounds_of_gzMoments Z hR P hP hlam hM).2
 
 end Flat
 
@@ -339,80 +209,88 @@ theorem family_tail_package :
             rw [e]; gcongr
 
 include hR hP hlam hW in
-/-- **(2 − κ − ε)·N(T,2T) ≤ N₀ˢ(T,2T)** at fixed λ ∈ (0,1) for a window FAMILY, abstract Z, from GzMoments. -/
-theorem simple_bound_of_gzMoments_family {κ : ℝ} (hM : GzMoments Z Pf κ) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (2 - κ - ε) * (Z.N T (2 * T) : ℝ) ≤ Z.N0s T (2 * T) := by
-  have hL : ∀ T, (Pf T).L T = P.L T := fun T => by simp only [Params.L, hW.lam_eq]
+/-- Shared family moment-bound core for `simple_bound_of_gzMoments_family` and
+`dist_bound_of_gzMoments_family`. -/
+private lemma family_bound_of_gzMoments {κ c kN kNII : ℝ} {rhs : ℝ → ℝ} {Goal : Prop}
+    (hM : GzMoments Z Pf κ)
+    (hseam : ∀ {T θ₀ : ℝ}, 0 ≤ T → ZeroSide.PhiHatConj T (Pf T) → ZeroSide.PhiHatReal T (Pf T) →
+      ZeroSide.PoissonSq T (Pf T) → Assembly.TailInputs Z (Pf T) T θ₀ →
+      0 < (Pf T).a T → 0 < (Pf T).L T →
+      c * rtrace ((Pf T).hat T (Z.Gz (Pf T) T)) - frobSq ((Pf T).hat T (Z.Gz (Pf T) T))
+        - kN * (Z.N T (2 * T) : ℝ) - kNII * (NII Z T : ℝ)
+        - θ₀ / ((Pf T).a T * (Pf T).L T)
+            * (c + 2 * Real.sqrt (frobSq ((Pf T).hat T (Z.Gz (Pf T) T)))
+              + θ₀ / ((Pf T).a T * (Pf T).L T))
+        ≤ rhs T)
+    (hcert : ∀ (B : ℝ → ℝ),
+      (∀ᶠ T in atTop, 0 ≤ frobSq ((Pf T).hat T (Z.Gz (Pf T) T))) →
+      (∀ᶠ T in atTop, c * rtrace ((Pf T).hat T (Z.Gz (Pf T) T))
+          - frobSq ((Pf T).hat T (Z.Gz (Pf T) T))
+          - kN * (Z.N T (2 * T) : ℝ) - kNII * (NII Z T : ℝ)
+          - B T * (c + 2 * Real.sqrt (frobSq ((Pf T).hat T (Z.Gz (Pf T) T))) + B T)
+          ≤ rhs T) →
+      (∀ᶠ T in atTop, 0 ≤ B T) → Tendsto B atTop (𝓝 0) →
+      ((fun T => (NII Z T : ℝ)) =o[atTop] (fun T => (Z.N T (2 * T) : ℝ))) →
+      Tendsto (fun T => (Z.N T (2 * T) : ℝ)) atTop atTop →
+      (∀ δ > 0, ∀ᶠ T in atTop,
+        (1 - δ) * (Z.N T (2 * T) : ℝ) ≤ rtrace ((Pf T).hat T (Z.Gz (Pf T) T))) →
+      (∀ δ > 0, ∀ᶠ T in atTop,
+        frobSq ((Pf T).hat T (Z.Gz (Pf T) T)) ≤ (κ + δ) * (Z.N T (2 * T) : ℝ)) → Goal) :
+    Goal := by
   obtain ⟨-, hNII⟩ := eventually_side_conditions_of_rvm Z hR P hP
   obtain ⟨θ₀, hTail, hB0, hBto⟩ := family_tail_package Z P hP hlam hW
-  obtain ⟨htrace, hfrob⟩ := hM
+  have hL : ∀ T, (Pf T).L T = P.L T := fun T => by simp only [Params.L, hW.lam_eq]
   have hLtop := tendsto_L_atTop P hP.lam_pos
-  have h0 : ∀ᶠ T in atTop, 4 * rtrace ((Pf T).hat T (Z.Gz (Pf T) T))
+  have h0 : ∀ᶠ T in atTop, c * rtrace ((Pf T).hat T (Z.Gz (Pf T) T))
       - frobSq ((Pf T).hat T (Z.Gz (Pf T) T))
-      - 2 * (Z.N T (2 * T) : ℝ) - 3 * (NII Z T : ℝ)
+      - kN * (Z.N T (2 * T) : ℝ) - kNII * (NII Z T : ℝ)
       - θ₀ T / ((Pf T).a T * (Pf T).L T)
-          * (4 + 2 * Real.sqrt (frobSq ((Pf T).hat T (Z.Gz (Pf T) T)))
+          * (c + 2 * Real.sqrt (frobSq ((Pf T).hat T (Z.Gz (Pf T) T)))
             + θ₀ T / ((Pf T).a T * (Pf T).L T))
-      ≤ (Z.N0s T (2 * T) : ℝ) := by
+      ≤ rhs T := by
     filter_upwards [hTail, hW.poisson, hW.a_half, eventually_ge_atTop (0:ℝ),
       hLtop.eventually_gt_atTop 0] with T hTl hPo ha2 hT0 hLT
     have hLpos : 0 < (Pf T).L T := by rw [hL]; exact hLT
-    exact seamA_mult2 hT0 ZeroSide.phiHatConj ZeroSide.phiHatReal hPo hTl (by linarith) hLpos
-  have hNII_o : (fun T => (NII Z T : ℝ)) =o[atTop] (fun T => (Z.N T (2 * T) : ℝ)) := by
-    obtain ⟨CII, hII⟩ := hNII
-    have hO : (fun T => (NII Z T : ℝ)) =O[atTop] (fun T => Real.sqrt T * l T) := by
-      refine IsBigO.of_bound CII ?_
-      filter_upwards [hII, eventually_l_pos] with T h hl
-      rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg (Nat.cast_nonneg _),
-        abs_of_nonneg (by positivity)]
-      simpa [mul_assoc] using h
-    exact hO.trans_isLittleO (isLittleO_N_of_isLittleO_Tl Z hR isLittleO_sqrt_mul_l_Tl)
-  exact count_certificate_fn κ (N := fun T => (Z.N T (2 * T) : ℝ)) (NII := fun T => (NII Z T : ℝ))
-    (tr := fun T => rtrace ((Pf T).hat T (Z.Gz (Pf T) T)))
-    (fr := fun T => frobSq ((Pf T).hat T (Z.Gz (Pf T) T)))
-    (B := fun T => θ₀ T / ((Pf T).a T * (Pf T).L T)) (lower := fun T => (Z.N0s T (2 * T) : ℝ))
-    (Eventually.of_forall fun T => frobSq_nonneg _) h0 hB0 hBto hNII_o (tendsto_N_atTop Z hR)
-    htrace hfrob
+    exact hseam hT0 ZeroSide.phiHatConj ZeroSide.phiHatReal hPo hTl (by linarith) hLpos
+  exact hcert (fun T => θ₀ T / ((Pf T).a T * (Pf T).L T))
+    (Eventually.of_forall fun T => frobSq_nonneg _) h0 hB0 hBto
+    (isLittleO_NII_N Z hR hNII) (tendsto_N_atTop Z hR) hM.1 hM.2
+
+include hR hP hlam hW in
+/-- **(2 − κ − ε)·N(T,2T) ≤ N₀ˢ(T,2T)** at fixed λ ∈ (0,1) for a window FAMILY, abstract Z, from GzMoments. -/
+theorem simple_bound_of_gzMoments_family {κ : ℝ} (hM : GzMoments Z Pf κ) :
+    DyadicLowerBound (2 - κ) (fun T => Z.N0s T (2 * T)) (fun T => Z.N T (2 * T)) :=
+  family_bound_of_gzMoments Z hR P hP hlam hW hM
+    (fun hT0 hc hr hp htl ha hL => seamA_mult2 hT0 hc hr hp htl ha hL)
+    (fun B hfr0 h0 hB0 hBto hNII hNtop htr hfr => by
+      simpa only [show (4 - 2 - κ) / 1 = 2 - κ by ring] using
+        count_certificate_fn_gen 4 2 3 4 1 κ (by norm_num) (by norm_num) hfr0
+          (h0.mono fun _ ht => by simpa only [one_mul] using ht) hB0 hBto hNII hNtop htr hfr)
 
 include hR hP hlam hW in
 /-- **(3/2 − κ/2 − ε)·N(T,2T) ≤ N_d(T,2T)** at fixed λ for a window FAMILY, abstract Z, from GzMoments. -/
 theorem dist_bound_of_gzMoments_family {κ : ℝ} (hM : GzMoments Z Pf κ) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (3 / 2 - κ / 2 - ε) * (Z.N T (2 * T) : ℝ) ≤ Z.Nd T (2 * T) := by
-  have hL : ∀ T, (Pf T).L T = P.L T := fun T => by simp only [Params.L, hW.lam_eq]
-  obtain ⟨-, hNII⟩ := eventually_side_conditions_of_rvm Z hR P hP
-  obtain ⟨θ₀, hTail, hB0, hBto⟩ := family_tail_package Z P hP hlam hW
-  obtain ⟨htrace, hfrob⟩ := hM
-  have hLtop := tendsto_L_atTop P hP.lam_pos
-  have h0 : ∀ᶠ T in atTop, 6 * rtrace ((Pf T).hat T (Z.Gz (Pf T) T))
-      - frobSq ((Pf T).hat T (Z.Gz (Pf T) T))
-      - 3 * (Z.N T (2 * T) : ℝ) - 5 * (NII Z T : ℝ)
-      - θ₀ T / ((Pf T).a T * (Pf T).L T)
-          * (6 + 2 * Real.sqrt (frobSq ((Pf T).hat T (Z.Gz (Pf T) T)))
-            + θ₀ T / ((Pf T).a T * (Pf T).L T))
-      ≤ 2 * (Z.Nd T (2 * T) : ℝ) := by
-    filter_upwards [hTail, hW.poisson, hW.a_half, eventually_ge_atTop (0:ℝ),
-      hLtop.eventually_gt_atTop 0] with T hTl hPo ha2 hT0 hLT
-    have hLpos : 0 < (Pf T).L T := by rw [hL]; exact hLT
-    exact seamA_mult3 hT0 ZeroSide.phiHatConj ZeroSide.phiHatReal hPo hTl (by linarith) hLpos
-  have hNII_o : (fun T => (NII Z T : ℝ)) =o[atTop] (fun T => (Z.N T (2 * T) : ℝ)) := by
-    obtain ⟨CII, hII⟩ := hNII
-    have hO : (fun T => (NII Z T : ℝ)) =O[atTop] (fun T => Real.sqrt T * l T) := by
-      refine IsBigO.of_bound CII ?_
-      filter_upwards [hII, eventually_l_pos] with T h hl
-      rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg (Nat.cast_nonneg _),
-        abs_of_nonneg (by positivity)]
-      simpa [mul_assoc] using h
-    exact hO.trans_isLittleO (isLittleO_N_of_isLittleO_Tl Z hR isLittleO_sqrt_mul_l_Tl)
-  exact count_certificate_c3_fn κ (N := fun T => (Z.N T (2 * T) : ℝ)) (NII := fun T => (NII Z T : ℝ))
-    (tr := fun T => rtrace ((Pf T).hat T (Z.Gz (Pf T) T)))
-    (fr := fun T => frobSq ((Pf T).hat T (Z.Gz (Pf T) T)))
-    (B := fun T => θ₀ T / ((Pf T).a T * (Pf T).L T)) (lower := fun T => (Z.Nd T (2 * T) : ℝ))
-    (Eventually.of_forall fun T => frobSq_nonneg _) h0 hB0 hBto hNII_o (tendsto_N_atTop Z hR)
-    htrace hfrob
+    DyadicLowerBound (3 / 2 - κ / 2) (fun T => Z.Nd T (2 * T)) (fun T => Z.N T (2 * T)) :=
+  family_bound_of_gzMoments Z hR P hP hlam hW hM
+    (fun hT0 hc hr hp htl ha hL => seamA_mult3 hT0 hc hr hp htl ha hL)
+    (fun B hfr0 h0 hB0 hBto hNII hNtop htr hfr => by
+      simpa only [show (6 - 3 - κ) / 2 = 3 / 2 - κ / 2 by ring] using
+        count_certificate_fn_gen 6 3 5 6 2 κ (by norm_num) (by norm_num) hfr0 h0 hB0 hBto hNII hNtop htr hfr)
 
 end Family
 
 /-! ## §A2′. Instantiation at the zeros of ξ′: FixedLamBounds from the four component Props (flat window) -/
+
+/-- Pair two one-sided fixed-λ bounds into a joint eventual statement. -/
+theorem fixedLam_of {κ : ℝ} {N lowS lowD : ℝ → ℝ}
+    (hA : EpsLowerBound (2 - κ) lowS N)
+    (hB : EpsLowerBound (3 / 2 - κ / 2) lowD N) :
+    EpsLowerBoundPair (2 - κ) (3 / 2 - κ / 2) lowS lowD N := by
+  intro ε hε
+  obtain ⟨T₁, hT₁⟩ := hA ε hε
+  obtain ⟨T₂, hT₂⟩ := hB ε hε
+  refine ⟨max T₁ T₂, fun T hT =>
+    ⟨hT₁ T (le_trans (le_max_left _ _) hT), hT₂ T (le_trans (le_max_right _ _) hT)⟩⟩
 
 /-- **[XF′ Thm 8.2] at fixed λ, flat window, from the interface Props.**  Every undischarged classical
 input is an explicit binder: (F2) hF2, the seam hs, H-RvM for ξ′ hR; the analytic content arrives as the
@@ -422,21 +300,15 @@ theorem fixedLam_flat (hF2 : XiDerivZerosInStrip) (hs : XiDerivSeam) (hR : XiDer
     (hCM : CoeffMoments (xiDerivZeros hF2 hs) (fun _ => paramsOf ϱ lam) xiCoeffFamily
       (kappaXi lam vFlat))
     (hTT : XiTraceTransfer (xiDerivZeros hF2 hs) (fun _ => paramsOf ϱ lam) xiCoeffFamily) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀,
-      (2 - kappaXi lam vFlat - ε) * (Ncount T (2 * T) : ℝ) ≤ (N0simple T (2 * T) : ℝ) ∧
-      (3 / 2 - kappaXi lam vFlat / 2 - ε) * (Ncount T (2 * T) : ℝ) ≤ (Ndist T (2 * T) : ℝ) := by
+    DyadicLowerBoundPair (2 - kappaXi lam vFlat) (3 / 2 - kappaXi lam vFlat / 2)
+      (fun T => N0simple T (2 * T)) (fun T => Ndist T (2 * T)) (fun T => Ncount T (2 * T)) := by
   have hP := paramsOf_valid hϱ h0 h1.le
   have hκ := kappa_nonneg_of_coeffMoments _ hR _ _ hCM
   have hM := gzMoments_of_transfer _ _ _ hκ hCM hTT
   have hlam' : (paramsOf ϱ lam).lam < 1 := h1
-  have hA := simple_bound_of_gzMoments (xiDerivZeros hF2 hs) hR (paramsOf ϱ lam) hP hlam' hM
-  have hB := dist_bound_of_gzMoments (xiDerivZeros hF2 hs) hR (paramsOf ϱ lam) hP hlam' hM
-  intro ε hε
-  obtain ⟨T₁, hT₁⟩ := hA ε hε
-  obtain ⟨T₂, hT₂⟩ := hB ε hε
-  refine ⟨max T₁ T₂, fun T hT => ⟨?_, ?_⟩⟩
-  · simpa using hT₁ T (le_trans (le_max_left _ _) hT)
-  · simpa using hT₂ T (le_trans (le_max_right _ _) hT)
+  exact fixedLam_of
+    (simple_bound_of_gzMoments (xiDerivZeros hF2 hs) hR (paramsOf ϱ lam) hP hlam' hM)
+    (dist_bound_of_gzMoments (xiDerivZeros hF2 hs) hR (paramsOf ϱ lam) hP hlam' hM)
 
 /-- **[XF′ Thm 8.2] at fixed λ for a window family Pf (e.g. (paramsOf ϱ lam).atV vQuartic) and profile v,
 from the interface Props + the family's zero-side facts (`WindowZeroSide`).** -/
@@ -445,28 +317,22 @@ theorem fixedLam_family (hF2 : XiDerivZerosInStrip) (hs : XiDerivSeam) (hR : XiD
     {v : ℝ → ℝ} {Pf : ℝ → Params} (hW : WindowZeroSide (xiDerivZeros hF2 hs) (paramsOf ϱ lam) Pf)
     (hCM : CoeffMoments (xiDerivZeros hF2 hs) Pf xiCoeffFamily (kappaXi lam v))
     (hTT : XiTraceTransfer (xiDerivZeros hF2 hs) Pf xiCoeffFamily) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀,
-      (2 - kappaXi lam v - ε) * (Ncount T (2 * T) : ℝ) ≤ (N0simple T (2 * T) : ℝ) ∧
-      (3 / 2 - kappaXi lam v / 2 - ε) * (Ncount T (2 * T) : ℝ) ≤ (Ndist T (2 * T) : ℝ) := by
+    DyadicLowerBoundPair (2 - kappaXi lam v) (3 / 2 - kappaXi lam v / 2)
+      (fun T => N0simple T (2 * T)) (fun T => Ndist T (2 * T)) (fun T => Ncount T (2 * T)) := by
   have hP := paramsOf_valid hϱ h0 h1.le
   have hκ := kappa_nonneg_of_coeffMoments _ hR _ _ hCM
   have hM := gzMoments_of_transfer _ _ _ hκ hCM hTT
   have hlam' : (paramsOf ϱ lam).lam < 1 := h1
-  have hA := simple_bound_of_gzMoments_family (xiDerivZeros hF2 hs) hR (paramsOf ϱ lam) hP hlam' hW hM
-  have hB := dist_bound_of_gzMoments_family (xiDerivZeros hF2 hs) hR (paramsOf ϱ lam) hP hlam' hW hM
-  intro ε hε
-  obtain ⟨T₁, hT₁⟩ := hA ε hε
-  obtain ⟨T₂, hT₂⟩ := hB ε hε
-  refine ⟨max T₁ T₂, fun T hT => ⟨?_, ?_⟩⟩
-  · simpa using hT₁ T (le_trans (le_max_left _ _) hT)
-  · simpa using hT₂ T (le_trans (le_max_right _ _) hT)
+  exact fixedLam_of
+    (simple_bound_of_gzMoments_family (xiDerivZeros hF2 hs) hR (paramsOf ϱ lam) hP hlam' hW hM)
+    (dist_bound_of_gzMoments_family (xiDerivZeros hF2 hs) hR (paramsOf ϱ lam) hP hlam' hW hM)
 
 /-- ε-free decimals from a strict certified inequality at one λ (used by Final.lean with CertFlat /
 CertQuartic): if c < 2 − κ and cd < 3/2 − κ/2 strictly and the fixed-λ bounds hold for κ, then
 c·N ≤ N₀ˢ and cd·N ≤ N_d eventually. -/
 theorem headline_of_strict {κ c cd : ℝ} {N lowS lowD : ℝ → ℝ} (hN : ∀ T, 0 ≤ N T)
     (hc : c < 2 - κ) (hcd : cd < 3 / 2 - κ / 2)
-    (h : ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (2 - κ - ε) * N T ≤ lowS T ∧ (3 / 2 - κ / 2 - ε) * N T ≤ lowD T) :
+    (h : EpsLowerBoundPair (2 - κ) (3 / 2 - κ / 2) lowS lowD N) :
     ∃ T₀ : ℝ, ∀ T ≥ T₀, c * N T ≤ lowS T ∧ cd * N T ≤ lowD T := by
   set ε := min (2 - κ - c) (3 / 2 - κ / 2 - cd) with hε
   have hε0 : 0 < ε := lt_min (by linarith) (by linarith)
@@ -502,38 +368,23 @@ lemma Ndist_add {a b d : ℝ} (hab : a ≤ b) (hbd : b ≤ d) :
 /-- H-RvM for ξ′ ⇒ N_{ξ′}(0,T) → ∞. -/
 lemma tendsto_Ncount_zero_atTop (hR : XiDerivRvM hF2 hs) :
     Tendsto (fun T => (Ncount 0 T : ℝ)) atTop atTop := by
-  have h1 : Tendsto (fun T : ℝ => ((xiDerivZeros hF2 hs).N (T / 2) (2 * (T / 2)) : ℝ)) atTop atTop :=
-    (tendsto_N_atTop (xiDerivZeros hF2 hs) hR).comp (tendsto_id.atTop_div_const two_pos)
-  refine tendsto_atTop_mono' _ ?_ h1
-  filter_upwards [eventually_ge_atTop 0] with T hT
-  have hsplit := Assembly.N_add (xiDerivZeros hF2 hs) (a := 0) (b := T / 2) (c := T) (by linarith)
-    (by linarith)
-  have : 2 * (T / 2) = T := by ring
-  rw [this]
-  simp only [xiDerivZeros_N] at hsplit ⊢
-  exact_mod_cast hsplit ▸ Nat.le_add_left _ _
+  simpa only [xiDerivZeros_N] using Assembly.tendsto_N_zero_atTop (xiDerivZeros hF2 hs) hR
 
 /-- dyadic summation for one interval-additive count f against N_{ξ′}. -/
 theorem cumulative_of_dyadic (hR : XiDerivRvM hF2 hs) {c : ℝ} {f : ℝ → ℝ → ℕ}
     (hf_add : ∀ a b d : ℝ, a ≤ b → b ≤ d → f a d = f a b + f b d)
-    (h : ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (c - ε) * (Ncount T (2 * T) : ℝ) ≤ f T (2 * T)) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (c - ε) * (Ncount 0 T : ℝ) ≤ f 0 T := by
-  refine Assembly.dyadic (f := fun a b => (f a b : ℝ)) (g := fun a b => (Ncount a b : ℝ))
-    (c := c) ?_ ?_ (fun _ _ => Nat.cast_nonneg _) (fun _ _ => Nat.cast_nonneg _)
-    (tendsto_Ncount_zero_atTop hF2 hs hR) h
-  · intro a b d hab hbd
-    exact_mod_cast hf_add a b d hab hbd
-  · intro a b d hab hbd
-    exact_mod_cast Ncount_add hF2 hs hab hbd
+    (h : DyadicLowerBound (c) (fun T => f T (2 * T)) (fun T => Ncount T (2 * T))) :
+    DyadicLowerBound (c) (fun T => f 0 T) (fun T => Ncount 0 T) := by
+  simpa only [xiDerivZeros_N] using
+    Assembly.cumulative_of_dyadic_zeroConfig (xiDerivZeros hF2 hs) hR hf_add
+      (by simpa only [xiDerivZeros_N] using h)
 
 /-- the fixed-λ pair of ε-bounds on dyadic windows ⇒ the same pair on (0,T]. -/
 theorem cumulative_of_fixedLam (hR : XiDerivRvM hF2 hs) {κ : ℝ}
-    (h : ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀,
-      (2 - κ - ε) * (Ncount T (2 * T) : ℝ) ≤ (N0simple T (2 * T) : ℝ) ∧
-      (3 / 2 - κ / 2 - ε) * (Ncount T (2 * T) : ℝ) ≤ (Ndist T (2 * T) : ℝ)) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀,
-      (2 - κ - ε) * (Ncount 0 T : ℝ) ≤ (N0simple 0 T : ℝ) ∧
-      (3 / 2 - κ / 2 - ε) * (Ncount 0 T : ℝ) ≤ (Ndist 0 T : ℝ) := by
+    (h : DyadicLowerBoundPair (2 - κ) (3 / 2 - κ / 2)
+      (fun T => N0simple T (2 * T)) (fun T => Ndist T (2 * T)) (fun T => Ncount T (2 * T))) :
+    DyadicLowerBoundPair (2 - κ) (3 / 2 - κ / 2)
+      (fun T => N0simple 0 T) (fun T => Ndist 0 T) (fun T => Ncount 0 T) := by
   have hA := cumulative_of_dyadic hF2 hs hR (c := 2 - κ) (f := N0simple)
     (fun a b d => N0simple_add hF2 hs) fun ε hε => by
       obtain ⟨T₀, hT₀⟩ := h ε hε
@@ -554,34 +405,6 @@ end Cumulative
 [XF′ §9].  Everything in §A1–§A3 is generic in Z; only the count seam differs (wZeros_N/_N0s/_Nd need
 t₀ ≤ T, Statement §6), so the W headline holds for T ≥ max T₀ t₀.  Constants: wCoeffFamily has the same
 density D₁, hence the same κ₁(λ, v) and the same certificates CertFlat / CertQuartic. -/
-
-/-- **[XF′ Thm 9.4] at fixed λ, window family Pf, from the interface Props instantiated at wZeros.** -/
-theorem fixedLam_family_W {t₀ : ℝ} (hZ : WZerosInStrip t₀) (hs : WSeam t₀)
-    (hR : RiemannVonMangoldt (wZeros hZ hs))
-    {ϱ : ℝ → ℝ} (hϱ : TaperProfile ϱ) {lam : ℝ} (h0 : 0 < lam) (h1 : lam < 1)
-    {v : ℝ → ℝ} {Pf : ℝ → Params} (hW : WindowZeroSide (wZeros hZ hs) (paramsOf ϱ lam) Pf)
-    (hCM : CoeffMoments (wZeros hZ hs) Pf wCoeffFamily (kappaXi lam v))
-    (hTT : XiTraceTransfer (wZeros hZ hs) Pf wCoeffFamily) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀,
-      (2 - kappaXi lam v - ε) * (NcountW T (2 * T) : ℝ) ≤ (N0simpleW T (2 * T) : ℝ) ∧
-      (3 / 2 - kappaXi lam v / 2 - ε) * (NcountW T (2 * T) : ℝ) ≤ (NdistW T (2 * T) : ℝ) := by
-  have hP := paramsOf_valid hϱ h0 h1.le
-  have hκ := kappa_nonneg_of_coeffMoments _ hR _ _ hCM
-  have hM := gzMoments_of_transfer _ _ _ hκ hCM hTT
-  have hlam' : (paramsOf ϱ lam).lam < 1 := h1
-  have hA := simple_bound_of_gzMoments_family (wZeros hZ hs) hR (paramsOf ϱ lam) hP hlam' hW hM
-  have hB := dist_bound_of_gzMoments_family (wZeros hZ hs) hR (paramsOf ϱ lam) hP hlam' hW hM
-  intro ε hε
-  obtain ⟨T₁, hT₁⟩ := hA ε hε
-  obtain ⟨T₂, hT₂⟩ := hB ε hε
-  refine ⟨max (max T₁ T₂) t₀, fun T hT => ?_⟩
-  have ht : t₀ ≤ T := (le_max_right _ _).trans hT
-  have h12 : max T₁ T₂ ≤ T := (le_max_left _ _).trans hT
-  have hA' := hT₁ T ((le_max_left _ _).trans h12)
-  have hB' := hT₂ T ((le_max_right _ _).trans h12)
-  rw [wZeros_N hZ hs ht, wZeros_N0s hZ hs ht] at hA'
-  rw [wZeros_N hZ hs ht, wZeros_Nd hZ hs ht] at hB'
-  exact ⟨hA', hB'⟩
 
 end XiPrime
 end Zeta23

@@ -3,19 +3,9 @@ Copyright (c) 2026 Anthropic, PBC. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
-import Zeta23.XiPrime.Assembly
-import Zeta23.XiPrime.PrimeSide.Moments
-import Zeta23.XiPrime.Window
-import Zeta23.XiPrime.Window.FlatAdm
-import Zeta23.XiPrime.Window.Quartic
 import Zeta23.XiPrime.QuarticWindow
 import Zeta23.XiPrime.Transfer
 import Zeta23.XiPrime.PrimeSide.Final
-import Zeta23.XiPrime.Transfer.W
-import Zeta23.XiPrime.Coeff.ReexpansionW
-import Zeta23.XiPrime.Certificate.D1
-import Zeta23.GammaFacts.Complete
-import Zeta23.MV.Final
 
 noncomputable section
 
@@ -67,12 +57,6 @@ theorem coeffMoments_flat_xi (Z : ZeroConfig) (hR : RiemannVonMangoldt Z) {ϱ : 
     CoeffMoments Z (fun _ => paramsOf ϱ lam) xiCoeffFamily (kappaXi lam vFlat) :=
   coeffMoments_flat_D1 Z hR hϱ h0 h1 hF rfl
 
-/-- P1 for Z′ (coefficients C(N; ½ l)), flat window. -/
-theorem coeffMoments_flat_w (Z : ZeroConfig) (hR : RiemannVonMangoldt Z) {ϱ : ℝ → ℝ} (hϱ : TaperProfile ϱ)
-    {lam : ℝ} (h0 : 0 < lam) (h1 : lam < 1) (hF : wCoeffFamily.Hyps) :
-    CoeffMoments Z (fun _ => paramsOf ϱ lam) wCoeffFamily (kappaXi lam vFlat) :=
-  coeffMoments_flat_D1 Z hR hϱ h0 h1 hF rfl
-
 /-! ## P2 — the two-trace transfer, via xiTraceTransfer_of
 
 Remaining inputs: the explicit formula XiEF Z Pf and the coefficient
@@ -112,46 +96,6 @@ theorem traceTransfer_quartic (Z : ZeroConfig) (hR : RiemannVonMangoldt Z) {ϱ :
     rw [Params.atV_toSetting, Params.atV_localFun T hP vQuartic_even]
     exact hT₁ T hT
   exact xiTraceTransfer_of Z _ F (paramsOf ϱ lam) hP h1 (fun _ => ⟨rfl, rfl⟩) hcore gammaFacts
-    ⟨1 / 2, by norm_num, hW.a_half⟩ hR hEF hρ₀ hE
-    (frobSq_Ppart_le ppInput_of_PP hMV hC _ _ ⟨h0, h1.le⟩)
-
-/-- **P2 for Z′ (W), flat family**, obtained from `wTraceTransfer_of` and `wReexpansion`; the one
-remaining input is the W explicit formula `WEF Z Pf` (see StatementW.lean). -/
-theorem traceTransfer_flat_w (Z : ZeroConfig) (hR : RiemannVonMangoldt Z) {ϱ : ℝ → ℝ} (hϱ : TaperProfile ϱ)
-    {lam : ℝ} (h0 : 0 < lam) (h1 : lam < 1) (hEF : WEF Z (fun _ => paramsOf ϱ lam)) :
-    XiTraceTransfer Z (fun _ => paramsOf ϱ lam) wCoeffFamily := by
-  have hP := paramsOf_valid hϱ h0 h1.le
-  obtain ⟨C, hC, hMV⟩ := MV.mv_hilbert
-  obtain ⟨e, ρ₀, A, T₁, hρ₀, hE⟩ := wReexpansion
-  have hW := windowZeroSide_flat Z hR (paramsOf ϱ lam) hP
-  exact wTraceTransfer_of Z (fun _ => paramsOf ϱ lam) wCoeffFamily (paramsOf ϱ lam) hP h1
-    (fun _ => ⟨rfl, rfl⟩)
-    (localHypsCore_eventually (win := fun T => (paramsOf ϱ lam).phi T) hP (admFamily_taper hP)) gammaFacts
-    ⟨1 / 2, by norm_num, hW.a_half⟩ hR hEF hρ₀ hE
-    (frobSq_Ppart_le ppInput_of_PP hMV hC _ _ ⟨h0, h1.le⟩)
-
-/-- P1 for Z′, quartic window. -/
-theorem coeffMoments_quartic_w (Z : ZeroConfig) (hR : RiemannVonMangoldt Z) {ϱ : ℝ → ℝ} (hϱ : TaperProfile ϱ)
-    {lam : ℝ} (h0 : 0 < lam) (h1 : lam < 1) (hF : wCoeffFamily.Hyps) :
-    CoeffMoments Z ((paramsOf ϱ lam).atV vQuartic) wCoeffFamily (kappaXi lam vQuartic) :=
-  coeffMoments_quartic_D1 Z hR hϱ h0 h1 hF rfl
-
-/-- **P2 for Z′ (W), quartic family.** -/
-theorem traceTransfer_quartic_w (Z : ZeroConfig) (hR : RiemannVonMangoldt Z) {ϱ : ℝ → ℝ}
-    (hϱ : TaperProfile ϱ) {lam : ℝ} (h0 : 0 < lam) (h1 : lam < 1)
-    (hEF : WEF Z ((paramsOf ϱ lam).atV vQuartic)) :
-    XiTraceTransfer Z ((paramsOf ϱ lam).atV vQuartic) wCoeffFamily := by
-  have hP := paramsOf_valid hϱ h0 h1.le
-  obtain ⟨C, hC, hMV⟩ := MV.mv_hilbert
-  obtain ⟨e, ρ₀, A, T₁, hρ₀, hE⟩ := wReexpansion
-  have hW := windowZeroSide_atV Z hR hP
-  have hcore : ∃ T₁ : ℝ, ∀ T : ℝ, T₁ ≤ T → PrimeSide.LocalHypsCore (cQ (paramsOf ϱ lam).ϱ)
-      (((paramsOf ϱ lam).atV vQuartic T).toSetting T) (((paramsOf ϱ lam).atV vQuartic T).localFun T) := by
-    obtain ⟨T₁, hT₁⟩ := localHypsCoreQ_eventually hP
-    refine ⟨T₁, fun T hT => ?_⟩
-    rw [Params.atV_toSetting, Params.atV_localFun T hP vQuartic_even]
-    exact hT₁ T hT
-  exact wTraceTransfer_of Z _ wCoeffFamily (paramsOf ϱ lam) hP h1 (fun _ => ⟨rfl, rfl⟩) hcore gammaFacts
     ⟨1 / 2, by norm_num, hW.a_half⟩ hR hEF hρ₀ hE
     (frobSq_Ppart_le ppInput_of_PP hMV hC _ _ ⟨h0, h1.le⟩)
 

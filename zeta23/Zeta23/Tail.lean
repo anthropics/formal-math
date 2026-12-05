@@ -31,9 +31,7 @@ Hypotheses taken (all proved elsewhere in the repository; none are Lean axioms):
   Zeta23.Params.norm_phiHat_sub_I_mul_le (Taper.lean), with C₁ := P.C1 T = ‖φ″‖₁;
 * hEt/hEh — Hermitian-ness of Ẽ, Ê (from the ρ ↦ 1−ρ̄ symmetry).
 -/
-import Zeta23.Defs
 import Zeta23.Assembly.Inputs
-import Zeta23.Tail.Basic
 import Zeta23.Tail.Grid
 import Zeta23.Tail.Count
 import Zeta23.Tail.RankOne
@@ -287,7 +285,7 @@ lemma finite_notTail (Z : ZeroConfig) (T : ℝ) :
   have hfin : (Z.ZIprime T).Finite := Z.finite_window _ _
   refine (hfin.preimage Subtype.val_injective.injOn).subset ?_
   intro ρ hρ
-  simp only [Set.mem_setOf_eq, InTail, not_or, not_le, not_lt] at hρ
+  simp only [Set.mem_ofPred_eq, InTail, not_or, not_le, not_lt] at hρ
   exact ⟨ρ.2, hρ.1, hρ.2⟩
 
 namespace TailHyp
@@ -307,8 +305,6 @@ lemma not_mem_sA_iff (ρ : Z.carrier) : ρ ∉ H.sA ↔ InTail T (ρ : ℂ).im :
 
 /-- K := e^{L/4} C₁. -/
 def K (_ : TailHyp Z P T A₀ C₁) : ℝ := Real.exp (P.L T / 4) * C₁
-
-lemma K_nonneg : 0 ≤ H.K := by unfold K; have := H.hC₁; positivity
 
 /-- Finite partial sums over tail zeros: ∑ m_ρ ‖u_ρ‖₂² ≤ L·θ₀
 ("(eq:Enormsum) gives ‖E‖ ≤ 4A₀C₁²X^{1/2} L log(4T) D₀⁻² = Lθ₀"). -/
@@ -396,7 +392,7 @@ lemma Az_eq_sum (k l : Fin (P.d T)) :
     · rintro ⟨hy, h1, h2⟩
       refine ⟨⟨y, hy⟩, ?_, rfl⟩
       rw [sA, Set.Finite.mem_toFinset]
-      simp only [Set.mem_setOf_eq, InTail, not_or, not_le, not_lt]
+      simp only [Set.mem_ofPred_eq, InTail, not_or, not_le, not_lt]
       exact ⟨h1, h2⟩
   rw [← hmap, Finset.sum_map]
   rfl
@@ -672,6 +668,29 @@ theorem eventually_theta0_le (P : Params) (hP : P.Valid) {A₀ R : ℝ} (hA₀ :
   refine ⟨32 * A₀ * R ^ 2, ?_⟩
   filter_upwards [eventually_ge_atTop T₀, hC₁R] with T hT hR
   exact theta0_le P hP hT (by linarith) (hC₁ T) hR
+
+/-- **Unified tail package** for any `T`-dependent parameter family `Q : ℝ → Params` sharing `P.L`:
+bundles `TailInputs Z (Q T) T (θ₀ T)` and `θ₀ T ≤ C · l T · T^{λ/2−1}` eventually. -/
+theorem eventually_tailPackage_of (Z : ZeroConfig) {P : Params} (hP : P.Valid)
+    (Q : ℝ → Params) (hQL : ∀ T, (Q T).L T = P.L T)
+    {A₀ R : ℝ} (hA₀ : 1 ≤ A₀)
+    (hloc : ∀ t : ℝ, (Z.N t (t + 1) : ℝ) ≤ A₀ * Real.log (|t| + 3))
+    (C₁ : ℝ → ℝ) (hC₁ : ∀ T, 0 ≤ C₁ T) (hC₁R : ∀ᶠ T in atTop, C₁ T ≤ 2 * R)
+    (hdecay : ∀ᶠ T in atTop, ∀ (r y : ℝ), |y| ≤ 1 / 2 → (r : ℂ) - I * y ≠ 0 →
+      ‖(Q T).phiHat T (r - I * y)‖ ≤ Real.exp ((Q T).L T / 4) * C₁ T / ‖(r : ℂ) - I * y‖ ^ 2)
+    (ha : ∀ᶠ T in atTop, 0 < (Q T).a T)
+    (hconj : ∀ᶠ T in atTop, ∀ z : ℂ,
+      (Q T).phiHat T ((starRingEnd ℂ) z) = (starRingEnd ℂ) ((Q T).phiHat T z)) :
+    ∃ θ₀ : ℝ → ℝ, (∀ᶠ T in atTop, Assembly.TailInputs Z (Q T) T (θ₀ T)) ∧
+      ∃ C : ℝ, ∀ᶠ T in atTop, θ₀ T ≤ C * l T * T ^ (P.lam / 2 - 1) := by
+  refine ⟨fun T => theta0 A₀ (Real.exp (P.L T / 4) * C₁ T) T, ?_,
+    eventually_theta0_le P hP hA₀ C₁ hC₁ hC₁R⟩
+  have hL2 : ∀ᶠ T in atTop, 2 ≤ P.L T := (tendsto_L_atTop P hP).eventually_ge_atTop 2
+  filter_upwards [eventually_ge_atTop T₀, hL2, hdecay, ha, hconj] with T hT hL hd ha' hc
+  have HT : TailHyp Z (Q T) T A₀ (C₁ T) :=
+    { hT := hT, hL := (hQL T).symm ▸ hL, hA₀ := hA₀, hloc := hloc, hC₁ := hC₁ T, hdecay := hd }
+  rw [← hQL T]
+  exact HT.tailInputs ha' hc
 
 /-- **N(I'∖I) ≪ D₀ l, eventually**: ∃ C, eventually N(I'∖I) ≤ C·√T·l(T) (C = 6A₀). -/
 theorem eventually_NII_le (Z : ZeroConfig) {A₀ : ℝ} (hA₀ : 1 ≤ A₀)

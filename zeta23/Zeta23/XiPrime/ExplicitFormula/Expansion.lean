@@ -48,9 +48,6 @@ theorem logDeriv_zeta_eq_neg_Afn {s : ℂ} (hs : 1 < s.re) : logDeriv riemannZet
   rw [logDeriv, Pi.div_apply, h2]
   ring
 
-theorem Efn_eq (s : ℂ) (hs : 1 < s.re) : Efn s = Lfn s - Afn s := by
-  rw [Efn, logDeriv_zeta_eq_neg_Afn hs]; ring
-
 /-- the open half-plane Re s > 1. -/
 theorem isOpen_one_lt_re : IsOpen {s : ℂ | 1 < s.re} := isOpen_lt continuous_const Complex.continuous_re
 
@@ -76,11 +73,6 @@ theorem hasDerivAt_Afn {s : ℂ} (hs : 1 < s.re) : HasDerivAt Afn (-Bfn s) s := 
   have := LSeries_hasDerivAt h
   rw [logMul_vonMangoldt] at this
   exact this
-
-theorem differentiableAt_Afn {s : ℂ} (hs : 1 < s.re) : DifferentiableAt ℂ Afn s :=
-  (hasDerivAt_Afn hs).differentiableAt
-
-theorem deriv_Afn {s : ℂ} (hs : 1 < s.re) : deriv Afn s = -Bfn s := (hasDerivAt_Afn hs).deriv
 
 /-- B is absolutely summable on Re s > 1. -/
 theorem summable_Bfn {s : ℂ} (hs : 1 < s.re) :
@@ -116,11 +108,6 @@ theorem hasDerivAt_logDeriv_zeta {s : ℂ} (hs : 1 < s.re) :
 
 theorem differentiableAt_Efn {s : ℂ} (hs : 1 < s.re) : DifferentiableAt ℂ Efn s :=
   (differentiableAt_Lfn hs).add (hasDerivAt_logDeriv_zeta hs).differentiableAt
-
-theorem deriv_Efn {s : ℂ} (hs : 1 < s.re) : deriv Efn s = deriv Lfn s + Bfn s := by
-  have h : HasDerivAt Efn (deriv Lfn s + Bfn s) s :=
-    (differentiableAt_Lfn hs).hasDerivAt.add (hasDerivAt_logDeriv_zeta hs)
-  exact h.deriv
 
 /-- ξ′ = ξ · E on Re s > 1 (Seam.xiDeriv_eq_xi_mul). -/
 theorem xiDeriv_eq_xi_mul_Efn {s : ℂ} (hs : 1 < s.re) : xiDeriv s = xi s * Efn s := by
@@ -199,38 +186,39 @@ theorem freeze_bound {L L' A B Λs : ℂ} {A₀ B₀ : ℝ} (hA : ‖A‖ ≤ A�
     _ ≤ B₀ * ‖L - Λs‖ / ((‖L‖ - A₀) * (‖Λs‖ - A₀)) := by
           exact div_le_div_of_nonneg_left (by positivity) (by positivity) hden
 
-/-- E′/E in the (L′+B)/(L−A) form, on Re s > 1. -/
-theorem deriv_Efn_div_Efn_eq {s : ℂ} (hs : 1 < s.re) :
-    deriv Efn s / Efn s = (deriv Lfn s + Bfn s) / (Lfn s - Afn s) := by
-  rw [deriv_Efn hs, Efn_eq s hs]
-
 /-! ## 3. Uniform bounds for A and B on the line Re s = 5/4 -/
+
+/-- Uniform bound on an absolutely convergent L-series in the half-plane `Re s ≥ c`. -/
+theorem LSeries_norm_le_of_re_ge {a : ℕ → ℂ} {c : ℝ} (hsum : LSeriesSummable a (c : ℂ)) :
+    ∃ M : ℝ, 0 ≤ M ∧ ∀ s : ℂ, c ≤ s.re → ‖LSeries a s‖ ≤ M := by
+  have hnorm : Summable (fun n : ℕ => ‖LSeries.term a (c : ℂ) n‖) := summable_norm_iff.mpr hsum
+  refine ⟨∑' n : ℕ, ‖LSeries.term a (c : ℂ) n‖, tsum_nonneg fun _ => norm_nonneg _, fun s hs => ?_⟩
+  have hle : ∀ n : ℕ, ‖LSeries.term a s n‖ ≤ ‖LSeries.term a (c : ℂ) n‖ := fun n => by
+    rcases Nat.eq_zero_or_pos n with rfl | hn
+    · simp [LSeries.term_zero]
+    rw [LSeries.norm_term_eq, LSeries.norm_term_eq]
+    simp only [hn.ne', if_false, Complex.ofReal_re]
+    exact div_le_div_of_nonneg_left (norm_nonneg _) (by positivity)
+      (Real.rpow_le_rpow_of_exponent_le (by exact_mod_cast hn) hs)
+  have hsum' := Summable.of_nonneg_of_le (fun _ => norm_nonneg _) hle hnorm
+  exact (norm_tsum_le_tsum_norm hsum').trans (hsum'.tsum_le_tsum hle hnorm)
+
+theorem norm_Afn_le_at {c : ℝ} (hc : 1 < c) :
+    ∃ A₀ : ℝ, 0 ≤ A₀ ∧ ∀ t : ℝ, ‖Afn ((c : ℂ) + t * I)‖ ≤ A₀ := by
+  obtain ⟨M, hM0, hM⟩ := LSeries_norm_le_of_re_ge
+    (ArithmeticFunction.LSeriesSummable_vonMangoldt (s := (c : ℂ)) (by simpa using hc))
+  exact ⟨M, hM0, fun t => hM _ (by simp)⟩
+
+theorem norm_Bfn_le_at {c : ℝ} (hc : 1 < c) :
+    ∃ B₀ : ℝ, 0 ≤ B₀ ∧ ∀ t : ℝ, ‖Bfn ((c : ℂ) + t * I)‖ ≤ B₀ := by
+  obtain ⟨M, hM0, hM⟩ := LSeries_norm_le_of_re_ge (summable_Bfn (s := (c : ℂ)) (by simpa using hc))
+  exact ⟨M, hM0, fun t => hM _ (by simp)⟩
 
 theorem re_54 (t : ℝ) : (((5/4 : ℝ) : ℂ) + t * I).re = 5/4 := by simp
 theorem one_lt_re_54 (t : ℝ) : 1 < (((5/4 : ℝ) : ℂ) + t * I).re := by rw [re_54]; norm_num
 
-theorem norm_Afn_le : ∃ A₀ : ℝ, 0 ≤ A₀ ∧ ∀ t : ℝ, ‖Afn (((5/4 : ℝ) : ℂ) + t * I)‖ ≤ A₀ := by
-  obtain ⟨M, hM0, hM⟩ := Zeta23.WeilEF.norm_logDeriv_zeta_le_of_one_lt_re (c := 5/4) (by norm_num)
-  refine ⟨M, hM0, fun t => ?_⟩
-  have h := hM t
-  rw [logDeriv_zeta_eq_neg_Afn (one_lt_re_54 t), norm_neg] at h
-  exact h
-
-theorem norm_Bfn_le : ∃ B₀ : ℝ, 0 ≤ B₀ ∧ ∀ t : ℝ, ‖Bfn (((5/4 : ℝ) : ℂ) + t * I)‖ ≤ B₀ := by
-  have hsum : Summable (fun n : ℕ =>
-      ‖LSeries.term (fun n => ((Λ n * Real.log n : ℝ) : ℂ)) (((5/4:ℝ):ℂ)) n‖) :=
-    summable_norm_iff.mpr (summable_Bfn (s := ((5/4:ℝ):ℂ)) (by simp; norm_num))
-  refine ⟨∑' n : ℕ, ‖LSeries.term (fun n => ((Λ n * Real.log n : ℝ) : ℂ)) (((5/4:ℝ):ℂ)) n‖,
-    tsum_nonneg fun _ => norm_nonneg _, fun t => ?_⟩
-  have hnorm : ∀ n : ℕ, ‖LSeries.term (fun n => ((Λ n * Real.log n : ℝ) : ℂ)) (((5/4:ℝ):ℂ) + t * I) n‖
-      = ‖LSeries.term (fun n => ((Λ n * Real.log n : ℝ) : ℂ)) (((5/4:ℝ):ℂ)) n‖ := by
-    intro n
-    rw [LSeries.norm_term_eq, LSeries.norm_term_eq, re_54, Complex.ofReal_re]
-  unfold Bfn LSeries
-  calc ‖∑' n, LSeries.term (fun n => ((Λ n * Real.log n : ℝ) : ℂ)) (((5/4:ℝ):ℂ) + t * I) n‖
-      ≤ ∑' n, ‖LSeries.term (fun n => ((Λ n * Real.log n : ℝ) : ℂ)) (((5/4:ℝ):ℂ) + t * I) n‖ :=
-        norm_tsum_le_tsum_norm (by simp_rw [hnorm]; exact hsum)
-    _ = _ := by simp_rw [hnorm]
+theorem norm_Afn_le : ∃ A₀ : ℝ, 0 ≤ A₀ ∧ ∀ t : ℝ, ‖Afn (((5/4 : ℝ) : ℂ) + t * I)‖ ≤ A₀ :=
+  norm_Afn_le_at (by norm_num)
 
 /-! ## 4. L on the line Re s = 5/4 (Stirling via Zeta23.GammaFacts) -/
 
@@ -326,8 +314,6 @@ theorem norm_log_w_sub_le {t : ℝ} (ht : 2 ≤ t) :
     _ ≤ 4 / t := by
         rw [div_le_div_iff₀ (by positivity) ht0]
         nlinarith
-
-theorem s54_eq (t : ℝ) : ((5/4:ℝ):ℂ) + t * I = ((5/4:ℝ):ℂ) + ((t:ℝ):ℂ) * I := rfl
 
 theorem half_s54 (t : ℝ) : (((5/4:ℝ):ℂ) + t * I) / 2 = ((5/8:ℝ):ℂ) + ((t/2:ℝ):ℂ) * I := by
   push_cast; ring
@@ -656,11 +642,6 @@ theorem LSeries_real_conj (a : ℕ → ℝ) (s : ℂ) :
 theorem Afn_conj (s : ℂ) : Afn (conj s) = conj (Afn s) := LSeries_real_conj _ s
 theorem Bfn_conj (s : ℂ) : Bfn (conj s) = conj (Bfn s) := LSeries_real_conj _ s
 
-/-- the frozen object B/(Λ⋆ − A) is conjugation-equivariant in (Λ⋆, s). -/
-theorem frozen_conj (Λs s : ℂ) :
-    Bfn (conj s) / (conj Λs - Afn (conj s)) = conj (Bfn s / (Λs - Afn s)) := by
-  rw [Bfn_conj, Afn_conj, map_div₀, map_sub]
-
 theorem conj_s54 (t : ℝ) : conj (((5/4:ℝ):ℂ) + t * I) = ((5/4:ℝ):ℂ) + (-t:ℝ) * I := by
   simp only [map_add, map_mul, Complex.conj_ofReal, Complex.conj_I]
   push_cast
@@ -715,30 +696,6 @@ theorem im_lineC (c t : ℝ) : ((c:ℂ) + t * I).im = t := by simp
 theorem continuous_lineC (c : ℝ) : Continuous (fun t : ℝ => (c:ℂ) + t * I) := by fun_prop
 theorem conj_lineC' (c t : ℝ) : conj ((c:ℂ) + t * I) = (c:ℂ) + (-t:ℝ) * I := by
   simp only [map_add, map_mul, Complex.conj_ofReal, Complex.conj_I]; push_cast; ring
-
-/-- A is bounded on Re s = c > 1. -/
-theorem norm_Afn_le_at (hc : 1 < c) : ∃ A₀ : ℝ, 0 ≤ A₀ ∧ ∀ t : ℝ, ‖Afn ((c:ℂ) + t * I)‖ ≤ A₀ := by
-  obtain ⟨M, hM0, hM⟩ := Zeta23.WeilEF.norm_logDeriv_zeta_le_of_one_lt_re (c := c) hc
-  refine ⟨M, hM0, fun t => ?_⟩
-  have h := hM t
-  rw [logDeriv_zeta_eq_neg_Afn (by rw [re_lineC]; exact hc), norm_neg] at h
-  exact h
-
-/-- B is bounded on Re s = c > 1. -/
-theorem norm_Bfn_le_at (hc : 1 < c) : ∃ B₀ : ℝ, 0 ≤ B₀ ∧ ∀ t : ℝ, ‖Bfn ((c:ℂ) + t * I)‖ ≤ B₀ := by
-  have hsum : Summable (fun n : ℕ => ‖LSeries.term (fun n => ((Λ n * Real.log n : ℝ) : ℂ)) (c:ℂ) n‖) :=
-    summable_norm_iff.mpr (summable_Bfn (s := (c:ℂ)) (by simpa using hc))
-  refine ⟨∑' n : ℕ, ‖LSeries.term (fun n => ((Λ n * Real.log n : ℝ) : ℂ)) (c:ℂ) n‖,
-    tsum_nonneg fun _ => norm_nonneg _, fun t => ?_⟩
-  have hnorm : ∀ n : ℕ, ‖LSeries.term (fun n => ((Λ n * Real.log n : ℝ) : ℂ)) ((c:ℂ) + t * I) n‖
-      = ‖LSeries.term (fun n => ((Λ n * Real.log n : ℝ) : ℂ)) (c:ℂ) n‖ := by
-    intro n
-    rw [LSeries.norm_term_eq, LSeries.norm_term_eq, re_lineC, Complex.ofReal_re]
-  unfold Bfn LSeries
-  calc ‖∑' n, LSeries.term (fun n => ((Λ n * Real.log n : ℝ) : ℂ)) ((c:ℂ) + t * I) n‖
-      ≤ ∑' n, ‖LSeries.term (fun n => ((Λ n * Real.log n : ℝ) : ℂ)) ((c:ℂ) + t * I) n‖ :=
-        norm_tsum_le_tsum_norm (by simp_rw [hnorm]; exact hsum)
-    _ = _ := by simp_rw [hnorm]
 
 theorem EofL_eq_sub {s : ℂ} (hs : 1 < s.re) : EofL Λf s = Λf s - Afn s := by
   rw [EofL, logDeriv_zeta_eq_neg_Afn hs]; ring
@@ -812,10 +769,6 @@ theorem ArchLineData.derivE_div_E_conj (h : ArchLineData c Λf Lpar) {t : ℝ} (
       = conj (deriv (EofL Λf) ((c:ℂ) + t * I) / EofL Λf ((c:ℂ) + t * I)) := by
   rw [← conj_lineC', h.derivE_conj ht, h.E_conj (by rw [re_lineC]; exact h.one_lt) (by rw [im_lineC]; exact ht),
     map_div₀]
-
-theorem ArchLineData.norm_Λ_neg (h : ArchLineData c Λf Lpar) (t : ℝ) (ht : t ≠ 0) :
-    ‖Λf ((c:ℂ) + (-t:ℝ) * I)‖ = ‖Λf ((c:ℂ) + t * I)‖ := by
-  rw [← conj_lineC', h.conj_symm _ (by rw [re_lineC]; exact h.one_lt) (by rw [im_lineC]; exact ht), Complex.norm_conj]
 
 /-- **the uniform bound for E′/E on the line**, given E ≠ 0 there. -/
 theorem ArchLineData.derivE_div_E_uniform (h : ArchLineData c Λf Lpar)
@@ -977,48 +930,11 @@ theorem ArchLineData.frozen_uniform (h : ArchLineData c Λf Lpar) :
       ≤ B₀ / (Real.log T / 4) := div_le_div₀ hB0 (hB t) hq hden
     _ = 4 * B₀ / Real.log T := by field_simp
 
-/-- ‖E(c+it)‖ ≤ M log(2+|t|). -/
-theorem ArchLineData.norm_E_line (h : ArchLineData c Λf Lpar) :
-    ∃ M : ℝ, ∀ t : ℝ, ‖EofL Λf ((c:ℂ) + t * I)‖ ≤ M * Real.log (2 + |t|) := by
-  obtain ⟨A₀, hA0, hA⟩ := norm_Afn_le_at h.one_lt
-  obtain ⟨M, hM⟩ := h.upper
-  have hlog2 : (1:ℝ) / 2 ≤ Real.log 2 := by linarith [Real.log_two_gt_d9]
-  have hlogpos : ∀ t : ℝ, Real.log 2 ≤ Real.log (2 + |t|) := fun t =>
-    Real.log_le_log two_pos (by linarith [abs_nonneg t])
-  refine ⟨M + 2 * A₀, fun t => ?_⟩
-  rw [EofL_eq_sub (by rw [re_lineC]; exact h.one_lt)]
-  calc ‖Λf ((c:ℂ) + t * I) - Afn ((c:ℂ) + t * I)‖
-      ≤ ‖Λf ((c:ℂ) + t * I)‖ + ‖Afn ((c:ℂ) + t * I)‖ := norm_sub_le _ _
-    _ ≤ M * Real.log (2 + |t|) + A₀ := add_le_add (hM t) (hA t)
-    _ ≤ (M + 2 * A₀) * Real.log (2 + |t|) := by nlinarith [hlogpos t]
-
-/-- ‖(E + E′/E)(c+it)‖ ≤ M log(2+|t|), given E ≠ 0 on the line. -/
-theorem ArchLineData.norm_E_add_dE_line (h : ArchLineData c Λf Lpar)
-    (hE : ∀ t : ℝ, EofL Λf ((c:ℂ) + t * I) ≠ 0) :
-    ∃ M : ℝ, ∀ t : ℝ, ‖EofL Λf ((c:ℂ) + t * I) + deriv (EofL Λf) ((c:ℂ) + t * I) / EofL Λf ((c:ℂ) + t * I)‖
-      ≤ M * Real.log (2 + |t|) := by
-  obtain ⟨M, hM⟩ := h.norm_E_line
-  obtain ⟨CE, hCE0, hCE⟩ := h.derivE_div_E_uniform hE
-  have hlog2 : (1:ℝ) / 2 ≤ Real.log 2 := by linarith [Real.log_two_gt_d9]
-  have hlogpos : ∀ t : ℝ, Real.log 2 ≤ Real.log (2 + |t|) := fun t =>
-    Real.log_le_log two_pos (by linarith [abs_nonneg t])
-  refine ⟨M + 2 * CE, fun t => ?_⟩
-  calc _ ≤ ‖EofL Λf ((c:ℂ) + t * I)‖ + ‖deriv (EofL Λf) ((c:ℂ) + t * I) / EofL Λf ((c:ℂ) + t * I)‖ :=
-        norm_add_le _ _
-    _ ≤ M * Real.log (2 + |t|) + CE := add_le_add (hM t) (hCE t)
-    _ ≤ (M + 2 * CE) * Real.log (2 + |t|) := by nlinarith [hlogpos t]
-
 end generic
 
 /-! ## 7. The ξ′ instance: (c, Λ, Λ⋆) = (5/4, L, L⋆); the uniform bound for E′/E under (F2) and the freezing estimate -/
 
 section uniform
-
-theorem differentiableOn_Efn : DifferentiableOn ℂ Efn {s : ℂ | 1 < s.re} :=
-  fun _ hs => (differentiableAt_Efn hs).differentiableWithinAt
-
-theorem analyticAt_Efn {s : ℂ} (hs : 1 < s.re) : AnalyticAt ℂ Efn s :=
-  differentiableOn_Efn.analyticAt (isOpen_one_lt_re.mem_nhds hs)
 
 theorem differentiableOn_Lfn : DifferentiableOn ℂ Lfn {s : ℂ | 1 < s.re} :=
   fun _ hs => (differentiableAt_Lfn hs).differentiableWithinAt
@@ -1155,7 +1071,6 @@ theorem frozen_uniform :
   archLineData_Lfn.frozen_uniform
 
 end uniform
-
 
 end XiPrime
 end Zeta23

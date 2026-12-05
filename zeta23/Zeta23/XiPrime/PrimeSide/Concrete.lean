@@ -19,7 +19,6 @@ Output: FactsXi for the concrete data, hence (Traces.lean) TracesBoundsXi and th
 -/
 import Zeta23.XiPrime.Statement
 import Zeta23.XiPrime.PrimeSide.Traces
-import Zeta23.XiPrime.PrimeSide.Density
 import Zeta23.XiPrime.PrimeSide.Cross
 import Zeta23.XiPrime.PrimeSide.Trace
 import Zeta23.XiPrime.PrimeSide.Abel
@@ -94,7 +93,7 @@ def concreteData : DataXi P where
   MPPi := fun T => cPi * Mform (Fw P win T).Phi T (Pc (P.X T) (Fam.c T)) (Zeta23.PiX (P.X T))
   MPiPi := fun T => cPi ^ 2 * Mform (Fw P win T).Phi T (Zeta23.PiX (P.X T)) (Zeta23.PiX (P.X T))
   intMu2 := fun T => ∫ τ in T..(2 * T), Zeta23.mu τ ^ 2
-  sumB2g := fun T => sumW2g (Fam.c T) (P.X T) (AdmWindow.gv (win T))
+  sumL2g := fun T => sumW2g (Fam.c T) (P.X T) (AdmWindow.gv (win T))
 
 end Data
 
@@ -184,7 +183,7 @@ lemma sumSqDiv_eventually (hP : P.Valid) (hF : Fam.Hyps) : ∃ C₃ : ℝ, 0 ≤
 lemma gv_deriv_facts {v : ℝ → ℝ} {L w c : ℝ} (hW : AdmWindow v L w c) :
     Differentiable ℝ (AdmWindow.gv v) ∧ Continuous (deriv (AdmWindow.gv v))
       ∧ ∀ y : ℝ, |deriv (AdmWindow.gv v) y| ≤ 2 := by
-  apply ThmD.autocorr_deriv_facts
+  apply autocorr_deriv_facts
   · exact (hW.contDiff.pow 2).of_le (by norm_num)
   · exact hW.sq_hasCompactSupport
   · intro x; exact hW.sq_even x
@@ -228,8 +227,10 @@ theorem concreteFacts (hP : P.Valid) (hlam1 : P.lam < 1) (hwin : AdmFamily P win
   have hS1nn : ∀ T, 0 ≤ S1 (Fam.c T) (P.X T) := fun T => S1_nonneg _ _
   refine
     { lam_pos := hP.lam_pos
+      lam_le_one := hlam1.le
       lam_lt_one := hlam1
       one_le_w := hP.one_le_w
+      ell1_ge := Eventually.of_forall fun _ => l_le_ell1 _
       ab_range := ?ab
       rvm := hN
       muints2 := ?mu2

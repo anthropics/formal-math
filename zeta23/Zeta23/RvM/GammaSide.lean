@@ -116,20 +116,19 @@ theorem re_logDeriv_Gammaℝ_half (t : ℝ) :
   simp
   ring
 
-/-- (M4) the Γ-side identity: for 0 < T₁ and any T₂,
-(1/π)·Im(halfContour (logDeriv Γℝ) T₁ T₂) = ∫_{T₁}^{T₂} μ. -/
-theorem gamma_side {T₁ T₂ : ℝ} (_h0 : 0 < T₁) (_h0' : 0 < T₂) :
-    (1 / Real.pi) * (halfContour (logDeriv Complex.Gammaℝ) T₁ T₂).im = ∫ t in T₁..T₂, mu t := by
-  set F := logDeriv Complex.Gammaℝ with hF
-  -- Cauchy–Goursat on the rectangle [1/2, 2] × [T₁, T₂]
+/-- Generic Cauchy–Goursat contour move from the right half-contour to the critical line
+`Re s = 1/2`: for any `F` holomorphic on `Re s > 0`,
+`(1/π) · Im (halfContour F T₁ T₂) = (1/π) · ∫_{T₁}^{T₂} Re (F (1/2 + it)) dt`. -/
+theorem halfContour_im_eq_integral_re_half {F : ℂ → ℂ}
+    (hF : DifferentiableOn ℂ F rightHalfPlane) (T₁ T₂ : ℝ) :
+    (1 / Real.pi) * (halfContour F T₁ T₂).im =
+      (1 / Real.pi) * ∫ y : ℝ in T₁..T₂, (F (1 / 2 + y * I)).re := by
   have hrect : (Set.uIcc (1/2:ℝ) 2 ×ℂ Set.uIcc T₁ T₂) ⊆ rightHalfPlane := by
     rintro s ⟨hre, -⟩
     rw [Set.uIcc_of_le (by norm_num : (1/2:ℝ) ≤ 2)] at hre
-    show 0 < s.re
-    have := hre.1
-    linarith [this]
+    show 0 < s.re; linarith [hre.1]
   have hCG := Complex.integral_boundary_rect_eq_zero_of_differentiableOn F (1/2 + T₁ * I) (2 + T₂ * I)
-    (logDeriv_Gammaℝ_differentiableOn.mono (by simpa using hrect))
+    (hF.mono (by simpa using hrect))
   simp only [add_re, one_re, ofReal_re, mul_re, I_re, mul_zero, ofReal_im, I_im, mul_one, sub_self,
     add_zero, add_im, one_im, mul_im, zero_add, div_ofNat_re, div_ofNat_im, zero_div,
     re_ofNat, im_ofNat] at hCG
@@ -139,19 +138,20 @@ theorem gamma_side {T₁ T₂ : ℝ} (_h0 : 0 < T₁) (_h0' : 0 < T₂) :
     simp only [smul_eq_mul] at hthis
     have hc : ((1/2 : ℝ) : ℂ) = (1/2 : ℂ) := by norm_num
     simp only [hc] at hthis
-    -- bottom - top + I*right - I*left = 0
     linear_combination hthis
   rw [hhc, Complex.mul_im, Complex.I_re, Complex.I_im, zero_mul, one_mul, zero_add]
-  -- Re ∫ = ∫ Re
   have hcont : Continuous fun y : ℝ => F (1/2 + y * I) := by
-    have hd := logDeriv_Gammaℝ_differentiableOn
-    have : Continuous fun y : ℝ => ((1:ℂ)/2 + y * I) := by fun_prop
-    refine (hd.continuousOn.comp_continuous this fun y => ?_)
-    show 0 < ((1:ℂ)/2 + y * I).re
-    simp
+    refine hF.continuousOn.comp_continuous (by fun_prop : Continuous fun y : ℝ => ((1:ℂ)/2 + y * I))
+      (fun y => by show 0 < ((1:ℂ)/2 + y * I).re; simp)
   rw [show ((∫ y : ℝ in T₁..T₂, F (1/2 + y * I)).re) = ∫ y : ℝ in T₁..T₂, (F (1/2 + y * I)).re from
     (Complex.reCLM.intervalIntegral_comp_comm (hcont.intervalIntegrable _ _)).symm]
-  simp_rw [hF, re_logDeriv_Gammaℝ_half]
+
+/-- (M4) the Γ-side identity: for 0 < T₁ and any T₂,
+(1/π)·Im(halfContour (logDeriv Γℝ) T₁ T₂) = ∫_{T₁}^{T₂} μ. -/
+theorem gamma_side {T₁ T₂ : ℝ} (_h0 : 0 < T₁) (_h0' : 0 < T₂) :
+    (1 / Real.pi) * (halfContour (logDeriv Complex.Gammaℝ) T₁ T₂).im = ∫ t in T₁..T₂, mu t := by
+  rw [halfContour_im_eq_integral_re_half logDeriv_Gammaℝ_differentiableOn]
+  simp_rw [re_logDeriv_Gammaℝ_half]
   rw [intervalIntegral.integral_const_mul]
   field_simp
 
@@ -161,42 +161,67 @@ theorem gamma_side {T₁ T₂ : ℝ} (_h0 : 0 < T₁) (_h0' : 0 < T₂) :
 theorem mu_continuous (hΓ : Zeta23.GammaFacts) : Continuous mu :=
   hΓ.smooth.continuous
 
+/-- Generic Stirling-to-log bound: if `|μ(τ) - (1/2π) log(scale·|τ|/2π)| ≤ C / τ²` for `|τ| ≥ 1`
+(with `1 ≤ scale`, `0 ≤ C`), then `|μ(τ)| ≤ (C + 2) · log(scale·(τ + 3))` for `τ ≥ 1`. -/
+theorem mu_le_log_of_stirling {μ : ℝ → ℝ} {scale C : ℝ} (hscale : 1 ≤ scale) (hC : 0 ≤ C)
+    (hst : ∀ τ : ℝ, 1 ≤ |τ| →
+      |μ τ - (1 / (2 * Real.pi)) * Real.log (scale * |τ| / (2 * Real.pi))| ≤ C / τ ^ 2) :
+    ∀ τ : ℝ, 1 ≤ τ → |μ τ| ≤ (C + 2) * Real.log (scale * (τ + 3)) := by
+  intro τ hτ
+  have hτ0 : (0 : ℝ) < τ := by linarith
+  have h1 := hst τ (by rw [abs_of_pos hτ0]; exact hτ)
+  rw [abs_of_pos hτ0] at h1
+  obtain ⟨hl, hr⟩ := abs_le.mp h1
+  set L : ℝ := Real.log (scale * (τ + 3)) with hLdef
+  have hqt4 : (4 : ℝ) ≤ scale * (τ + 3) := by nlinarith
+  have hL1 : 1 ≤ L := by
+    rw [hLdef, ← Real.log_exp 1]
+    exact Real.log_le_log (Real.exp_pos 1) (by linarith [Real.exp_one_lt_d9])
+  have harg : Real.log (scale * τ / (2 * Real.pi)) ≤ L := by
+    rw [hLdef]
+    apply Real.log_le_log (by positivity)
+    rw [div_le_iff₀ (by positivity)]; nlinarith [Real.pi_gt_three]
+  have hCτ : |C / τ ^ 2| ≤ C := by
+    rw [abs_div, abs_of_nonneg hC, abs_of_pos (by positivity : (0 : ℝ) < τ ^ 2)]
+    exact div_le_self hC (by nlinarith)
+  obtain ⟨hCl, hCr⟩ := abs_le.mp hCτ
+  have h2π0 : 0 < 1 / (2 * Real.pi) := by positivity
+  have h2π1 : 1 / (2 * Real.pi) ≤ 1 := by
+    rw [div_le_one (by positivity)]; nlinarith [Real.pi_gt_three]
+  have hlow : -(2 * L) ≤ 1 / (2 * Real.pi) * Real.log (scale * τ / (2 * Real.pi)) := by
+    have h7 : Real.log (scale * τ / (2 * Real.pi)) ≥ -Real.log (2 * Real.pi) := by
+      rw [Real.log_div (by positivity) (by positivity)]
+      have : 0 ≤ Real.log (scale * τ) := Real.log_nonneg (by nlinarith)
+      linarith
+    have h8 : Real.log (2 * Real.pi) ≤ 2 * L := by
+      have h9 : Real.log (2 * Real.pi) ≤ Real.log 16 :=
+        Real.log_le_log (by positivity) (by nlinarith [Real.pi_lt_d2])
+      have h10 : Real.log 16 = 2 * Real.log 4 := by
+        rw [show (16 : ℝ) = 4 ^ 2 by norm_num, Real.log_pow]; push_cast; ring
+      have h11 : Real.log 4 ≤ L := by rw [hLdef]; exact Real.log_le_log (by norm_num) hqt4
+      linarith
+    have hln2π0 : 0 ≤ Real.log (2 * Real.pi) := Real.log_nonneg (by nlinarith [Real.pi_gt_three])
+    have h12 := mul_le_mul_of_nonneg_left h7 h2π0.le
+    have h13 : -(2 * L) ≤ 1 / (2 * Real.pi) * -(Real.log (2 * Real.pi)) := by
+      have h14 := mul_le_mul h2π1 h8 hln2π0 (by norm_num)
+      nlinarith
+    linarith
+  rw [abs_le]
+  constructor
+  · nlinarith
+  · have hup : 1 / (2 * Real.pi) * Real.log (scale * τ / (2 * Real.pi)) ≤ L := by
+      rcases le_or_gt 0 (Real.log (scale * τ / (2 * Real.pi))) with h | h
+      · exact (mul_le_mul_of_nonneg_right h2π1 h).trans (by rw [one_mul]; exact harg)
+      · nlinarith
+    nlinarith
+
 /-- |μ(τ)| ≪ log(τ+3) for τ ≥ 1, from H-Γ's Stirling field. -/
 theorem mu_le_log (hΓ : Zeta23.GammaFacts) : ∃ C : ℝ, 0 < C ∧ ∀ τ : ℝ, 1 ≤ τ →
     |mu τ| ≤ C * Real.log (τ + 3) := by
   obtain ⟨C₀, hC₀⟩ := hΓ.stirling
-  have hlog2π : 0 ≤ Real.log (2 * Real.pi) :=
-    Real.log_nonneg (by nlinarith [Real.pi_gt_three])
-  refine ⟨1 + |C₀| + Real.log (2 * Real.pi),
-    by linarith [abs_nonneg C₀], fun τ hτ => ?_⟩
-  have hτ0 : (0:ℝ) < τ := by linarith
-  have h1 := hC₀ τ (by rw [abs_of_pos hτ0]; exact hτ)
-  rw [abs_of_pos hτ0] at h1
-  obtain ⟨hl, hr⟩ := abs_le.mp h1
-  have hlog3 : 1 ≤ Real.log (τ + 3) := by
-    rw [← Real.log_exp 1]
-    apply Real.log_le_log (Real.exp_pos 1)
-    have := Real.exp_one_lt_d9; linarith
-  have hlogτ0 : 0 ≤ Real.log τ := Real.log_nonneg hτ
-  have hlogτ : Real.log τ ≤ Real.log (τ + 3) := Real.log_le_log hτ0 (by linarith)
-  have hdiv : Real.log (τ / (2 * Real.pi)) = Real.log τ - Real.log (2 * Real.pi) :=
-    Real.log_div (by linarith) (by positivity)
-  rw [hdiv] at hl hr
-  have hC₀τ : |C₀ / τ ^ 2| ≤ |C₀| := by
-    rw [abs_div, abs_of_pos (by positivity : (0:ℝ) < τ ^ 2)]
-    apply div_le_self (abs_nonneg _) (by nlinarith)
-  obtain ⟨hCl, hCr⟩ := abs_le.mp hC₀τ
-  have h2π : 1 / (2 * Real.pi) ≤ 1 := by
-    rw [div_le_one (by positivity)]; nlinarith [Real.pi_gt_three]
-  have h2π0 : 0 < 1 / (2 * Real.pi) := by positivity
-  rw [abs_le]
-  constructor
-  · -- lower bound: mu τ ≥ (1/2π)(log τ − log 2π) − C₀/τ² ≥ −(…)·log(τ+3)
-    have e1 : -(Real.log (2 * Real.pi)) ≤ 1 / (2 * Real.pi) * (Real.log τ - Real.log (2 * Real.pi)) := by
-      nlinarith
-    nlinarith
-  · have e2 : 1 / (2 * Real.pi) * (Real.log τ - Real.log (2 * Real.pi)) ≤ Real.log (τ + 3) := by
-      nlinarith
-    nlinarith
+  refine ⟨|C₀| + 2, by positivity, fun τ hτ => ?_⟩
+  simpa [one_mul] using mu_le_log_of_stirling (μ := mu) (scale := 1) (C := |C₀|) le_rfl (abs_nonneg _)
+    (fun t ht => by
+      simpa [one_mul] using (hC₀ t ht).trans (by gcongr; exact le_abs_self _)) τ hτ
 
 end Zeta23.RvM

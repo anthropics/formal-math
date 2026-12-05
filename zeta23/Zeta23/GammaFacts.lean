@@ -56,15 +56,30 @@ theorem digamma_conj (z : ℂ) :
   simp only [Complex.digamma_def, logDeriv_apply]
   rw [hd, Complex.Gamma_conj, ← map_div₀]
 
+/-- Vertical-line digamma density `μ_{a,c₀}(τ) := (1/2π) Re ψ(a + i·τ/2) + c₀`.
+Covers both `Zeta23.mu` (`a = 1/4, c₀ = -log π / (2π)`) and `ThmE.muq κ q`
+(`a = 1/4 + κ/2, c₀ = (1/2π) log(q/π)`). -/
+noncomputable def muLine (a c₀ : ℝ) (τ : ℝ) : ℝ :=
+  (1 / (2 * Real.pi)) * (Complex.digamma ((a : ℂ) + Complex.I * ((τ / 2 : ℝ) : ℂ))).re + c₀
+
+/-- `Zeta23.mu` as a `muLine`. -/
+lemma mu_eq_muLine : mu = muLine (1 / 4) (-(Real.log Real.pi / (2 * Real.pi))) := by
+  funext τ; unfold mu muLine
+  have harg : (1 / 4 + Complex.I * (τ : ℂ) / 2 : ℂ)
+      = ((1 / 4 : ℝ) : ℂ) + Complex.I * ((τ / 2 : ℝ) : ℂ) := by push_cast; ring
+  rw [harg]; ring
+
+/-- `muLine a c₀` is even for any real `a, c₀`. -/
+theorem muLine_even (a c₀ τ : ℝ) : muLine a c₀ (-τ) = muLine a c₀ τ := by
+  unfold muLine
+  have harg : ((a : ℂ) + Complex.I * (((-τ) / 2 : ℝ) : ℂ))
+      = (starRingEnd ℂ) ((a : ℂ) + Complex.I * ((τ / 2 : ℝ) : ℂ)) := by
+    apply Complex.ext <;> simp [map_ofNat, neg_div]
+  rw [harg, digamma_conj]; simp
+
 /-- [eq:mufacts], "μ is even": μ(−τ) = μ(τ). -/
 theorem mu_even (τ : ℝ) : mu (-τ) = mu τ := by
-  unfold mu
-  have harg : (1 / 4 + Complex.I * ((-τ : ℝ) : ℂ) / 2 : ℂ)
-      = (starRingEnd ℂ) (1 / 4 + Complex.I * (τ : ℂ) / 2) := by
-    apply Complex.ext <;> simp [map_ofNat]
-  rw [show ((-τ : ℝ) : ℂ) = -(τ : ℂ) by push_cast; ring] at harg ⊢
-  rw [harg, digamma_conj]
-  simp
+  rw [mu_eq_muLine]; exact muLine_even _ _ τ
 
 /-- The open right half-plane where Γ is holomorphic and nonvanishing. -/
 private lemma gamma_ne_neg_nat {z : ℂ} (hz : 0 < z.re) : ∀ m : ℕ, z ≠ -m := by
@@ -73,7 +88,8 @@ private lemma gamma_ne_neg_nat {z : ℂ} (hz : 0 < z.re) : ∀ m : ℕ, z ≠ -m
   simp only [Complex.neg_re, Complex.natCast_re] at hz
   exact (not_lt.mpr (neg_nonpos.mpr (Nat.cast_nonneg m))) hz
 
-private lemma analyticAt_digamma {z : ℂ} (hz : 0 < z.re) :
+/-- ψ is analytic on the right half-plane. -/
+theorem analyticAt_digamma {z : ℂ} (hz : 0 < z.re) :
     AnalyticAt ℂ Complex.digamma z := by
   have hU : IsOpen {w : ℂ | 0 < w.re} := isOpen_lt continuous_const Complex.continuous_re
   have hGamD : DifferentiableOn ℂ Complex.Gamma {w : ℂ | 0 < w.re} := fun w hw =>
@@ -92,30 +108,33 @@ private lemma analyticAt_digamma {z : ℂ} (hz : 0 < z.re) :
 -- IsScalarTower ℝ ℂ ℂ (cf. Analysis/CStarAlgebra/ContinuousFunctionalCalculus/
 -- RealImaginaryPart.lean, "fails to find IsScalarTower ℝ ℂ A").
 set_option backward.isDefEq.respectTransparency false in
-/-- [eq:mufacts], "μ is smooth": μ ∈ C^∞(ℝ). -/
-theorem mu_smooth : ContDiff ℝ ∞ mu := by
-  have hc : ContDiff ℝ ∞ (fun τ : ℝ => (1 / 4 + Complex.I * (τ : ℂ) / 2 : ℂ)) := by
-    have h1 : ContDiff ℝ ∞ (fun τ : ℝ => (τ : ℂ)) := Complex.ofRealCLM.contDiff
-    have h2 : ContDiff ℝ ∞ (fun τ : ℝ => Complex.I * (τ : ℂ)) := contDiff_const.mul h1
-    have h3 : ContDiff ℝ ∞ (fun τ : ℝ => Complex.I * (τ : ℂ) / 2) := by
+/-- `muLine a c₀` is smooth (in fact real-analytic, `ContDiff ℝ ⊤`) on `ℝ` for any `a > 0`. -/
+theorem muLine_smooth {a : ℝ} (ha : 0 < a) (c₀ : ℝ) : ContDiff ℝ ⊤ (muLine a c₀) := by
+  have hfun : muLine a c₀ = fun τ : ℝ => (1 / (2 * Real.pi))
+      * (Complex.digamma ((a : ℂ) + Complex.I * (τ : ℂ) / 2)).re + c₀ := by
+    funext τ; unfold muLine
+    have harg : ((a : ℂ) + Complex.I * ((τ / 2 : ℝ) : ℂ)) = (a : ℂ) + Complex.I * (τ : ℂ) / 2 := by
+      push_cast; ring
+    rw [harg]
+  rw [hfun]
+  have hc : ContDiff ℝ ⊤ (fun τ : ℝ => ((a : ℂ) + Complex.I * (τ : ℂ) / 2 : ℂ)) := by
+    have h1 : ContDiff ℝ ⊤ (fun τ : ℝ => (τ : ℂ)) := Complex.ofRealCLM.contDiff
+    have h2 : ContDiff ℝ ⊤ (fun τ : ℝ => Complex.I * (τ : ℂ)) := contDiff_const.mul h1
+    have h3 : ContDiff ℝ ⊤ (fun τ : ℝ => Complex.I * (τ : ℂ) / 2) := by
       simpa [div_eq_mul_inv] using h2.mul contDiff_const
     exact contDiff_const.add h3
   refine contDiff_iff_contDiffAt.mpr fun τ => ?_
-  have hz : (0 : ℝ) < (1 / 4 + Complex.I * (τ : ℂ) / 2 : ℂ).re := by
-    simp
-  have h4' : AnalyticAt ℝ Complex.digamma (1 / 4 + Complex.I * (τ : ℂ) / 2) :=
-    AnalyticAt.restrictScalars (analyticAt_digamma hz)
-  have h4 : ContDiffAt ℝ ∞ Complex.digamma (1 / 4 + Complex.I * (τ : ℂ) / 2) :=
-    h4'.contDiffAt
-  have h5 : ContDiffAt ℝ ∞
-      (fun τ : ℝ => Complex.digamma (1 / 4 + Complex.I * (τ : ℂ) / 2)) τ :=
+  have hz : (0 : ℝ) < ((a : ℂ) + Complex.I * (τ : ℂ) / 2 : ℂ).re := by simp [ha]
+  have h4 : ContDiffAt ℝ ⊤ Complex.digamma ((a : ℂ) + Complex.I * (τ : ℂ) / 2) :=
+    (AnalyticAt.restrictScalars (analyticAt_digamma hz)).contDiffAt
+  have h5 : ContDiffAt ℝ ⊤ (fun τ : ℝ => Complex.digamma ((a : ℂ) + Complex.I * (τ : ℂ) / 2)) τ :=
     h4.comp τ hc.contDiffAt
-  have h6 : ContDiffAt ℝ ∞
-      (fun τ : ℝ => (Complex.digamma (1 / 4 + Complex.I * (τ : ℂ) / 2)).re) τ :=
+  have h6 : ContDiffAt ℝ ⊤ (fun τ : ℝ => (Complex.digamma ((a : ℂ) + Complex.I * (τ : ℂ) / 2)).re) τ :=
     (Complex.reCLM.contDiff.contDiffAt).comp τ h5
-  have h7 : ContDiffAt ℝ ∞ mu τ := by
-    have := (contDiffAt_const (c := (1 / (2 * Real.pi) : ℝ))).mul h6
-    exact (this.sub contDiffAt_const)
-  exact h7
+  exact ((contDiffAt_const (c := (1 / (2 * Real.pi) : ℝ))).mul h6).add contDiffAt_const
+
+/-- [eq:mufacts], "μ is smooth": μ ∈ C^∞(ℝ). -/
+theorem mu_smooth : ContDiff ℝ ∞ mu := by
+  rw [mu_eq_muLine]; exact (muLine_smooth (by norm_num) _).of_le le_top
 
 end Zeta23

@@ -25,6 +25,7 @@ import Mathlib.Data.Rat.Cast.OfScientific
 import Mathlib.Algebra.Order.Star.Real
 import Mathlib.RingTheory.SimpleRing.Principal
 import Mathlib.Analysis.Complex.BorelCaratheodory
+import Mathlib.Analysis.Complex.JensenFormula
 import Mathlib.Analysis.Analytic.Order
 import Mathlib.Analysis.Normed.Module.Connected
 
@@ -55,19 +56,13 @@ theorem borelCaratheodory' {M r R : ℝ} {f : ℂ → ℂ} {z : ℂ}
     (realPartBounded : ∀ z ∈ Metric.ball 0 R, (f z).re ≤ M)
     (hyp_z : z ∈ Metric.closedBall 0 r) :
     ‖f z‖ ≤ (2 * M * r) / (R - r) := by
-  have h_borelCaratheodory : ∀ ε > 0, ‖f z‖ ≤ (2 * (M + ε) * ‖z‖) / (R - ‖z‖) := by
-    intro ε εpos;
-    apply Complex.borelCaratheodory_zero;
-    exacts [by linarith, analytic.differentiableOn, fun z hz => by rw [Set.mem_setOf_eq]; linarith [realPartBounded z hz], Rpos, by exact Metric.mem_ball.mpr ( lt_of_le_of_lt ( Metric.mem_closedBall.mp hyp_z ) hyp_r ), zeroAtZero]
-  have h_limit : ‖f z‖ ≤ (2 * M * ‖z‖) / (R - ‖z‖) := by
-    have h_limit : Filter.Tendsto (fun ε => (2 * (M + ε) * ‖z‖) / (R - ‖z‖)) (nhdsWithin 0 (Set.Ioi 0)) (nhds ((2 * M * ‖z‖) / (R - ‖z‖))) := by
-      refine tendsto_nhdsWithin_of_tendsto_nhds (Continuous.tendsto' ?_ _ _ (by ring_nf))
-      exact ((continuous_const.mul (continuous_const.add continuous_id)).mul continuous_const).div_const _
-    exact le_of_tendsto_of_tendsto tendsto_const_nhds h_limit ( Filter.eventually_of_mem self_mem_nhdsWithin fun ε hε => h_borelCaratheodory ε hε );
+  have hbc : ‖f z‖ ≤ 2 * M * ‖z‖ / (R - ‖z‖) :=
+    Complex.borelCaratheodory_zero Mpos analytic.differentiableOn realPartBounded Rpos
+      (Metric.mem_ball.mpr ((Metric.mem_closedBall.mp hyp_z).trans_lt hyp_r)) zeroAtZero
   rw [mem_closedBall_iff_norm, sub_zero] at hyp_z
-  refine le_trans h_limit ?_;
+  refine hbc.trans ?_
   gcongr
-  · exact mul_nonneg (mul_nonneg (zero_le_two) (le_of_lt Mpos)) (le_trans (norm_nonneg z) hyp_z)
+  exact mul_nonneg (mul_nonneg zero_le_two Mpos.le) ((norm_nonneg z).trans hyp_z)
 
 lemma cauchy_formula_deriv {r r' R : ℝ} {f : ℂ → ℂ} {z : ℂ}
     (r_lt_r' : r < r') (r'_lt_R : r' < R)
@@ -180,17 +175,6 @@ theorem LogOfAnalyticFunction {r R : ℝ} {B : ℂ → ℂ}
   · intro z hz
     exact (hJB.1 z (Metric.closedBall_subset_ball r_lt_R hz)).deriv
 
-theorem LogOfAnalyticFunction' {r' r R : ℝ} {B : ℂ → ℂ}
-    (r'_pos : 0 < r') (r'_lt_r : r' < r) (r_lt_R : r < R)
-    (BanalyticOnNhdOfDR : AnalyticOnNhd ℂ B (Metric.closedBall (0 : ℂ) R))
-    (Bnonzero : ∀ z ∈ Metric.closedBall (0 : ℂ) r, B z ≠ 0) :
-    ∃ (J_B : ℂ → ℂ), (AnalyticOnNhd ℂ J_B (Metric.ball 0 r)) ∧
-      (J_B 0 = 0) ∧
-      (∀ z ∈ Metric.closedBall 0 r', (deriv J_B) z = (deriv B) z / (B z)) ∧
-      (∀ z ∈ Metric.ball 0 r, Real.log ‖B z‖ - Real.log ‖B 0‖ = (J_B z).re) := by
-  have BanalyticOnNhdOfDr : AnalyticOnNhd ℂ B (Metric.closedBall (0 : ℂ) r) := BanalyticOnNhdOfDR.mono (Metric.closedBall_subset_closedBall r_lt_R.le)
-  exact LogOfAnalyticFunction r'_pos r'_lt_r BanalyticOnNhdOfDr Bnonzero
-
 def SetOfZeros (R : ℝ) (f : ℂ → ℂ) : Set ℂ := {ρ : ℂ | ‖ρ‖ ≤ R ∧ f ρ = 0}
 
 lemma finiteSetOfZeros_mono {r : ℝ} {f : ℂ → ℂ}
@@ -199,7 +183,7 @@ lemma finiteSetOfZeros_mono {r : ℝ} {f : ℂ → ℂ}
     (SetOfZeros r f).Finite := by
   apply Set.Finite.subset finiteZeros
   unfold SetOfZeros
-  refine setOf_subset_setOf.mpr ?_
+  refine Set.ofPred_subset_ofPred.mpr ?_
   intro z hz
   exact ⟨by linarith, hz.2⟩
 
@@ -309,147 +293,6 @@ lemma CfAnalytic {r R : ℝ} {f : ℂ → ℂ}
   · simp only [finite_zeros_mono, ↓reduceDIte]
     exact analyticAt_const
 
-noncomputable def BlaschkeB (r R : ℝ) (f : ℂ → ℂ) (z : ℂ) : ℂ :=
-  if finite_zeros_mono : (SetOfZeros r f).Finite then
-    (Cf r f) z * (∏ ρ ∈ finite_zeros_mono.toFinset, (R - z * (conj ρ) / R) ^ (analyticOrderNatAt f ρ))
-  else 1
-
-lemma BlaschkeAnalytic {r R : ℝ} {f : ℂ → ℂ}
-    (r_pos : 0 < r) (r_lt_R : r < R) (R_lt_one : R < 1)
-    (finiteZeros : (SetOfZeros 1 f).Finite)
-    (hfAnalytic : AnalyticOnNhd ℂ f (Metric.closedBall (0 : ℂ) 1))
-    (hf_neq_zero_at_zero : f 0 ≠ 0) :
-    AnalyticOnNhd ℂ (BlaschkeB r R f) (Metric.closedBall (0 : ℂ) R) := by
-  have R_pos : 0 < R := lt_trans r_pos r_lt_R
-  have r_lt_one : r < 1 := lt_trans r_lt_R R_lt_one
-  unfold BlaschkeB
-  by_cases finite_zeros_mono : (SetOfZeros r f).Finite
-  · simp only [finite_zeros_mono, ↓reduceDIte]
-    refine AnalyticOnNhd.mul (CfAnalytic r_lt_R R_lt_one hfAnalytic hf_neq_zero_at_zero) (Finset.analyticOnNhd_fun_prod (finiteSetOfZeros_mono r_lt_one finiteZeros).toFinset ?_)
-    intro w hw
-    refine AnalyticOnNhd.fun_pow (AnalyticOnNhd.sub (analyticOnNhd_const) (AnalyticOnNhd.div (AnalyticOnNhd.mul (analyticOnNhd_id) (analyticOnNhd_const)) (analyticOnNhd_const) ?_)) (analyticOrderAt f w).toNat
-    intro w' hw'
-    exact_mod_cast ne_of_gt R_pos
-  · simp only [finite_zeros_mono, ↓reduceDIte]
-    exact analyticOnNhd_const
-
-lemma BlaschkeOfZero {r R : ℝ} {f : ℂ → ℂ}
-    (r_pos : 0 < r) (r_lt_one : r < 1) (r_lt_R : r < R)
-    (finiteZeros : (SetOfZeros 1 f).Finite)
-    (hf_neq_zero_at_zero : f 0 ≠ 0) :
-    ‖BlaschkeB r R f 0‖ =
-      ‖f 0‖ * (∏ ρ ∈ (finiteSetOfZeros_mono r_lt_one finiteZeros).toFinset, (R / ‖ρ‖) ^ (analyticOrderNatAt f ρ)) := by
-  have zero_not_zero : ¬(0 ∈ SetOfZeros r f) := by
-    apply notMem_setOf_iff.mpr
-    simp only [norm_zero, not_and]
-    intro r
-    exact mem_support.mp hf_neq_zero_at_zero
-  unfold BlaschkeB Cf
-  simp only [finiteSetOfZeros_mono r_lt_one finiteZeros, zero_not_zero, ↓reduceDIte, zero_sub, zero_mul, zero_div, sub_zero,
-    Complex.norm_mul, Complex.norm_div, norm_prod, norm_pow, norm_neg, norm_real, norm_eq_abs]
-  rw[div_eq_mul_inv, mul_assoc, abs_of_pos (by linarith)]
-  refine (mul_right_inj' (norm_ne_zero_iff.mpr hf_neq_zero_at_zero)).mpr ?_
-  rw[← Finset.prod_inv_distrib, ← Finset.prod_mul_distrib]
-  simp only [div_eq_inv_mul, mul_pow, inv_pow]
-
-lemma norm_fOfZero_le_norm_BlaschkeOfZero {r R : ℝ} {f : ℂ → ℂ}
-    (r_pos : 0 < r) (r_lt_R : r < R) (R_lt_one : R < 1)
-    (finiteZeros : (SetOfZeros 1 f).Finite)
-    (hf_neq_zero_at_zero : f 0 ≠ 0) :
-    ‖f 0‖ ≤ ‖BlaschkeB r R f 0‖ := by
-  have r_lt_one : r < 1 := lt_trans r_lt_R R_lt_one
-  rw [BlaschkeOfZero r_pos r_lt_one r_lt_R finiteZeros hf_neq_zero_at_zero, ← mul_one ‖f 0‖]
-  refine mul_le_mul (by rw[mul_one]) ?_ (zero_le_one) (mul_nonneg (norm_nonneg (f 0)) zero_le_one)
-  rw [← Finset.prod_const_one (s := (finiteSetOfZeros_mono r_lt_one finiteZeros).toFinset)]
-  apply Finset.prod_le_prod
-  · intro ρ hρ
-    exact zero_le_one
-  · intro ρ hρ
-    simp only [SetOfZeros, Finite.mem_toFinset, mem_setOf_eq] at hρ
-    apply one_le_pow₀
-    rw[one_le_div]
-    · linarith
-    · rw [norm_pos_iff]
-      by_contra h
-      rw [h] at hρ
-      exact hf_neq_zero_at_zero hρ.2
-
-lemma DiskBound {B r R : ℝ} {f : ℂ → ℂ} {z : ℂ}
-    (r_pos : 0 < r) (r_lt_R : r < R) (R_lt_one : R < 1)
-    (finiteZeros : (SetOfZeros 1 f).Finite)
-    (hfAnalytic : AnalyticOnNhd ℂ f (Metric.closedBall (0 : ℂ) 1))
-    (hf_neq_zero_at_zero : f 0 ≠ 0) (fz_bound : ∀ (z : ℂ), ‖z‖ ≤ R → ‖f z‖ ≤ B)
-    (hz : z ∈ Metric.closedBall (0 : ℂ) R) :
-    ‖BlaschkeB r R f z‖ ≤ B := by
-  have r_lt_one : r < 1 := lt_trans r_lt_R R_lt_one
-  have R_pos : 0 < R := lt_trans r_pos r_lt_R
-  refine AnalyticOn.norm_le_of_norm_le_on_sphere (Std.IsPreorder.le_refl R) (AnalyticOnNhd.analyticOn (BlaschkeAnalytic r_pos r_lt_R R_lt_one finiteZeros hfAnalytic hf_neq_zero_at_zero)) ?_ hz
-  intro w hw
-  rw[mem_sphere_iff_norm, sub_zero] at hw
-  have hw_not_in : ¬(w ∈ SetOfZeros r f) := by
-    apply notMem_setOf_iff.mpr
-    intro le_r
-    linarith
-  have Bf_eq_f_at_w : ‖BlaschkeB r R f w‖ = ‖f w‖ := by
-    unfold BlaschkeB Cf
-    simp only [finiteSetOfZeros_mono r_lt_one finiteZeros, hw_not_in, ↓reduceDIte, Complex.norm_mul, Complex.norm_div, norm_prod, norm_pow]
-    rw[div_eq_mul_inv, mul_assoc, mul_right_eq_self₀]
-    by_cases fw_normZero : ‖f w‖ = 0
-    · exact Or.inr fw_normZero
-    · apply Or.inl
-      rw[← Finset.prod_inv_distrib, ← Finset.prod_mul_distrib]
-      apply Finset.prod_eq_one
-      intro w' hw'_in
-      have hfact : (R : ℂ) - w * starRingEnd ℂ w' / R = (conj w - conj w') * w / R := by
-        rw[sub_mul, ← Complex.normSq_eq_conj_mul_self, Complex.normSq_eq_norm_sq, hw, ofReal_pow]
-        field_simp
-      rw [hfact, norm_div, norm_mul, ← map_sub, norm_conj, Complex.norm_real, hw, Real.norm_of_nonneg (le_of_lt R_pos)]
-      field_simp
-      rw[← div_pow, div_self, one_pow]
-      rw[Set.Finite.mem_toFinset] at hw'_in
-      exact norm_ne_zero_iff.mpr (sub_ne_zero.mpr (fun h => hw_not_in (h ▸ hw'_in)))
-  rw[Bf_eq_f_at_w]
-  exact fz_bound w (le_of_eq hw)
-
-lemma BlaschkeNonzero {r R : ℝ} {f : ℂ → ℂ}
-    (r_pos : 0 < r) (r_lt_R : r < R) (R_lt_one : R < 1)
-    (finiteZeros : (SetOfZeros 1 f).Finite)
-    (hfAnalytic : AnalyticOnNhd ℂ f (Metric.closedBall (0 : ℂ) 1))
-    (hf_neq_zero_at_zero : f 0 ≠ 0) :
-    ∀ z ∈ Metric.closedBall (0 : ℂ) r, BlaschkeB r R f z ≠ 0 := by
-  have r_lt_one : r < 1 := lt_trans r_lt_R R_lt_one
-  have R_pos : 0 < R := lt_trans r_pos r_lt_R
-  intro z hz
-  have hz_norm_le_r : ‖z‖ ≤ r := by rwa [mem_closedBall_iff_norm, sub_zero] at hz
-  have hz_norm_lt_R : ‖z‖ < R := by linarith
-  let hFin := finiteSetOfZeros_mono r_lt_one finiteZeros
-  have hBProd : ∏ ρ ∈ hFin.toFinset,
-      (↑R - z * (starRingEnd ℂ) ρ / ↑R) ^ analyticOrderNatAt f ρ ≠ 0 := by
-    apply Finset.prod_ne_zero_iff.mpr
-    intro ρ hρ
-    apply pow_ne_zero
-    norm_num [ sub_eq_zero, Complex.ext_iff ];
-    simp only [SetOfZeros, Finite.mem_toFinset, mem_setOf_eq] at hρ
-    rw [ eq_div_iff ] <;> norm_num [ Complex.normSq, Complex.norm_def ] at *;
-    · rw [Real.sqrt_lt' (by linarith)] at hz_norm_lt_R
-      rw [ Real.sqrt_le_iff ] at hρ
-      exact fun h => absurd h ( by nlinarith [ sq_nonneg ( z.re - ρ.re ), sq_nonneg ( z.im - ρ.im ), mul_lt_mul_of_pos_left r_lt_R R_pos ] )
-    · linarith
-  unfold BlaschkeB Cf
-  by_cases z_in_zeros : z ∈ SetOfZeros r f
-  · simp only [hFin, z_in_zeros, ↓reduceDIte]
-    obtain ⟨_, _, hne, heq⟩ :=
-      ZeroFactorization (by linarith) (hfAnalytic.mono (Metric.closedBall_subset_closedBall (by linarith)))
-        hf_neq_zero_at_zero z_in_zeros
-    rw [heq.1]
-    refine mul_ne_zero (div_ne_zero hne (Finset.prod_ne_zero_iff.mpr fun ρ hρ =>
-      pow_ne_zero _ (sub_ne_zero.mpr fun h =>
-        (Finset.mem_sdiff.mp hρ).2 (Finset.mem_singleton.mpr h.symm)))) hBProd
-  · simp only [hFin, z_in_zeros, ↓reduceDIte]
-    refine mul_ne_zero (div_ne_zero (fun hfz => z_in_zeros ⟨hz_norm_le_r, hfz⟩)
-      (Finset.prod_ne_zero_iff.mpr fun ρ hρ =>
-        pow_ne_zero _ (sub_ne_zero.mpr fun h => z_in_zeros (h ▸ hFin.mem_toFinset.mp hρ)))) hBProd
-
 theorem ZerosBound {B r R : ℝ} {f : ℂ → ℂ}
     (r_pos : 0 < r) (r_lt_one : r < 1) (r_lt_R : r < R) (R_lt_one : R < 1)
     (hfAnalytic : AnalyticOnNhd ℂ f (Metric.closedBall (0 : ℂ) 1)) (hf0_eq_one : f 0 = 1)
@@ -457,26 +300,52 @@ theorem ZerosBound {B r R : ℝ} {f : ℂ → ℂ}
     ∑ ρ ∈ (finiteSetOfZeros_mono r_lt_one finiteZeros).toFinset, analyticOrderNatAt f ρ ≤
       1 / Real.log (R / r) * Real.log B := by
   have R_pos : 0 < R := lt_trans r_pos r_lt_R
-  have hf0_ne_zero : f 0 ≠ 0 := by rw [hf0_eq_one]; exact one_ne_zero
-  have blaschke_eq := BlaschkeOfZero r_pos r_lt_one r_lt_R finiteZeros hf0_ne_zero
-  rw[hf0_eq_one, norm_one, one_mul] at blaschke_eq
-  rw [one_div, inv_mul_eq_div, le_div_iff₀ (Real.log_pos (by simp only [lt_div_iff₀ r_pos, one_mul, r_lt_R])), ← Real.log_pow]
-  refine Real.log_le_log (pow_pos (div_pos R_pos r_pos) _) ?_
-  calc (R / r) ^ ∑ ρ ∈ (finiteSetOfZeros_mono r_lt_one finiteZeros).toFinset, analyticOrderNatAt f ρ
-      = ∏ ρ ∈ (finiteSetOfZeros_mono r_lt_one finiteZeros).toFinset, (R / r) ^ analyticOrderNatAt f ρ := by
-        rw [Finset.prod_pow_eq_pow_sum]
-    _ ≤ ∏ ρ ∈ (finiteSetOfZeros_mono r_lt_one finiteZeros).toFinset, (R / ‖ρ‖) ^ analyticOrderNatAt f ρ := by
-      apply Finset.prod_le_prod
-      · intro ρ _
-        exact pow_nonneg (div_nonneg (le_of_lt R_pos) (le_of_lt r_pos)) _
-      · intro ρ hρ
-        have hρ_mem := (finiteSetOfZeros_mono r_lt_one finiteZeros).mem_toFinset.mp hρ
-        refine pow_le_pow_left₀ (div_nonneg (le_of_lt R_pos) (le_of_lt r_pos)) ?_ _
-        refine div_le_div_of_nonneg_left (le_of_lt R_pos) (norm_pos_iff.mpr ?_) (hρ_mem.1)
-        rintro rfl
-        exact hf0_ne_zero hρ_mem.2
-    _ ≤ B := by
-      rw[← blaschke_eq]
-      exact DiskBound r_pos r_lt_R R_lt_one finiteZeros hfAnalytic
-        hf0_ne_zero fz_bound (Metric.mem_closedBall_self (le_of_lt R_pos))
+  have hB1 : 1 ≤ B := by
+    have := fz_bound 0 (by simp [R_pos.le])
+    rwa [hf0_eq_one, norm_one] at this
+  have hR_an : AnalyticOnNhd ℂ f (Metric.closedBall (0 : ℂ) |R|) := by
+    rw [abs_of_pos R_pos]
+    exact hfAnalytic.mono (Metric.closedBall_subset_closedBall R_lt_one.le)
+  have hjensen := hR_an.sum_divisor_le (c := 0) (r := r) (R := R) (M := B)
+    (by rwa [abs_of_pos r_pos]) (by rwa [abs_of_pos r_pos, abs_of_pos R_pos]) hB1
+    (by simp [hf0_eq_one]) (fun z hz => fz_bound z (by
+      rw [mem_sphere_zero_iff_norm, abs_of_pos R_pos] at hz; exact hz.le))
+  rw [hf0_eq_one, norm_one, div_one, abs_of_pos r_pos, div_eq_inv_mul, ← one_div] at hjensen
+  have hsum : ((∑ ρ ∈ (finiteSetOfZeros_mono r_lt_one finiteZeros).toFinset,
+      analyticOrderNatAt f ρ : ℕ) : ℝ) =
+      ((∑ᶠ u, MeromorphicOn.divisor f (Metric.closedBall (0 : ℂ) r) u : ℤ) : ℝ) := by
+    have hfin := (finiteSetOfZeros_mono r_lt_one finiteZeros)
+    have hr_an : AnalyticOnNhd ℂ f (Metric.closedBall (0 : ℂ) r) :=
+      hfAnalytic.mono (Metric.closedBall_subset_closedBall r_lt_one.le)
+    have hsupp : Function.support (MeromorphicOn.divisor f (Metric.closedBall (0 : ℂ) r))
+        ⊆ hfin.toFinset := by
+      intro u hu
+      have hu_mem : u ∈ Metric.closedBall (0 : ℂ) r :=
+        (MeromorphicOn.divisor f (Metric.closedBall (0 : ℂ) r)).supportWithinDomain hu
+      rw [Finset.mem_coe, Set.Finite.mem_toFinset]
+      refine ⟨by simpa [mem_closedBall_zero_iff] using hu_mem, ?_⟩
+      by_contra hne
+      have han : AnalyticAt ℂ f u := hr_an u hu_mem
+      have hord : analyticOrderAt f u = 0 := han.analyticOrderAt_eq_zero.mpr hne
+      have hdiv : MeromorphicOn.divisor f (Metric.closedBall (0 : ℂ) r) u = 0 := by
+        rw [hr_an.meromorphicOn.divisor_apply hu_mem, (hr_an u hu_mem).meromorphicOrderAt_eq, hord]
+        simp
+      exact hu hdiv
+    rw [finsum_eq_sum_of_support_subset _ hsupp]
+    push_cast
+    refine Finset.sum_congr rfl fun u hu => ?_
+    have hu' := hfin.mem_toFinset.mp hu
+    have hu_mem : u ∈ Metric.closedBall (0 : ℂ) r := by simpa [mem_closedBall_zero_iff] using hu'.1
+    rw [hr_an.meromorphicOn.divisor_apply hu_mem, (hr_an u hu_mem).meromorphicOrderAt_eq]
+    have hne_top : analyticOrderAt f u ≠ ⊤ := by
+      intro htop
+      have h0 := hfAnalytic.eqOn_zero_of_preconnected_of_eventuallyEq_zero
+        (convex_closedBall (0 : ℂ) 1).isPreconnected
+        (Metric.closedBall_subset_closedBall r_lt_one.le hu_mem)
+        (analyticOrderAt_eq_top.mp htop)
+        (Metric.mem_closedBall_self zero_le_one)
+      simp [hf0_eq_one] at h0
+    lift analyticOrderAt f u to ℕ using hne_top with k hk
+    simp [analyticOrderNatAt, ← hk]
+  exact hsum ▸ hjensen
 

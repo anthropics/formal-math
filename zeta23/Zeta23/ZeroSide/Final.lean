@@ -14,7 +14,6 @@ Zeta23.Poisson (Params.hasSum_phiHatR_sq = lem:poisson), leaving only the standi
 thmA_abstract consumes (hwL holds eventually since L = λ log(T/2π) → ∞).
 -/
 import Zeta23.ZeroSide
-import Zeta23.Hypotheses.GzGp
 import Zeta23.Taper
 import Zeta23.Poisson
 import Mathlib.Analysis.SpecialFunctions.Log.Basic
@@ -67,37 +66,4 @@ theorem eventually_blockInputs (Z : ZeroConfig) (P : Params) (hP : P.Valid) :
 /-! ### The individual statements with hypotheses discharged (convenience re-exports) -/
 
 variable (Z : ZeroConfig) (hP : P.Valid) (hwL : 8 * P.w ≤ P.L T)
-include hP hwL
-
-/-- **[prop:block] (i)** "n₊(Ã) ≤ s₁ + s₂ + p". -/
-theorem prop_block_i_posIndex (h : (P.tilde T (Z.Az P T)).IsHermitian) :
-    posIndex h ≤ Z.s1 T + Z.s2 T + Z.p T :=
-  posIndex_tilde_Az_le Z T P phiHatConj (L_pos hP hwL) h
-
-/-- **[prop:block] (i)** "rank(Ã) ≤ s₁ + s₂ + 2p = #𝒵(I')". -/
-theorem prop_block_i_rank : (P.tilde T (Z.Az P T)).rank ≤ Z.s1 T + Z.s2 T + 2 * Z.p T :=
-  rank_tilde_Az_le Z T P phiHatConj (L_pos hP hwL)
-
-omit hP hwL in
-/-- **[prop:block] (ii)** "Â = P + Q" (Â := A/(aL²) [eq:hatunits] = P.hat T (Z.Az P T)). -/
-theorem prop_block_ii_decomp :
-    P.hat T (Z.Az P T) = hatP Z T P phiHatConj + hatQ Z T P phiHatConj :=
-  hat_Az_eq_hatP_add_hatQ Z T P phiHatConj
-
-/-- **[prop:block] (ii)** "P ⪰ 0". -/
-theorem prop_block_ii_P_posSemidef : (hatP Z T P phiHatConj).PosSemidef :=
-  hatP_posSemidef Z T P phiHatConj (aLsq_pos hP hwL)
-
-/-- **[prop:block] (ii)** "rank P ≤ s₁ + s₂". -/
-theorem prop_block_ii_rank_P : (hatP Z T P phiHatConj).rank ≤ Z.s1 T + Z.s2 T :=
-  rank_hatP_le Z T P phiHatConj (aLsq_pos hP hwL)
-
-/-- **[prop:block] (ii)** "tr P ≤ N_on(I')" (by lem:poisson). -/
-theorem prop_block_ii_trace_P : rtrace (hatP Z T P phiHatConj) ≤ (Z.NonIprime T : ℝ) :=
-  rtrace_hatP_le Z T P phiHatConj phiHatReal (poissonSq hP hwL) (aLsq_pos hP hwL)
-
-/-- **[prop:block] (ii)** "n₊(Q) ≤ p" (by lem:inertia). -/
-theorem prop_block_ii_posIndex_Q (h : (hatQ Z T P phiHatConj).IsHermitian) : posIndex h ≤ Z.p T :=
-  posIndex_hatQ_le Z T P phiHatConj (aLsq_pos hP hwL) h
-
 end Zeta23.ZeroSide

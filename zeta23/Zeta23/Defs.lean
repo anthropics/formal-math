@@ -63,10 +63,6 @@ def D0 (T : ℝ) : ℝ := Real.sqrt T
 /-- I := [T, 2T]  [Notation]. -/
 def Iwin (T : ℝ) : Set ℝ := Icc T (2 * T)
 
-/-- I' := (T − D₀, 2T + D₀]  [eq:D0]. -/
-def Iprime (T : ℝ) : Set ℝ := Ioc (T - D0 T) (2 * T + D0 T)
-
-lemma Hfun_one : Hfun 1 = 2 / 3 := by norm_num [Hfun]
 lemma Ffun_one : Ffun 1 = 3 / 4 := by norm_num [Ffun]
 
 /-! ## 2. The densities μ, Π_X, P_X, ν_X  [eq:mudef]–[eq:nudef]

@@ -181,20 +181,9 @@ theorem rectangleIntegral'_mul_logDeriv_of_poles {f g : ℂ → ℂ} {z w : ℂ}
   have hZmem : ∀ ρ ∈ Z, ρ ∈ Rectangle z w \ (P : Set ℂ) := fun ρ hρ =>
     ⟨hZsub hρ, by simpa using hZnotP ρ hρ⟩
   -- zeros are interior points
-  have hZint : ∀ ρ ∈ Z, Rectangle z w ∈ 𝓝 ρ := by
-    intro ρ hρ
-    have hρR : ρ ∈ Rectangle z w := hZsub hρ
-    have hρB : ρ ∉ RectangleBorder z w := fun h => hborder ρ h ((hZ ρ (hZmem ρ hρ)).mpr hρ)
-    obtain ⟨h1, h2⟩ := hρR
-    have h1' : z.re ≤ ρ.re ∧ ρ.re ≤ w.re := by simpa [uIcc_of_le hre] using h1
-    have h2' : z.im ≤ ρ.im ∧ ρ.im ≤ w.im := by simpa [uIcc_of_le him] using h2
-    simp only [RectangleBorder, mem_union, mem_reProdIm, mem_singleton_iff, not_or] at hρB
-    obtain ⟨⟨⟨hb1, hb2⟩, hb3⟩, hb4⟩ := hρB
-    rw [rectangle_mem_nhds_iff, mem_reProdIm, uIoo_of_le hre, uIoo_of_le him]
-    refine ⟨⟨lt_of_le_of_ne h1'.1 (fun h => hb2 ⟨h.symm, h2⟩),
-      lt_of_le_of_ne h1'.2 (fun h => hb4 ⟨h, h2⟩)⟩,
-      ⟨lt_of_le_of_ne h2'.1 (fun h => hb1 ⟨h1, h.symm⟩),
-      lt_of_le_of_ne h2'.2 (fun h => hb3 ⟨h1, h⟩)⟩⟩
+  have hZint : ∀ ρ ∈ Z, Rectangle z w ∈ 𝓝 ρ := fun ρ hρ =>
+    rectangle_mem_nhds_of_mem_of_not_mem_border hre him (hZsub hρ)
+      (fun h => hborder ρ h ((hZ ρ (hZmem ρ hρ)).mpr hρ))
   -- residues: +ord·g at zeros, −m·g at poles
   let A : ℂ → ℂ := fun q => if q ∈ P then -((m q : ℂ) * g q) else (analyticOrderNatAt f q : ℂ) * g q
   have hint : ∀ q ∈ Z ∪ P, Rectangle z w ∈ 𝓝 q := by
@@ -360,27 +349,65 @@ theorem rectangleIntegral'_mul_logDeriv {f g : ℂ → ℂ} {z w : ℂ} (hre : z
     (by simp) (by simpa using hf) hg hborder (by simpa using hZ) hZsub (fun _ => 0) (by simp)
   simpa using h
 
-/-- **Weighted argument principle, self-contained form**: as `rectangleIntegral'_mul_logDeriv`, with
-the finite zero set produced rather than supplied. -/
-theorem rectangleIntegral'_mul_logDeriv' {f g : ℂ → ℂ} {z w : ℂ} (hre : z.re ≤ w.re)
-    (him : z.im ≤ w.im)
-    (hf : AnalyticOnNhd ℂ f (Rectangle z w)) (hg : AnalyticOnNhd ℂ g (Rectangle z w))
-    (hborder : ∀ s ∈ RectangleBorder z w, f s ≠ 0) :
-    RectangleIntegral' (fun s => g s * logDeriv f s) z w
-      = ∑ ρ ∈ (finite_zeros_rectangle hf (rectangleBorder_subset_rectangle z w
-          (show z ∈ RectangleBorder z w from Or.inl (Or.inl (Or.inl ⟨left_mem_uIcc, rfl⟩))))
-          (hborder z (Or.inl (Or.inl (Or.inl ⟨left_mem_uIcc, rfl⟩))))).toFinset,
-        (analyticOrderNatAt f ρ : ℂ) * g ρ := by
+/-- **Strip zero count as a contour integral**: for any function `f` analytic on `[-1, 2] × [T₁, T₂]`
+whose zeros `P` all lie in `0 < Re s < 1`, have finite intersection with `(T₁, T₂]`, and avoid the
+horizontal edges `Im s = T₁, T₂`, `(1/2πi) ∮_{∂([-1,2]×[T₁,T₂])} f'/f = ∑_{ρ ∈ P, T₁ < Im ρ ≤ T₂} mult ρ`. -/
+theorem rectangleIntegral'_logDeriv_strip_eq_finsum {f : ℂ → ℂ} {P : ℂ → Prop} {mult : ℂ → ℕ}
+    {T₁ T₂ : ℝ} (hT : T₁ ≤ T₂)
+    (hf : AnalyticOnNhd ℂ f (Rectangle (-1 + T₁ * I) (2 + T₂ * I)))
+    (hfin : ({ρ | P ρ} ∩ {ρ | T₁ < ρ.im ∧ ρ.im ≤ T₂}).Finite)
+    (hzero : ∀ s, f s = 0 ↔ P s)
+    (hstrip : ∀ ρ, P ρ → 0 < ρ.re ∧ ρ.re < 1)
+    (hgood₁ : ∀ ρ, P ρ → ρ.im ≠ T₁)
+    (hgood₂ : ∀ ρ, P ρ → ρ.im ≠ T₂)
+    (hmult : ∀ ρ, P ρ → analyticOrderNatAt f ρ = mult ρ) :
+    RectangleIntegral' (logDeriv f) (-1 + T₁ * I) (2 + T₂ * I)
+      = ((∑ᶠ ρ ∈ {ρ | P ρ} ∩ {ρ | T₁ < ρ.im ∧ ρ.im ≤ T₂}, mult ρ : ℕ) : ℂ) := by
   classical
-  set hfin := finite_zeros_rectangle hf (rectangleBorder_subset_rectangle z w
-    (show z ∈ RectangleBorder z w from Or.inl (Or.inl (Or.inl ⟨left_mem_uIcc, rfl⟩))))
-    (hborder z (Or.inl (Or.inl (Or.inl ⟨left_mem_uIcc, rfl⟩))))
-  refine rectangleIntegral'_mul_logDeriv hre him hf hg hborder hfin.toFinset ?_ ?_
-  · intro s hs
-    simp [Set.Finite.mem_toFinset, hs]
-  · intro s hs
-    exact ((Set.Finite.mem_toFinset _).mp hs).1
-
+  set z : ℂ := -1 + T₁ * I with hzdef
+  set w : ℂ := 2 + T₂ * I with hwdef
+  have hzre : z.re = -1 := by simp [z]
+  have hzim : z.im = T₁ := by simp [z]
+  have hwre : w.re = 2 := by simp [w]
+  have hwim : w.im = T₂ := by simp [w]
+  have hre : z.re ≤ w.re := by rw [hzre, hwre]; norm_num
+  have him : z.im ≤ w.im := by rw [hzim, hwim]; exact hT
+  have hmem : ∀ s : ℂ, s ∈ Rectangle z w ↔
+      (-1 ≤ s.re ∧ s.re ≤ 2) ∧ (T₁ ≤ s.im ∧ s.im ≤ T₂) := by
+    intro s
+    simp only [Rectangle, mem_reProdIm, hzre, hzim, hwre, hwim,
+      uIcc_of_le (show (-1 : ℝ) ≤ 2 by norm_num), uIcc_of_le hT, mem_Icc]
+  have hg : AnalyticOnNhd ℂ (fun _ : ℂ => (1 : ℂ)) (Rectangle z w) := fun _ _ => analyticAt_const
+  have hZ : ∀ s ∈ Rectangle z w, f s = 0 ↔ s ∈ hfin.toFinset := by
+    intro s hs
+    rw [Set.Finite.mem_toFinset]
+    obtain ⟨_, hi1, hi2⟩ := (hmem s).mp hs
+    rw [hzero]
+    exact ⟨fun hp => ⟨hp, lt_of_le_of_ne hi1 (fun h' => hgood₁ s hp h'.symm), hi2⟩, fun h => h.1⟩
+  have hZsub : ((hfin.toFinset : Finset ℂ) : Set ℂ) ⊆ Rectangle z w := by
+    intro s hs
+    rw [Finset.mem_coe, Set.Finite.mem_toFinset] at hs
+    obtain ⟨hp, hi1, hi2⟩ := hs
+    obtain ⟨h1, h2⟩ := hstrip s hp
+    exact (hmem s).mpr ⟨⟨by linarith, by linarith⟩, hi1.le, hi2⟩
+  have hborder : ∀ s ∈ RectangleBorder z w, f s ≠ 0 := by
+    intro s hs h0
+    have hp := (hzero s).mp h0
+    obtain ⟨h1, h2⟩ := hstrip s hp
+    simp only [RectangleBorder, mem_union, mem_reProdIm, mem_singleton_iff, hzre, hzim, hwre,
+      hwim] at hs
+    rcases hs with ((⟨_, h'⟩ | ⟨h', _⟩) | ⟨_, h'⟩) | ⟨h', _⟩
+    · exact hgood₁ s hp h'
+    · linarith
+    · exact hgood₂ s hp h'
+    · linarith
+  have key := rectangleIntegral'_mul_logDeriv hre him hf hg hborder hfin.toFinset hZ hZsub
+  simp only [one_mul, mul_one] at key
+  rw [show (fun s => logDeriv f s) = logDeriv f from rfl] at key
+  rw [key, finsum_mem_eq_finite_toFinset_sum _ hfin, Nat.cast_sum]
+  refine Finset.sum_congr rfl fun ρ hρ => ?_
+  rw [Set.Finite.mem_toFinset] at hρ
+  rw [hmult ρ hρ.1]
 
 end Analytic
 end Zeta23

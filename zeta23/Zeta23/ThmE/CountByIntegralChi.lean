@@ -42,15 +42,6 @@ lemma qpow_ne_zero (s : ℂ) : (q : ℂ) ^ (s / 2) ≠ 0 := by
 lemma differentiable_qpow : Differentiable ℂ (fun s : ℂ => (q : ℂ) ^ (s / 2)) := fun _ =>
   ((differentiableAt_id.div_const 2).const_cpow (Or.inl natCast_q_ne_zero))
 
-lemma hasDerivAt_qpow (s : ℂ) :
-    HasDerivAt (fun s : ℂ => (q : ℂ) ^ (s / 2)) ((q : ℂ) ^ (s / 2) * Complex.log q * (1 / 2)) s := by
-  have h := ((hasDerivAt_id s).div_const 2).const_cpow (c := (q : ℂ)) (Or.inl natCast_q_ne_zero)
-  simpa using h
-
-lemma logDeriv_qpow (s : ℂ) : logDeriv (fun s : ℂ => (q : ℂ) ^ (s / 2)) s = Real.log q / 2 := by
-  rw [logDeriv_apply, (hasDerivAt_qpow s).deriv, Complex.natCast_log]
-  field_simp [qpow_ne_zero s]
-
 lemma differentiable_completedLSym (hχ1 : χ ≠ 1) : Differentiable ℂ (completedLSym χ) :=
   differentiable_qpow.mul (differentiable_completedLFunction hχ1)
 
@@ -58,12 +49,6 @@ lemma completedLSym_eq_zero_iff' (s : ℂ) : completedLSym χ s = 0 ↔ complete
   unfold completedLSym
   rw [mul_eq_zero]
   simp only [qpow_ne_zero s, false_or]
-
-lemma logDeriv_completedLSym (hχ1 : χ ≠ 1) {s : ℂ} (hΛ : completedLFunction χ s ≠ 0) :
-    logDeriv (completedLSym χ) s = Real.log q / 2 + logDeriv (completedLFunction χ) s := by
-  unfold completedLSym
-  rw [logDeriv_mul (f := fun s : ℂ => (q : ℂ) ^ (s / 2)) (g := completedLFunction χ) s
-    (qpow_ne_zero s) hΛ (differentiable_qpow s) (differentiable_completedLFunction hχ1 s), logDeriv_qpow]
 
 /-- **Functional equation for Λ_sym**: Λ_sym(1−w,χ) = W(χ)·Λ_sym(w,χ⁻¹). -/
 lemma completedLSym_one_sub (hprim : χ.IsPrimitive) (w : ℂ) :
@@ -146,7 +131,6 @@ lemma analyticOrderNatAt_completedLSym (hq : 1 < q) (hχ1 : χ ≠ 1) {ρ : ℂ}
   rw [hmul, analyticOrderAt_mul hqan hΛan, hqan.analyticOrderAt_eq_zero.mpr (qpow_ne_zero ρ),
     zero_add]
 
-
 /-- **Bridge for the Γ-side (GammaSideChi).** On Re s > 0 with L(s,χ) ≠ 0:
 logDeriv Λ_sym(s,χ) = logDeriv L(s,χ) + logDeriv (z ↦ q^{z/2}·γ_χ(z)) (s). -/
 lemma logDeriv_completedLSym_split (hq : 1 < q) (hχ1 : χ ≠ 1) {s : ℂ} (hre : 0 < s.re)
@@ -177,64 +161,14 @@ theorem rectangleIntegral'_logDeriv_completedLSym_eq_NcountL (hq : 1 < q) (hprim
     (hgood₂ : ∀ ρ, IsNontrivialZeroL χ ρ → ρ.im ≠ T₂) :
     RectangleIntegral' (logDeriv (completedLSym χ)) (-1 + T₁ * I) (2 + T₂ * I)
       = (NcountL χ T₁ T₂ : ℂ) := by
-  classical
   have hχ1 := ne_one_of_primitive hq hprim
-  set z : ℂ := -1 + T₁ * I with hzdef
-  set w : ℂ := 2 + T₂ * I with hwdef
-  have hzre : z.re = -1 := by simp [z]
-  have hzim : z.im = T₁ := by simp [z]
-  have hwre : w.re = 2 := by simp [w]
-  have hwim : w.im = T₂ := by simp [w]
-  have hre : z.re ≤ w.re := by rw [hzre, hwre]; norm_num
-  have him : z.im ≤ w.im := by rw [hzim, hwim]; exact hT
-  have hmem : ∀ s : ℂ, s ∈ Rectangle z w ↔
-      (-1 ≤ s.re ∧ s.re ≤ 2) ∧ (T₁ ≤ s.im ∧ s.im ≤ T₂) := by
-    intro s
-    simp only [Rectangle, mem_reProdIm, hzre, hzim, hwre, hwim,
-      uIcc_of_le (show (-1 : ℝ) ≤ 2 by norm_num), uIcc_of_le hT, mem_Icc]
-  have hf : AnalyticOnNhd ℂ (completedLSym χ) (Rectangle z w) := fun s _ =>
-    (differentiable_completedLSym hχ1).analyticAt s
-  have hg : AnalyticOnNhd ℂ (fun _ : ℂ => (1 : ℂ)) (Rectangle z w) := fun _ _ => analyticAt_const
-  have hfin := (LSeam_of hq hprim).finite_window T₁ T₂
-  have hZ : ∀ s ∈ Rectangle z w, completedLSym χ s = 0 ↔ s ∈ hfin.toFinset := by
-    intro s hs
-    rw [Set.Finite.mem_toFinset]
-    obtain ⟨⟨hr1, hr2⟩, ⟨hi1, hi2⟩⟩ := (hmem s).mp hs
-    rw [completedLSym_eq_zero_iff hq hprim]
-    constructor
-    · intro hnz
-      exact ⟨hnz, lt_of_le_of_ne hi1 (fun h' => hgood₁ s hnz h'.symm), hi2⟩
-    · rintro ⟨hnz, _⟩
-      exact hnz
-  have hZsub : ((hfin.toFinset : Finset ℂ) : Set ℂ) ⊆ Rectangle z w := by
-    intro s hs
-    rw [Finset.mem_coe, Set.Finite.mem_toFinset] at hs
-    obtain ⟨⟨_, h1, h2⟩, hi1, hi2⟩ := hs
-    exact (hmem s).mpr ⟨⟨by linarith, by linarith⟩, hi1.le, hi2⟩
-  have hborder : ∀ s ∈ RectangleBorder z w, completedLSym χ s ≠ 0 := by
-    intro s hs h0
-    obtain ⟨⟨hr1, hr2⟩, ⟨hi1, hi2⟩⟩ := (hmem s).mp (rectangleBorder_subset_rectangle z w hs)
-    have hnz := (completedLSym_eq_zero_iff hq hprim).mp h0
-    simp only [RectangleBorder, mem_union, mem_reProdIm, mem_singleton_iff, hzre, hzim, hwre,
-      hwim] at hs
-    rcases hs with ((⟨_, h'⟩ | ⟨h', _⟩) | ⟨_, h'⟩) | ⟨h', _⟩
-    · exact hgood₁ s hnz h'
-    · linarith [hnz.2.1]
-    · exact hgood₂ s hnz h'
-    · linarith [hnz.2.2]
-  have key := Zeta23.Analytic.rectangleIntegral'_mul_logDeriv hre him hf hg hborder
-    hfin.toFinset hZ hZsub
-  simp only [one_mul, mul_one] at key
-  rw [show (fun s => logDeriv (completedLSym χ) s) = logDeriv (completedLSym χ) from rfl] at key
-  rw [key]
-  unfold NcountL
   have hset : zerosInL χ T₁ T₂ = {ρ | IsNontrivialZeroL χ ρ} ∩ {ρ | T₁ < ρ.im ∧ ρ.im ≤ T₂} := by
     ext ρ; simp [zerosInL]
-  rw [hset, finsum_mem_eq_finite_toFinset_sum _ hfin, Nat.cast_sum]
-  refine Finset.sum_congr rfl (fun ρ hρ => ?_)
-  rw [Set.Finite.mem_toFinset] at hρ
-  obtain ⟨⟨_, h1, _⟩, _⟩ := hρ
-  rw [analyticOrderNatAt_completedLSym hq hχ1 h1]
+  rw [NcountL, hset]
+  exact Zeta23.Analytic.rectangleIntegral'_logDeriv_strip_eq_finsum hT
+    (fun s _ => (differentiable_completedLSym hχ1).analyticAt s)
+    ((LSeam_of hq hprim).finite_window T₁ T₂) (fun _ => completedLSym_eq_zero_iff hq hprim)
+    (fun _ h => h.2) hgood₁ hgood₂ (fun ρ h => analyticOrderNatAt_completedLSym hq hχ1 h.2.1)
 
 end ThmE
 end Zeta23

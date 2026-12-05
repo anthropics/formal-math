@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 Part of the Zeta23 formalization of
   "More than two thirds of the zeros of the Riemann zeta function lie on the critical line".
 -/
-import Zeta23.PrimeSideA.Basic
 import Zeta23.PrimeSideA.MuMu
 import Zeta23.PrimeSideA.CrossMuP
 import Zeta23.PrimeSideA.Ends
@@ -49,321 +48,403 @@ namespace PrimeSide
 section Results
 
 variable (cϱ lam : ℝ)
-/-! ## [prop:trace]  (§5.2) -/
+/-! ## [prop:trace]  (§5.2) — unified generic engine for `ν = u + cΠ·Π_X + P_c` -/
 
-set_option maxHeartbeats 1000000 in
-/-- **[prop:trace], μ-form** (the paper's proof, §5.2, before [eq:muints] is invoked):
-`L·tr G̃ = aL² ∫_T^{2T} μ + O(L²√X + L l)`, divided by `L` and with `l ≤ L√X/λ`:
-`|tr G̃ − aL ∫_T^{2T} μ| ≤ C · L√X`. -/
-theorem prop_trace_mu (hΓ : Zeta23.GammaFacts) (hcheb : Zeta23.ChebyshevMertens)
-    (hlam : 0 < lam ∧ lam ≤ 1) :
-    ∃ C : ℝ, EventuallyAtCore cϱ lam (fun p F =>
-      |trGtA p F - F.a * p.L * ∫ τ in p.T..(2 * p.T), Zeta23.mu τ| ≤ C * (p.L * Real.sqrt p.X)) := by
-  obtain ⟨K, hK0, hK⟩ := mu_increment_bound hΓ
-  obtain ⟨x₀, hx₀⟩ := hcheb.cheb1b
-  obtain ⟨T₁, hT₁⟩ := mu_abs_le_l hΓ
-  obtain ⟨τ₀, hτ₀0, hτ₀⟩ := mu_nonneg_eventually hΓ
-  refine ⟨8 * K + 2 * |cϱ| * K + 44 * cϱ ^ 2 + 4 * π / lam + 245,
-    max (max T₁ 4) (max (2 * π * Real.exp (|x₀| / lam)) (τ₀ + 1)), fun p F hplam hT hF => ?_⟩
-  -- thresholds
-  have hTa : max T₁ 4 ≤ p.T := (le_max_left _ _).trans hT
-  have hTb : max (2 * π * Real.exp (|x₀| / lam)) (τ₀ + 1) ≤ p.T := (le_max_right _ _).trans hT
-  have hT₁' : T₁ ≤ p.T := (le_max_left _ _).trans hTa
-  have hT4 : 4 ≤ p.T := (le_max_right _ _).trans hTa
-  have hTx : 2 * π * Real.exp (|x₀| / lam) ≤ p.T := (le_max_left _ _).trans hTb
-  have hTτ : τ₀ + 1 ≤ p.T := (le_max_right _ _).trans hTb
+private lemma trace_u_grid_bound {cϱ : ℝ} {p : Setting} {F : LocalFun} {u : ℝ → ℝ} {q : ℝ} {e1 : ℝ → ℝ}
+    (hΓ : GammaFactsFor u (fun τ => q * |τ| / (2 * π)) e1) (hq : 1 ≤ q)
+    (hF : LocalHypsCore cϱ p F) (hT4 : 4 ≤ p.T)
+    {K Cμ : ℝ} (hK0 : 0 ≤ K) (hCμ : 0 < Cμ)
+    (hK : ∀ t : ℝ, 2 ≤ t → ∀ r : ℝ, |u (t + r) - u t| ≤ (K * |r| + 10 * r ^ 2) / t)
+    (hu2T : |u (2 * p.T)| ≤ Cμ * p.l) (hu_nn : ∀ x, p.T - p.h ≤ x → 0 ≤ u x) :
+    |(∑ k ∈ Finset.range p.d, ∫ r, F.phiHat r ^ 2 * u (p.tau k + r))
+        - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), u τ|
+      ≤ p.L * (K * (∫ r, F.phiHat r ^ 2 * |r|) + 10 * (∫ r, F.phiHat r ^ 2 * r ^ 2))
+        + 4 * π * Cμ * p.L * p.l := by
+  have hT0 : 0 < p.T := by linarith
+  have hL := hF.L_pos
+  have hL8 := hF.eight_le_L
+  have hh0 : 0 < p.h := by simp only [Setting.h]; positivity
+  have hh1 : p.h ≤ 1 := by simp only [Setting.h]; rw [div_le_one hL]; linarith [Real.pi_lt_four]
+  have ha0 := hF.a_pos.le
+  have ha1 := hF.a_le_one
+  set I₁ := ∫ r, F.phiHat r ^ 2 * |r|
+  set I₂ := ∫ r, F.phiHat r ^ 2 * r ^ 2
+  have hI₁0 : 0 ≤ I₁ := integral_nonneg fun r => by positivity
+  have hI₂0 : 0 ≤ I₂ := integral_nonneg fun r => by positivity
+  have hτ : ∀ k ∈ Finset.range p.d, p.T ≤ p.tau k ∧ p.tau k ≤ 2 * p.T := fun k hk =>
+    p.tau_mem hL hT0.le hk
+  have h1 : |(∑ k ∈ Finset.range p.d, ∫ r, F.phiHat r ^ 2 * u (p.tau k + r))
+      - 2 * π * F.a * p.L * ∑ k ∈ Finset.range p.d, u (p.tau k)|
+      ≤ p.d * ((K * I₁ + 10 * I₂) / p.T) := by
+    rw [Finset.mul_sum, ← Finset.sum_sub_distrib]
+    have hb : ∀ k ∈ Finset.range p.d,
+        |(∫ r, F.phiHat r ^ 2 * u (p.tau k + r)) - 2 * π * F.a * p.L * u (p.tau k)|
+        ≤ (K * I₁ + 10 * I₂) / p.T := fun k hk =>
+      (gamma_part_bound hΓ hq hF.toCoreW hK (by linarith [(hτ k hk).1])).trans
+        (div_le_div_of_nonneg_left (by positivity) hT0 (hτ k hk).1)
+    refine (Finset.abs_sum_le_sum_abs _ _).trans ((Finset.sum_le_sum hb).trans ?_)
+    rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+  have hd : (p.d : ℝ) ≤ p.L * p.T :=
+    (p.d_le (by positivity)).trans (div_le_self (by positivity) (by linarith [Real.pi_gt_three]))
+  have e1 : p.d * ((K * I₁ + 10 * I₂) / p.T) ≤ p.L * (K * I₁ + 10 * I₂) := by
+    rw [mul_div_assoc', div_le_iff₀ hT0]
+    exact (mul_le_mul_of_nonneg_right hd (by positivity)).trans_eq (by ring)
+  have h2 : |2 * π * F.a * p.L * ∑ k ∈ Finset.range p.d, u (p.tau k)
+      - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), u τ| ≤ 4 * π * Cμ * p.L * p.l := by
+    have hR := riemann_sum_monotone (μ := u) (T := p.T) hh0 (by linarith)
+      (hΓ.monotoneOn.mono fun x hx => by simp only [Set.mem_Ici] at hx ⊢; linarith)
+      (fun x hx => hu_nn x hx)
+    rw [← p.d_eq_floor hL] at hR
+    have hsum : ∑ k ∈ Finset.range p.d, u (p.tau k) = ∑ k ∈ Finset.range p.d, u (p.T + k * p.h) :=
+      Finset.sum_congr rfl fun k _ => by rw [Setting.tau_natCast]
+    rw [hsum]
+    have hid : 2 * π * F.a * p.L * ∑ k ∈ Finset.range p.d, u (p.T + k * p.h)
+        - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), u τ
+        = F.a * p.L ^ 2 * (p.h * ∑ k ∈ Finset.range p.d, u (p.T + k * p.h)
+            - ∫ τ in p.T..(2 * p.T), u τ) := by simp only [Setting.h]; field_simp
+    rw [hid, abs_mul, abs_of_nonneg (by positivity)]
+    have hu2T' : u (2 * p.T) ≤ Cμ * p.l := (le_abs_self _).trans hu2T
+    have hu2T0 : 0 ≤ u (2 * p.T) := hu_nn _ (by linarith)
+    calc F.a * p.L ^ 2 * |p.h * ∑ k ∈ Finset.range p.d, u (p.T + k * p.h) - ∫ τ in p.T..(2 * p.T), u τ|
+        ≤ F.a * p.L ^ 2 * (2 * p.h * u (2 * p.T)) := by gcongr
+      _ ≤ 1 * p.L ^ 2 * (2 * p.h * (Cμ * p.l)) := by gcongr
+      _ = 4 * π * Cμ * p.L * p.l := by simp only [Setting.h]; field_simp; ring
+  have hsplit : (∑ k ∈ Finset.range p.d, ∫ r, F.phiHat r ^ 2 * u (p.tau k + r))
+      - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), u τ
+      = ((∑ k ∈ Finset.range p.d, ∫ r, F.phiHat r ^ 2 * u (p.tau k + r))
+          - 2 * π * F.a * p.L * ∑ k ∈ Finset.range p.d, u (p.tau k))
+        + (2 * π * F.a * p.L * ∑ k ∈ Finset.range p.d, u (p.tau k)
+          - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), u τ) := by ring
+  rw [hsplit]
+  exact (abs_add_le _ _).trans (add_le_add (h1.trans e1) h2)
+
+private lemma trace_Pi_grid_bound {cϱ : ℝ} {p : Setting} {F : LocalFun}
+    (hF : LocalHypsCore cϱ p F) (hT4 : 4 ≤ p.T) :
+    |∑ k ∈ Finset.range p.d, ∫ r, F.phiHat r ^ 2 * Zeta23.PiX p.X (p.tau k + r)|
+      ≤ p.L * ((6 * Real.sqrt p.X) * (2 * π * p.L)
+          + (12 * Real.sqrt p.X) * (∫ r, F.phiHat r ^ 2 * r ^ 2)) := by
+  have hT0 : 0 < p.T := by linarith
+  have hL := hF.L_pos
+  have ha0 := hF.a_pos.le
+  have ha1 := hF.a_le_one
+  set I₂ := ∫ r, F.phiHat r ^ 2 * r ^ 2
+  have hI₂0 : 0 ≤ I₂ := integral_nonneg fun r => by positivity
+  have hτ : ∀ k ∈ Finset.range p.d, p.T ≤ p.tau k ∧ p.tau k ≤ 2 * p.T := fun k hk =>
+    p.tau_mem hL hT0.le hk
+  have hb : ∀ k ∈ Finset.range p.d,
+      |∫ r, F.phiHat r ^ 2 * Zeta23.PiX p.X (p.tau k + r)|
+      ≤ (6 * Real.sqrt p.X / p.T) * (2 * π * p.L) + (12 * Real.sqrt p.X / p.T) * I₂ := fun k hk => by
+    have ht := (hτ k hk).1
+    refine (Pi_part_bound hF (by linarith)).trans ?_
+    have e1 : 6 * Real.sqrt p.X / p.tau k ≤ 6 * Real.sqrt p.X / p.T :=
+      div_le_div_of_nonneg_left (by positivity) hT0 ht
+    have e2 : 12 * Real.sqrt p.X / p.tau k ^ 2 ≤ 12 * Real.sqrt p.X / p.T :=
+      div_le_div_of_nonneg_left (by positivity) hT0 (by nlinarith)
+    have e3 : 2 * π * F.a * p.L ≤ 2 * π * p.L := by
+      nlinarith [mul_le_of_le_one_right (by positivity : (0 : ℝ) ≤ 2 * π) ha1]
+    linarith [mul_le_mul e1 e3 (by positivity) (by positivity), mul_le_mul_of_nonneg_right e2 hI₂0]
+  have h3 : |∑ k ∈ Finset.range p.d, ∫ r, F.phiHat r ^ 2 * Zeta23.PiX p.X (p.tau k + r)|
+      ≤ p.d * ((6 * Real.sqrt p.X / p.T) * (2 * π * p.L) + (12 * Real.sqrt p.X / p.T) * I₂) := by
+    refine ((Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum hb)).trans ?_
+    rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+  have hd : (p.d : ℝ) ≤ p.L * p.T :=
+    (p.d_le (by positivity)).trans (div_le_self (by positivity) (by linarith [Real.pi_gt_three]))
+  have hdT : (p.d : ℝ) / p.T ≤ p.L := by rwa [div_le_iff₀ hT0]
+  refine h3.trans ?_
+  rw [show p.d * ((6 * Real.sqrt p.X / p.T) * (2 * π * p.L) + (12 * Real.sqrt p.X / p.T) * I₂)
+      = (p.d / p.T) * ((6 * Real.sqrt p.X) * (2 * π * p.L) + (12 * Real.sqrt p.X) * I₂) by field_simp]
+  gcongr
+
+/-- **Generic `[prop:trace]`, `u`-integral form** for any density
+`ν(τ) = u(τ) + cΠ · Π_X(τ) + PcDir X c τ` where `u` satisfies `GammaFactsFor` with conductor `q ≥ 1`
+and `c 1 = 0`:
+`|L⁻¹ Σ_{k<d} G_kk(ν) - aL ∫_T^{2T} u| ≤ C · (L√X + L · Σ_{n≤X} ‖c n‖ / √n)`. -/
+theorem prop_trace_mu_generic {u : ℝ → ℝ} {q : ℝ} {e1 : ℝ → ℝ}
+    (hΓ : GammaFactsFor u (fun τ => q * |τ| / (2 * π)) e1) (hq : 1 ≤ q)
+    (hlam : 0 < lam ∧ lam ≤ 1) (cPi : ℝ) :
+    ∃ C T₀ : ℝ, ∀ (p : Setting) (F : LocalFun) (c : ℕ → ℂ), p.lam = lam → T₀ ≤ p.T →
+      LocalHypsCore cϱ p F → c 1 = 0 →
+      |(p.L)⁻¹ * (∑ k : Fin p.d, ∫ τ, F.phiHat (τ - p.tau k) * F.phiHat (τ - p.tau k)
+          * (u τ + cPi * Zeta23.PiX p.X τ + PcDir p.X c τ))
+        - F.a * p.L * ∫ τ in p.T..(2 * p.T), u τ|
+      ≤ C * (p.L * Real.sqrt p.X + p.L * ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / Real.sqrt n) := by
+  obtain ⟨K, hK0, hK⟩ := gamma_increment_bound hΓ hq
+  obtain ⟨Cμ, T₁, hCμ, hT₁⟩ := gamma_abs_le hΓ hq
+  obtain ⟨τ₀, hτ₀0, hτ₀⟩ := gamma_nonneg_eventually hΓ hq
+  set C := max (8 * K + 2 * |cϱ| * K + 20 * cϱ ^ 2 + 80
+      + 4 * π * Cμ / lam + |cPi| * (160 + 24 * cϱ ^ 2)) (1 / Real.log 2)
+  refine ⟨C, max (max T₁ 4) (τ₀ + 1), fun p F c hplam hT hF hc1 => ?_⟩
+  have hT₁' : T₁ ≤ p.T := (le_max_left _ _).trans ((le_max_left _ _).trans hT)
+  have hT4 : 4 ≤ p.T := (le_max_right _ _).trans ((le_max_left _ _).trans hT)
+  have hTτ : τ₀ + 1 ≤ p.T := (le_max_right _ _).trans hT
   have hT0 : 0 < p.T := by linarith
   have hL := hF.L_pos
   have hL8 := hF.eight_le_L
   have hc4 := hF.four_le_cϱ
   have hc0 : 0 ≤ cϱ := by linarith
-  have hlam0 : 0 < p.lam := hplam ▸ hlam.1
-  have hX : x₀ ≤ p.X := Setting.le_X_of_T hlam0 (by rw [hplam]; exact hTx)
   have hX1 : 1 ≤ Real.sqrt p.X := by
-    rw [Real.le_sqrt' one_pos, one_pow]; exact Real.one_le_exp hL.le |>.trans_eq rfl
-  have hsX : 0 ≤ Real.sqrt p.X := Real.sqrt_nonneg _
-  have hh0 : 0 < p.h := by simp only [Setting.h]; positivity
-  have hh1 : p.h ≤ 1 := by
-    simp only [Setting.h]; rw [div_le_one hL]; linarith [Real.pi_lt_four]
-  have hl1 := hF.one_le_l
-  have ha1 := hF.a_le_one
-  have ha0 := hF.a_pos.le
-  -- the two taper integrals
-  set I₁ := ∫ r, F.phiHat r ^ 2 * |r| with hI₁def
-  set I₂ := ∫ r, F.phiHat r ^ 2 * r ^ 2 with hI₂def
-  have hI₁0 : 0 ≤ I₁ := integral_nonneg fun r => by positivity
-  have hI₂0 : 0 ≤ I₂ := integral_nonneg fun r => by positivity
+    rw [Real.le_sqrt' one_pos, one_pow]; exact Real.one_le_exp hL.le
+  have hh1 : p.h ≤ 1 := by simp only [Setting.h]; rw [div_le_one hL]; linarith [Real.pi_lt_four]
+  set I₁ := ∫ r, F.phiHat r ^ 2 * |r|
+  set I₂ := ∫ r, F.phiHat r ^ 2 * r ^ 2
   have hI₁ : I₁ ≤ 8 + 2 * cϱ * p.L := by
     refine hF.integral_phiHat_sq_mul_abs_le.trans ?_
     have h1 : Real.log (cϱ * p.L / (4 * p.w)) ≤ cϱ * p.L / (4 * p.w) :=
       Real.log_le_self (by have := hF.one_le_w; positivity)
-    have h2 : cϱ * p.L / (4 * p.w) ≤ cϱ * p.L / 4 := by
-      apply div_le_div_of_nonneg_left (by positivity) (by norm_num); linarith [hF.one_le_w]
+    have h2 : cϱ * p.L / (4 * p.w) ≤ cϱ * p.L / 4 :=
+      div_le_div_of_nonneg_left (by positivity) (by norm_num) (by linarith [hF.one_le_w])
     linarith
   have hI₂ : I₂ ≤ 8 + 2 * cϱ ^ 2 := by
     refine hF.integral_phiHat_sq_mul_sq_le.trans ?_
     have : (cϱ / p.w) ^ 2 ≤ cϱ ^ 2 := by
       rw [div_pow]; exact div_le_self (sq_nonneg _) (by nlinarith [hF.one_le_w])
     linarith
-  -- rewrite tr G̃ as a sum over range d
-  have hsumFin : ∑ k : Fin p.d, GentryA p F k k = ∑ k ∈ Finset.range p.d, GentryA p F k k :=
-    Fin.sum_univ_eq_sum_range (fun k => GentryA p F k k) p.d
-  -- grid facts
   have hτ : ∀ k ∈ Finset.range p.d, p.T ≤ p.tau k ∧ p.tau k ≤ 2 * p.T := fun k hk =>
     p.tau_mem hL hT0.le hk
-  -- decomposition of each diagonal entry
-  set Gμ : ℕ → ℝ := fun k => ∫ r, F.phiHat r ^ 2 * Zeta23.mu (p.tau k + r) with hGμ
-  set GPi : ℕ → ℝ := fun k => ∫ r, F.phiHat r ^ 2 * Zeta23.PiX p.X (p.tau k + r) with hGPi
-  set GP : ℕ → ℝ := fun k => ∫ r, F.phiHat r ^ 2 * Zeta23.PX p.X (p.tau k + r) with hGP
-  have hdecomp : ∑ k ∈ Finset.range p.d, GentryA p F k k
-      = ∑ k ∈ Finset.range p.d, Gμ k + ∑ k ∈ Finset.range p.d, GPi k
-        + ∑ k ∈ Finset.range p.d, GP k := by
-    rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
+  have hdecomp : ∑ k : Fin p.d, ∫ τ, F.phiHat (τ - p.tau k) * F.phiHat (τ - p.tau k)
+        * (u τ + cPi * Zeta23.PiX p.X τ + PcDir p.X c τ)
+      = (∑ k ∈ Finset.range p.d, ∫ r, F.phiHat r ^ 2 * u (p.tau k + r))
+        + cPi * (∑ k ∈ Finset.range p.d, ∫ r, F.phiHat r ^ 2 * Zeta23.PiX p.X (p.tau k + r))
+        + ∑ k ∈ Finset.range p.d, ∫ r, F.phiHat r ^ 2 * PcDir p.X c (p.tau k + r) := by
+    rw [Fin.sum_univ_eq_sum_range (fun k : ℕ => ∫ τ, F.phiHat (τ - p.tau k)
+        * F.phiHat (τ - p.tau k) * (u τ + cPi * Zeta23.PiX p.X τ + PcDir p.X c τ)) p.d,
+      Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun k hk => ?_
-    exact GentryA_diag_eq hΓ hF k (by linarith [(hτ k hk).1])
-  -- (1) μ-part vs 2πaL μ(τ_k)
-  have h1 : |∑ k ∈ Finset.range p.d, Gμ k - 2 * π * F.a * p.L * ∑ k ∈ Finset.range p.d,
-      Zeta23.mu (p.tau k)| ≤ p.d * ((K * I₁ + 10 * I₂) / p.T) := by
-    rw [Finset.mul_sum, ← Finset.sum_sub_distrib]
-    refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
-    have : ∀ k ∈ Finset.range p.d, |Gμ k - 2 * π * F.a * p.L * Zeta23.mu (p.tau k)|
-        ≤ (K * I₁ + 10 * I₂) / p.T := by
-      intro k hk
-      have ht2 : 2 ≤ p.tau k := by linarith [(hτ k hk).1]
-      refine (mu_part_bound hΓ hF hK ht2).trans ?_
-      exact div_le_div_of_nonneg_left (by positivity) hT0 (hτ k hk).1
-    refine (Finset.sum_le_sum this).trans ?_
-    rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
-  -- (2) Riemann sum: 2πaL Σ μ(τ_k) vs aL² ∫ μ
-  have h2 : |2 * π * F.a * p.L * ∑ k ∈ Finset.range p.d, Zeta23.mu (p.tau k)
-      - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), Zeta23.mu τ| ≤ 4 * π * p.L * p.l := by
-    have hR := riemann_sum_monotone (μ := Zeta23.mu) (T := p.T) hh0 (by linarith)
-      (hΓ.monotoneOn.mono (fun x hx => by
-        simp only [Set.mem_Ici] at hx ⊢; linarith))
-      (fun x hx => hτ₀ x (by linarith))
-    rw [← p.d_eq_floor hL] at hR
-    have hsum : ∑ k ∈ Finset.range p.d, Zeta23.mu (p.tau k)
-        = ∑ k ∈ Finset.range p.d, Zeta23.mu (p.T + k * p.h) := by
-      refine Finset.sum_congr rfl fun k _ => by rw [Setting.tau_natCast]
-    rw [hsum]
-    have hid : 2 * π * F.a * p.L * ∑ k ∈ Finset.range p.d, Zeta23.mu (p.T + k * p.h)
-        - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), Zeta23.mu τ
-        = F.a * p.L ^ 2 * (p.h * ∑ k ∈ Finset.range p.d, Zeta23.mu (p.T + k * p.h)
-            - ∫ τ in p.T..(2 * p.T), Zeta23.mu τ) := by
-      simp only [Setting.h]; field_simp
-    rw [hid, abs_mul, abs_of_nonneg (by positivity)]
-    have hμ2T : Zeta23.mu (2 * p.T) ≤ p.l := by
-      have := hT₁ p hT₁' (2 * p.T) ⟨by linarith, le_rfl⟩
-      exact (le_abs_self _).trans this
-    have hμ2T0 : 0 ≤ Zeta23.mu (2 * p.T) := hτ₀ _ (by linarith)
-    calc F.a * p.L ^ 2 * |p.h * ∑ k ∈ Finset.range p.d, Zeta23.mu (p.T + k * p.h)
-          - ∫ τ in p.T..(2 * p.T), Zeta23.mu τ|
-        ≤ F.a * p.L ^ 2 * (2 * p.h * Zeta23.mu (2 * p.T)) := by gcongr
-      _ ≤ 1 * p.L ^ 2 * (2 * p.h * p.l) := by gcongr
-      _ = 4 * π * p.L * p.l := by simp only [Setting.h]; field_simp; ring
-  -- (3) Π-part
-  have h3 : |∑ k ∈ Finset.range p.d, GPi k|
-      ≤ p.d * ((6 * Real.sqrt p.X / p.T) * (2 * π * p.L) + (12 * Real.sqrt p.X / p.T) * I₂) := by
-    have hbound : ∀ k ∈ Finset.range p.d, |GPi k|
-        ≤ (6 * Real.sqrt p.X / p.T) * (2 * π * p.L) + (12 * Real.sqrt p.X / p.T) * I₂ := by
-      intro k hk
-      have ht := (hτ k hk).1
-      have ht2 : 2 ≤ p.tau k := by linarith
-      have ht0 : 0 < p.tau k := by linarith
-      refine (Pi_part_bound hF ht2).trans ?_
-      have e1 : 6 * Real.sqrt p.X / p.tau k ≤ 6 * Real.sqrt p.X / p.T :=
-        div_le_div_of_nonneg_left (by positivity) hT0 ht
-      have e2 : 12 * Real.sqrt p.X / p.tau k ^ 2 ≤ 12 * Real.sqrt p.X / p.T :=
-        div_le_div_of_nonneg_left (by positivity) hT0 (by nlinarith)
-      have e3 : 2 * π * F.a * p.L ≤ 2 * π * p.L := by
-        have h1 : 2 * π * F.a ≤ 2 * π := mul_le_of_le_one_right (by positivity) ha1
-        have h2 : (2 * π * F.a) * p.L ≤ (2 * π) * p.L := mul_le_mul_of_nonneg_right h1 hL.le
-        linarith
-      have b1 : 6 * Real.sqrt p.X / p.tau k * (2 * π * F.a * p.L)
-          ≤ 6 * Real.sqrt p.X / p.T * (2 * π * p.L) :=
-        mul_le_mul e1 e3 (by positivity) (by positivity)
-      have b2 : 12 * Real.sqrt p.X / p.tau k ^ 2 * I₂
-          ≤ 12 * Real.sqrt p.X / p.T * I₂ := mul_le_mul_of_nonneg_right e2 hI₂0
-      linarith
-    refine ((Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum hbound)).trans ?_
-    rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
-  -- (4) P-part
-  have h4 : |∑ k ∈ Finset.range p.d, GP k| ≤ p.L ^ 2 / Real.log 2 * (3 * Real.sqrt p.X) := by
-    refine (sum_P_part_bound hF).trans ?_
-    exact mul_le_mul_of_nonneg_left (hx₀ _ hX)
-      (div_nonneg (sq_nonneg _) (Real.log_nonneg one_le_two))
-  -- d ≤ L T
-  have hd : (p.d : ℝ) ≤ p.L * p.T := by
-    refine (p.d_le (by positivity)).trans (div_le_self (by positivity) ?_)
-    linarith [Real.pi_gt_three]
-  have hdT : (p.d : ℝ) / p.T ≤ p.L := by rwa [div_le_iff₀ hT0]
-  -- combine: |Σ G_kk − aL² ∫μ| ≤ …
-  have hmain : |∑ k ∈ Finset.range p.d, GentryA p F k k
-      - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), Zeta23.mu τ|
-      ≤ p.L * (K * I₁ + 10 * I₂) + 4 * π * p.L * p.l
-        + p.L * ((6 * Real.sqrt p.X) * (2 * π * p.L) + (12 * Real.sqrt p.X) * I₂)
-        + p.L ^ 2 / Real.log 2 * (3 * Real.sqrt p.X) := by
-    rw [hdecomp]
-    have e1 : p.d * ((K * I₁ + 10 * I₂) / p.T) ≤ p.L * (K * I₁ + 10 * I₂) := by
-      rw [mul_div_assoc', div_le_iff₀ hT0]
-      calc (p.d : ℝ) * (K * I₁ + 10 * I₂) ≤ (p.L * p.T) * (K * I₁ + 10 * I₂) := by
-            gcongr
-        _ = p.L * (K * I₁ + 10 * I₂) * p.T := by ring
-    have e3 : p.d * ((6 * Real.sqrt p.X / p.T) * (2 * π * p.L) + (12 * Real.sqrt p.X / p.T) * I₂)
-        ≤ p.L * ((6 * Real.sqrt p.X) * (2 * π * p.L) + (12 * Real.sqrt p.X) * I₂) := by
-      have : p.d * ((6 * Real.sqrt p.X / p.T) * (2 * π * p.L) + (12 * Real.sqrt p.X / p.T) * I₂)
-          = (p.d / p.T) * ((6 * Real.sqrt p.X) * (2 * π * p.L) + (12 * Real.sqrt p.X) * I₂) := by
-        field_simp
-      rw [this]; gcongr
-    calc |∑ k ∈ Finset.range p.d, Gμ k + ∑ k ∈ Finset.range p.d, GPi k
-          + ∑ k ∈ Finset.range p.d, GP k - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), Zeta23.mu τ|
-        = |(∑ k ∈ Finset.range p.d, Gμ k - 2 * π * F.a * p.L * ∑ k ∈ Finset.range p.d,
-              Zeta23.mu (p.tau k))
-            + (2 * π * F.a * p.L * ∑ k ∈ Finset.range p.d, Zeta23.mu (p.tau k)
-              - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), Zeta23.mu τ)
-            + ∑ k ∈ Finset.range p.d, GPi k + ∑ k ∈ Finset.range p.d, GP k| := by ring_nf
-      _ ≤ |∑ k ∈ Finset.range p.d, Gμ k - 2 * π * F.a * p.L * ∑ k ∈ Finset.range p.d,
-              Zeta23.mu (p.tau k)|
-            + |2 * π * F.a * p.L * ∑ k ∈ Finset.range p.d, Zeta23.mu (p.tau k)
-              - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), Zeta23.mu τ|
-            + |∑ k ∈ Finset.range p.d, GPi k| + |∑ k ∈ Finset.range p.d, GP k| := by
-          refine (abs_add_le _ _).trans (add_le_add ((abs_add_le _ _).trans
-            (add_le_add (abs_add_le _ _) le_rfl)) le_rfl)
-      _ ≤ _ := by linarith [h1.trans e1, h2, h3.trans e3, h4]
-  -- divide by L and pass to tr G̃
-  have htr : trGtA p F - F.a * p.L * ∫ τ in p.T..(2 * p.T), Zeta23.mu τ
-      = p.L⁻¹ * (∑ k ∈ Finset.range p.d, GentryA p F k k
-          - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), Zeta23.mu τ) := by
-    simp only [trGtA, hsumFin]; field_simp
-  -- final arithmetic: everything ≤ C · L√X
-  set S := p.L * Real.sqrt p.X with hS
-  have hS8 : 8 ≤ S := by nlinarith
-  have hS1 : 1 ≤ S := by linarith
+    have hkt : 0 < p.tau k := by linarith [(hτ k hk).1]
+    have htrans : (∫ τ, F.phiHat (τ - p.tau k) * F.phiHat (τ - p.tau k)
+          * (u τ + cPi * Zeta23.PiX p.X τ + PcDir p.X c τ))
+        = ∫ r, F.phiHat r ^ 2 * (u (p.tau k + r) + cPi * Zeta23.PiX p.X (p.tau k + r)
+          + PcDir p.X c (p.tau k + r)) := by
+      rw [← integral_add_right_eq_self _ (p.tau k)]
+      congr 1; funext r; simp only [add_sub_cancel_right]; ring_nf
+    rw [htrans]
+    have hsplit : ∀ r, F.phiHat r ^ 2 * (u (p.tau k + r) + cPi * Zeta23.PiX p.X (p.tau k + r)
+          + PcDir p.X c (p.tau k + r))
+        = (F.phiHat r ^ 2 * u (p.tau k + r) + cPi * (F.phiHat r ^ 2 * Zeta23.PiX p.X (p.tau k + r)))
+          + F.phiHat r ^ 2 * PcDir p.X c (p.tau k + r) := fun r => by ring
+    simp_rw [hsplit]
+    have hi1 := gamma_part_integrable hΓ hq hF.toCoreW hkt
+    have hi2 := (Pi_part_integrable hF (p.tau k)).const_mul cPi
+    have hi3 := PcDir_part_integrable hF.toCoreW c (p.tau k)
+    have hi12 : Integrable (fun r => F.phiHat r ^ 2 * u (p.tau k + r)
+        + cPi * (F.phiHat r ^ 2 * Zeta23.PiX p.X (p.tau k + r))) := hi1.add hi2
+    rw [integral_add hi12 hi3, integral_add hi1 hi2, integral_const_mul]
+  have hu_bd := trace_u_grid_bound hΓ hq hF hT4 hK0 hCμ hK
+    (hT₁ p hT₁' (2 * p.T) ⟨by linarith, le_rfl⟩) (fun x hx => hτ₀ x (by linarith))
+  have hPi_bd := trace_Pi_grid_bound hF hT4
+  have hPc_bd := sum_PcDir_part_bound hF.toCoreW hc1
+  set S := p.L * Real.sqrt p.X
+  set S₁ := ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / Real.sqrt n
+  have hS1 : 1 ≤ S := by nlinarith
   have hLS : p.L ≤ S := by nlinarith
-  have hlS : p.l ≤ S / lam := by
-    rw [le_div_iff₀ hlam.1]
-    have : p.l * lam = p.L := by rw [← hplam]; simp only [Setting.L]; ring
-    rw [this]; exact hLS
-  have hlog2 : (0.6931471803 : ℝ) < Real.log 2 := Real.log_two_gt_d9
-  have hlog2' : 0 < Real.log 2 := by linarith
-  have t1 : K * I₁ + 10 * I₂ ≤ (8 * K + 2 * |cϱ| * K + 80 + 20 * cϱ ^ 2) * S := by
+  have hS₁0 : 0 ≤ S₁ := Finset.sum_nonneg fun n _ => div_nonneg (norm_nonneg _) (Real.sqrt_nonneg _)
+  have hmain : |(∑ k : Fin p.d, ∫ τ, F.phiHat (τ - p.tau k) * F.phiHat (τ - p.tau k)
+          * (u τ + cPi * Zeta23.PiX p.X τ + PcDir p.X c τ))
+        - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), u τ|
+      ≤ p.L * (K * I₁ + 10 * I₂) + 4 * π * Cμ * p.L * p.l
+        + |cPi| * (p.L * ((6 * Real.sqrt p.X) * (2 * π * p.L) + (12 * Real.sqrt p.X) * I₂))
+        + p.L ^ 2 / Real.log 2 * S₁ := by
+    rw [hdecomp]
+    have hsplit : (∑ k ∈ Finset.range p.d, ∫ r, F.phiHat r ^ 2 * u (p.tau k + r))
+          + cPi * (∑ k ∈ Finset.range p.d, ∫ r, F.phiHat r ^ 2 * Zeta23.PiX p.X (p.tau k + r))
+          + (∑ k ∈ Finset.range p.d, ∫ r, F.phiHat r ^ 2 * PcDir p.X c (p.tau k + r))
+          - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), u τ
+        = ((∑ k ∈ Finset.range p.d, ∫ r, F.phiHat r ^ 2 * u (p.tau k + r))
+            - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), u τ)
+          + cPi * (∑ k ∈ Finset.range p.d, ∫ r, F.phiHat r ^ 2 * Zeta23.PiX p.X (p.tau k + r))
+          + (∑ k ∈ Finset.range p.d, ∫ r, F.phiHat r ^ 2 * PcDir p.X c (p.tau k + r)) := by ring
+    rw [hsplit]
+    have h3' := mul_le_mul_of_nonneg_left hPi_bd (abs_nonneg cPi)
+    rw [← abs_mul] at h3'
+    exact (abs_add_three _ _ _).trans (by linarith only [hu_bd, h3', hPc_bd])
+  have htr : (p.L)⁻¹ * (∑ k : Fin p.d, ∫ τ, F.phiHat (τ - p.tau k) * F.phiHat (τ - p.tau k)
+        * (u τ + cPi * Zeta23.PiX p.X τ + PcDir p.X c τ))
+      - F.a * p.L * ∫ τ in p.T..(2 * p.T), u τ
+      = (p.L)⁻¹ * ((∑ k : Fin p.d, ∫ τ, F.phiHat (τ - p.tau k) * F.phiHat (τ - p.tau k)
+          * (u τ + cPi * Zeta23.PiX p.X τ + PcDir p.X c τ))
+        - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), u τ) := by field_simp
+  have t1 : K * I₁ + 10 * I₂ ≤ (8 * K + 2 * |cϱ| * K + 20 * cϱ ^ 2 + 80) * S := by
     rw [abs_of_nonneg hc0]
     have v1 : K * I₁ ≤ K * (8 + 2 * cϱ * p.L) := by gcongr
     have v2 : 10 * I₂ ≤ 10 * (8 + 2 * cϱ ^ 2) := by linarith
     have u1 : 8 * K ≤ 8 * K * S := le_mul_of_one_le_right (by positivity) hS1
-    have u2 : 2 * cϱ * K * p.L ≤ 2 * cϱ * K * S :=
-      mul_le_mul_of_nonneg_left hLS (by positivity)
-    have u3 : (80:ℝ) ≤ 80 * S := by linarith
+    have u2 : 2 * cϱ * K * p.L ≤ 2 * cϱ * K * S := mul_le_mul_of_nonneg_left hLS (by positivity)
+    have u3 : (80 : ℝ) ≤ 80 * S := by linarith
     have u4 : 20 * cϱ ^ 2 ≤ 20 * cϱ ^ 2 * S := le_mul_of_one_le_right (by positivity) hS1
-    nlinarith [mul_nonneg hc0 hK0]
-  have t2 : 4 * π * p.l ≤ (4 * π / lam) * S := by
+    have hmul : K * (8 + 2 * cϱ * p.L) = 8 * K + 2 * cϱ * K * p.L := by ring
+    linarith only [v1, v2, u1, u2, u3, u4, hmul]
+  have t2 : 4 * π * Cμ * p.l ≤ (4 * π * Cμ / lam) * S := by
     rw [div_mul_eq_mul_div, le_div_iff₀ hlam.1]
-    have hls : p.l * lam ≤ S := by rw [← le_div_iff₀ hlam.1]; exact hlS
-    calc 4 * π * p.l * lam = 4 * π * (p.l * lam) := by ring
-      _ ≤ 4 * π * S := by gcongr
-      _ = 4 * π * S := rfl
+    have : p.l * lam = p.L := by rw [← hplam]; simp only [Setting.L]; ring
+    calc 4 * π * Cμ * p.l * lam = 4 * π * Cμ * p.L := by rw [← this]; ring
+      _ ≤ 4 * π * Cμ * S := by gcongr
   have t3 : (6 * Real.sqrt p.X) * (2 * π * p.L) + (12 * Real.sqrt p.X) * I₂
       ≤ (160 + 24 * cϱ ^ 2) * S := by
-    have e : (6 * Real.sqrt p.X) * (2 * π * p.L) = 12 * π * S := by rw [hS]; ring
     have f : (12 * Real.sqrt p.X) * I₂ ≤ 12 * (8 + 2 * cϱ ^ 2) * S := by
       calc (12 * Real.sqrt p.X) * I₂ ≤ (12 * Real.sqrt p.X) * (8 + 2 * cϱ ^ 2) := by gcongr
         _ = 12 * (8 + 2 * cϱ ^ 2) * (1 * Real.sqrt p.X) := by ring
         _ ≤ 12 * (8 + 2 * cϱ ^ 2) * (p.L * Real.sqrt p.X) := by gcongr; linarith
-        _ = 12 * (8 + 2 * cϱ ^ 2) * S := by rw [hS]
-    have hS0 : 0 ≤ S := by linarith
-    have g : 12 * π * S ≤ 48 * S :=
-      mul_le_mul_of_nonneg_right (by linarith [Real.pi_lt_four]) hS0
-    rw [e]; linarith
-  have t4 : p.L / Real.log 2 * (3 * Real.sqrt p.X) ≤ 5 * S := by
-    rw [hS, div_mul_eq_mul_div, div_le_iff₀ hlog2']
-    have h5 : 3 * (p.L * Real.sqrt p.X) ≤ 5 * Real.log 2 * (p.L * Real.sqrt p.X) :=
-      mul_le_mul_of_nonneg_right (by linarith) (mul_nonneg hL.le hsX)
-    linarith
-  calc |trGtA p F - F.a * p.L * ∫ τ in p.T..(2 * p.T), Zeta23.mu τ|
-      = p.L⁻¹ * |∑ k ∈ Finset.range p.d, GentryA p F k k
-          - F.a * p.L ^ 2 * ∫ τ in p.T..(2 * p.T), Zeta23.mu τ| := by
-        rw [htr, abs_mul, abs_of_pos (inv_pos.2 hL)]
-    _ ≤ p.L⁻¹ * (p.L * (K * I₁ + 10 * I₂) + 4 * π * p.L * p.l
-        + p.L * ((6 * Real.sqrt p.X) * (2 * π * p.L) + (12 * Real.sqrt p.X) * I₂)
-        + p.L ^ 2 / Real.log 2 * (3 * Real.sqrt p.X)) := by gcongr
-    _ = (K * I₁ + 10 * I₂) + 4 * π * p.l
-        + ((6 * Real.sqrt p.X) * (2 * π * p.L) + (12 * Real.sqrt p.X) * I₂)
-        + p.L / Real.log 2 * (3 * Real.sqrt p.X) := by field_simp
-    _ ≤ (8 * K + 2 * |cϱ| * K + 80 + 20 * cϱ ^ 2) * S + (4 * π / lam) * S
-        + (160 + 24 * cϱ ^ 2) * S + 5 * S := by linarith
-    _ = (8 * K + 2 * |cϱ| * K + 44 * cϱ ^ 2 + 4 * π / lam + 245) * S := by ring
+        _ = 12 * (8 + 2 * cϱ ^ 2) * S := rfl
+    have g : (6 * Real.sqrt p.X) * (2 * π * p.L) ≤ 48 * S := by
+      have : (6 * Real.sqrt p.X) * (2 * π * p.L) = 12 * π * S := by ring
+      rw [this]; exact mul_le_mul_of_nonneg_right (by linarith [Real.pi_lt_four]) (by positivity)
+    have hS0 : 0 ≤ S := by positivity
+    linarith only [f, g, hS0]
+  have hC1 : 8 * K + 2 * |cϱ| * K + 20 * cϱ ^ 2 + 80 + 4 * π * Cμ / lam
+      + |cPi| * (160 + 24 * cϱ ^ 2) ≤ C := le_max_left _ _
+  have hC2 : 1 / Real.log 2 ≤ C := le_max_right _ _
+  have hinv_eq : p.L⁻¹ * (p.L * (K * I₁ + 10 * I₂) + 4 * π * Cμ * p.L * p.l
+      + |cPi| * (p.L * ((6 * Real.sqrt p.X) * (2 * π * p.L) + (12 * Real.sqrt p.X) * I₂))
+      + p.L ^ 2 / Real.log 2 * S₁)
+      = (K * I₁ + 10 * I₂) + 4 * π * Cμ * p.l
+        + |cPi| * ((6 * Real.sqrt p.X) * (2 * π * p.L) + (12 * Real.sqrt p.X) * I₂)
+        + (1 / Real.log 2) * (p.L * S₁) := by
+    have hLne : p.L ≠ 0 := hL.ne'
+    have hlogne : Real.log 2 ≠ 0 := (Real.log_pos one_lt_two).ne'
+    field_simp
+  rw [htr, abs_mul, abs_of_pos (inv_pos.2 hL)]
+  have hstep1 := mul_le_mul_of_nonneg_left hmain (inv_nonneg.2 hL.le)
+  rw [hinv_eq] at hstep1
+  have ht3 := mul_le_mul_of_nonneg_left t3 (abs_nonneg cPi)
+  have hb1 := mul_le_mul_of_nonneg_right hC1 (by positivity : 0 ≤ S)
+  have hb2 := mul_le_mul_of_nonneg_right hC2 (by positivity : 0 ≤ p.L * S₁)
+  exact hstep1.trans (by linarith only [t1, t2, ht3, hb1, hb2])
 
-/-- **[prop:trace]** (§5.2, verbatim): `tr G̃ = aL·N(T,2T) + O(L√X)`.
-Here `N` is an abstract real standing for `N(T,2T)` and the two hypotheses are exactly what the
-paper's proof uses to pass from `∫_T^{2T}μ` to `N(T,2T)`: [eq:muints] (field `int_mu` of
-`Zeta23.GammaFacts`) and [eq:RvM] `N(T,2T) = Tℓ₁/2π + O(l)` with constant `A` (hypothesis `hRvM`). -/
+/-- **Generic `[prop:trace]`, `N`-form** combining `prop_trace_mu_generic` with `hΓ.int_mu` and
+`|N - T · e1 T / (2π)| ≤ A · l`. -/
+theorem prop_trace_generic {u : ℝ → ℝ} {q : ℝ} {e1 : ℝ → ℝ}
+    (hΓ : GammaFactsFor u (fun τ => q * |τ| / (2 * π)) e1) (hq : 1 ≤ q)
+    (hlam : 0 < lam ∧ lam ≤ 1) (cPi A : ℝ) :
+    ∃ C T₀ : ℝ, ∀ (p : Setting) (F : LocalFun) (c : ℕ → ℂ), p.lam = lam → T₀ ≤ p.T →
+      LocalHypsCore cϱ p F → c 1 = 0 → ∀ N : ℝ, |N - p.T * e1 p.T / (2 * π)| ≤ A * p.l →
+      |(p.L)⁻¹ * (∑ k : Fin p.d, ∫ τ, F.phiHat (τ - p.tau k) * F.phiHat (τ - p.tau k)
+          * (u τ + cPi * Zeta23.PiX p.X τ + PcDir p.X c τ))
+        - F.a * p.L * N|
+      ≤ C * (p.L * Real.sqrt p.X + p.L * ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / Real.sqrt n) := by
+  obtain ⟨C₀, T₀, hC₀⟩ := prop_trace_mu_generic cϱ lam hΓ hq hlam cPi
+  obtain ⟨Cμ, T₂, hCμ⟩ := hΓ.int_mu
+  refine ⟨max C₀ 0 + |Cμ| + 2 * |A| / lam, max T₀ (max T₂ 1),
+    fun p F c hplam hT hF hc1 N hN => ?_⟩
+  have h0 := hC₀ p F c hplam ((le_max_left _ _).trans hT) hF hc1
+  have hT2 : T₂ ≤ p.T := ((le_max_left _ _).trans (le_max_right _ _)).trans hT
+  have hT1 : (1 : ℝ) ≤ p.T := ((le_max_right _ _).trans (le_max_right _ _)).trans hT
+  have hL := hF.L_pos
+  have ha0 := hF.a_pos.le
+  have ha1 := hF.a_le_one
+  have hX1 : 1 ≤ Real.sqrt p.X := by rw [Real.le_sqrt' one_pos, one_pow]; exact Real.one_le_exp hL.le
+  have hl0 : 0 ≤ p.l := zero_le_one.trans hF.one_le_l
+  have hlX : p.l ≤ 2 / lam * Real.sqrt p.X := by
+    have he : Real.sqrt p.X = Real.exp (lam * p.l / 2) := by
+      rw [show p.X = Real.exp (p.lam * p.l) from rfl, hplam, ← Real.exp_half]
+    rw [he, div_mul_eq_mul_div, le_div_iff₀ hlam.1]
+    nlinarith [Real.add_one_le_exp (lam * p.l / 2)]
+  set S₁ := ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / Real.sqrt n
+  have hS₁0 : 0 ≤ S₁ := Finset.sum_nonneg fun n _ => div_nonneg (norm_nonneg _) (Real.sqrt_nonneg _)
+  have e2 : |F.a * p.L * ((∫ τ in p.T..(2 * p.T), u τ) - p.T * e1 p.T / (2 * π))|
+      ≤ |Cμ| * (p.L * Real.sqrt p.X) := by
+    rw [abs_mul, abs_of_nonneg (by positivity : 0 ≤ F.a * p.L)]
+    have h1 : |(∫ τ in p.T..(2 * p.T), u τ) - p.T * e1 p.T / (2 * π)| ≤ |Cμ| :=
+      (hCμ p.T hT2).trans ((div_le_div_of_nonneg_right (le_abs_self _) (by linarith)).trans
+        ((div_le_div_of_nonneg_left (abs_nonneg _) one_pos hT1).trans_eq (div_one _)))
+    calc F.a * p.L * |(∫ τ in p.T..(2 * p.T), u τ) - p.T * e1 p.T / (2 * π)|
+        ≤ 1 * p.L * |Cμ| := by gcongr
+      _ ≤ (p.L * Real.sqrt p.X) * |Cμ| := by
+          nlinarith [mul_le_mul_of_nonneg_left hX1 hL.le, abs_nonneg Cμ]
+      _ = |Cμ| * (p.L * Real.sqrt p.X) := by ring
+  have e3 : |F.a * p.L * (p.T * e1 p.T / (2 * π) - N)|
+      ≤ (2 * |A| / lam) * (p.L * Real.sqrt p.X) := by
+    rw [abs_mul, abs_of_nonneg (by positivity : 0 ≤ F.a * p.L), abs_sub_comm]
+    have hAl : A * p.l ≤ |A| * (2 / lam * Real.sqrt p.X) :=
+      (mul_le_mul_of_nonneg_right (le_abs_self A) hl0).trans
+        (mul_le_mul_of_nonneg_left hlX (abs_nonneg A))
+    calc F.a * p.L * |N - p.T * e1 p.T / (2 * π)| ≤ 1 * p.L * (A * p.l) := by gcongr
+      _ ≤ p.L * (|A| * (2 / lam * Real.sqrt p.X)) := by rw [one_mul]; exact mul_le_mul_of_nonneg_left hAl hL.le
+      _ = (2 * |A| / lam) * (p.L * Real.sqrt p.X) := by field_simp
+  have h0' : |(p.L)⁻¹ * (∑ k : Fin p.d, ∫ τ, F.phiHat (τ - p.tau k) * F.phiHat (τ - p.tau k)
+        * (u τ + cPi * Zeta23.PiX p.X τ + PcDir p.X c τ)) - F.a * p.L * ∫ τ in p.T..(2 * p.T), u τ|
+      ≤ max C₀ 0 * (p.L * Real.sqrt p.X + p.L * S₁) :=
+    h0.trans (mul_le_mul_of_nonneg_right (le_max_left _ _) (by positivity))
+  have htri : |(p.L)⁻¹ * (∑ k : Fin p.d, ∫ τ, F.phiHat (τ - p.tau k) * F.phiHat (τ - p.tau k)
+          * (u τ + cPi * Zeta23.PiX p.X τ + PcDir p.X c τ)) - F.a * p.L * N|
+      ≤ |(p.L)⁻¹ * (∑ k : Fin p.d, ∫ τ, F.phiHat (τ - p.tau k) * F.phiHat (τ - p.tau k)
+          * (u τ + cPi * Zeta23.PiX p.X τ + PcDir p.X c τ)) - F.a * p.L * ∫ τ in p.T..(2 * p.T), u τ|
+        + |F.a * p.L * ((∫ τ in p.T..(2 * p.T), u τ) - p.T * e1 p.T / (2 * π))|
+        + |F.a * p.L * (p.T * e1 p.T / (2 * π) - N)| := by
+    have hring : (p.L)⁻¹ * (∑ k : Fin p.d, ∫ τ, F.phiHat (τ - p.tau k) * F.phiHat (τ - p.tau k)
+          * (u τ + cPi * Zeta23.PiX p.X τ + PcDir p.X c τ)) - F.a * p.L * N
+        = ((p.L)⁻¹ * (∑ k : Fin p.d, ∫ τ, F.phiHat (τ - p.tau k) * F.phiHat (τ - p.tau k)
+            * (u τ + cPi * Zeta23.PiX p.X τ + PcDir p.X c τ)) - F.a * p.L * ∫ τ in p.T..(2 * p.T), u τ)
+          + F.a * p.L * ((∫ τ in p.T..(2 * p.T), u τ) - p.T * e1 p.T / (2 * π))
+          + F.a * p.L * (p.T * e1 p.T / (2 * π) - N) := by ring
+    rw [hring]; exact abs_add_three _ _ _
+  have hLS₁ : 0 ≤ p.L * S₁ := by positivity
+  nlinarith [abs_nonneg Cμ, div_nonneg (mul_nonneg zero_le_two (abs_nonneg A)) hlam.1.le]
+
+/-- **[prop:trace], μ-form** (§5.2): `|tr G̃ − aL ∫_T^{2T} μ| ≤ C · L√X`. -/
+theorem prop_trace_mu (hΓ : Zeta23.GammaFacts) (hcheb : Zeta23.ChebyshevMertens)
+    (hlam : 0 < lam ∧ lam ≤ 1) :
+    ∃ C : ℝ, EventuallyAtCore cϱ lam (fun p F =>
+      |trGtA p F - F.a * p.L * ∫ τ in p.T..(2 * p.T), Zeta23.mu τ| ≤ C * (p.L * Real.sqrt p.X)) := by
+  obtain ⟨C₀, T₀, hC₀⟩ := prop_trace_mu_generic cϱ lam (gammaFacts_toFor hΓ) le_rfl hlam 1
+  obtain ⟨x₀, hx₀⟩ := hcheb.cheb1b
+  refine ⟨4 * max C₀ 0, max T₀ (2 * π * Real.exp (|x₀| / lam)), fun p F hplam hT hF => ?_⟩
+  let c : ℕ → ℂ := fun n => -((Λ n : ℝ) : ℂ)
+  have hPX : Zeta23.PX p.X = PcDir p.X c := by
+    funext τ; simp [PX_eq, PcDir, c, primeRange, acoef, ycoef, div_eq_mul_inv, Finset.mul_sum]
+    exact Finset.sum_congr rfl fun n _ => by ring
+  have hnu : ∀ τ, Zeta23.nuX p.X τ = Zeta23.mu τ + 1 * Zeta23.PiX p.X τ + PcDir p.X c τ := fun τ => by
+    simp [Zeta23.nuX, ← hPX]
+  have hS₁ : ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / Real.sqrt n ≤ 3 * Real.sqrt p.X := by
+    have hX : x₀ ≤ p.X := Setting.le_X_of_T (hplam ▸ hlam.1) (by rw [hplam]; exact (le_max_right _ _).trans hT)
+    simpa [c, abs_of_nonneg ArithmeticFunction.vonMangoldt_nonneg] using hx₀ p.X hX
+  have hL := hF.L_pos
+  have h := hC₀ p F c hplam ((le_max_left _ _).trans hT) hF (by simp [c])
+  have heq : trGtA p F = (p.L)⁻¹ * (∑ k : Fin p.d, ∫ τ, F.phiHat (τ - p.tau k) * F.phiHat (τ - p.tau k)
+      * (Zeta23.mu τ + 1 * Zeta23.PiX p.X τ + PcDir p.X c τ)) := by
+    simp only [trGtA, GentryA, hnu]
+  dsimp only; rw [heq]
+  refine h.trans ?_
+  have hC0 : C₀ ≤ max C₀ 0 := le_max_left _ _
+  have h1 : p.L * Real.sqrt p.X + p.L * ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / Real.sqrt n
+      ≤ 4 * (p.L * Real.sqrt p.X) := by nlinarith [mul_le_mul_of_nonneg_left hS₁ hL.le]
+  calc C₀ * (p.L * Real.sqrt p.X + p.L * ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / Real.sqrt n)
+      ≤ max C₀ 0 * (p.L * Real.sqrt p.X + p.L * ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / Real.sqrt n) :=
+        mul_le_mul_of_nonneg_right hC0 (by positivity)
+    _ ≤ max C₀ 0 * (4 * (p.L * Real.sqrt p.X)) := mul_le_mul_of_nonneg_left h1 (le_max_right _ _)
+    _ = 4 * max C₀ 0 * (p.L * Real.sqrt p.X) := by ring
+
+/-- **[prop:trace]** (§5.2, verbatim): `tr G̃ = aL·N(T,2T) + O(L√X)`. -/
 theorem prop_trace (hΓ : Zeta23.GammaFacts) (hcheb : Zeta23.ChebyshevMertens)
     (hlam : 0 < lam ∧ lam ≤ 1) (A : ℝ) :
     ∃ C : ℝ, EventuallyAtCore cϱ lam (fun p F => ∀ N : ℝ,
       |N - p.T * p.ell1 / (2 * π)| ≤ A * p.l →
       |trGtA p F - F.a * p.L * N| ≤ C * (p.L * Real.sqrt p.X)) := by
-  obtain ⟨C₀, T₀, hC₀⟩ := prop_trace_mu cϱ lam hΓ hcheb hlam
-  obtain ⟨Cμ, T₂, hCμ⟩ := hΓ.int_mu
-  refine ⟨C₀ + |Cμ| + 2 * |A| / lam, max T₀ (max T₂ 1), fun p F hplam hT hF => ?_⟩
-  intro N hN
-  subst hplam
-  have h0 := hC₀ p F rfl ((le_max_left _ _).trans hT) hF
-  have hT2 : T₂ ≤ p.T := ((le_max_left _ _).trans (le_max_right _ _)).trans hT
-  have hT1 : (1:ℝ) ≤ p.T := ((le_max_right _ _).trans (le_max_right _ _)).trans hT
-  have hμint := hCμ p.T hT2
+  obtain ⟨C₀, T₀, hC₀⟩ := prop_trace_generic cϱ lam (gammaFacts_toFor hΓ) le_rfl hlam 1 A
+  obtain ⟨x₀, hx₀⟩ := hcheb.cheb1b
+  refine ⟨4 * max C₀ 0, max T₀ (2 * π * Real.exp (|x₀| / lam)), fun p F hplam hT hF N hN => ?_⟩
+  let c : ℕ → ℂ := fun n => -((Λ n : ℝ) : ℂ)
+  have hPX : Zeta23.PX p.X = PcDir p.X c := by
+    funext τ; simp [PX_eq, PcDir, c, primeRange, acoef, ycoef, div_eq_mul_inv, Finset.mul_sum]
+    exact Finset.sum_congr rfl fun n _ => by ring
+  have hnu : ∀ τ, Zeta23.nuX p.X τ = Zeta23.mu τ + 1 * Zeta23.PiX p.X τ + PcDir p.X c τ := fun τ => by
+    simp [Zeta23.nuX, ← hPX]
+  have hS₁ : ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / Real.sqrt n ≤ 3 * Real.sqrt p.X := by
+    have hX : x₀ ≤ p.X := Setting.le_X_of_T (hplam ▸ hlam.1) (by rw [hplam]; exact (le_max_right _ _).trans hT)
+    simpa [c, abs_of_nonneg ArithmeticFunction.vonMangoldt_nonneg] using hx₀ p.X hX
   have hL := hF.L_pos
-  have hlam0 : 0 < p.lam := hlam.1
-  have ha0 := hF.a_pos.le
-  have ha1 := hF.a_le_one
-  have hsX : 0 ≤ Real.sqrt p.X := Real.sqrt_nonneg _
-  have hX1 : 1 ≤ Real.sqrt p.X := by
-    rw [Real.le_sqrt' one_pos, one_pow]; exact Real.one_le_exp hL.le
-  -- l ≤ (2/λ)√X  (since √X = e^{L/2} = e^{λl/2} ≥ λl/2)
-  have hl0 : 0 ≤ p.l := zero_le_one.trans hF.one_le_l
-  have hlX : p.l ≤ 2 / p.lam * Real.sqrt p.X := by
-    have he : Real.sqrt p.X = Real.exp (p.lam * p.l / 2) := by
-      rw [show p.X = Real.exp (p.lam * p.l) from rfl, ← Real.exp_half]
-    rw [he, div_mul_eq_mul_div, le_div_iff₀ hlam0]
-    have h1 := Real.add_one_le_exp (p.lam * p.l / 2)
-    nlinarith
-  -- assemble
-  have e1 : |trGtA p F - F.a * p.L * ∫ τ in p.T..(2 * p.T), Zeta23.mu τ|
-      ≤ C₀ * (p.L * Real.sqrt p.X) := h0
-  have e2 : |F.a * p.L * ((∫ τ in p.T..(2 * p.T), Zeta23.mu τ) - p.T * p.ell1 / (2 * π))|
-      ≤ |Cμ| * (p.L * Real.sqrt p.X) := by
-    rw [abs_mul, abs_of_nonneg (by positivity : 0 ≤ F.a * p.L)]
-    have h1 : |(∫ τ in p.T..(2 * p.T), Zeta23.mu τ) - p.T * p.ell1 / (2 * π)| ≤ |Cμ| := by
-      refine hμint.trans ?_
-      calc Cμ / p.T ≤ |Cμ| / p.T := by gcongr; exact le_abs_self _
-        _ ≤ |Cμ| / 1 := by apply div_le_div_of_nonneg_left (abs_nonneg _) one_pos; exact hT1
-        _ = |Cμ| := div_one _
-    calc F.a * p.L * |(∫ τ in p.T..(2 * p.T), Zeta23.mu τ) - p.T * p.ell1 / (2 * π)|
-        ≤ 1 * p.L * |Cμ| := by gcongr
-      _ = p.L * |Cμ| := by ring
-      _ ≤ (p.L * Real.sqrt p.X) * |Cμ| := by
-          have := mul_le_mul_of_nonneg_left hX1 hL.le
-          have h0' : 0 ≤ |Cμ| := abs_nonneg _
-          nlinarith
-      _ = |Cμ| * (p.L * Real.sqrt p.X) := by ring
-  have e3 : |F.a * p.L * (p.T * p.ell1 / (2 * π) - N)|
-      ≤ (2 * |A| / p.lam) * (p.L * Real.sqrt p.X) := by
-    rw [abs_mul, abs_of_nonneg (by positivity : 0 ≤ F.a * p.L), abs_sub_comm]
-    have hAl : A * p.l ≤ |A| * (2 / p.lam * Real.sqrt p.X) := by
-      calc A * p.l ≤ |A| * p.l := mul_le_mul_of_nonneg_right (le_abs_self A) hl0
-        _ ≤ |A| * (2 / p.lam * Real.sqrt p.X) :=
-            mul_le_mul_of_nonneg_left hlX (abs_nonneg A)
-    calc F.a * p.L * |N - p.T * p.ell1 / (2 * π)| ≤ 1 * p.L * (A * p.l) := by gcongr
-      _ = p.L * (A * p.l) := by ring
-      _ ≤ p.L * (|A| * (2 / p.lam * Real.sqrt p.X)) := mul_le_mul_of_nonneg_left hAl hL.le
-      _ = (2 * |A| / p.lam) * (p.L * Real.sqrt p.X) := by field_simp
-  calc |trGtA p F - F.a * p.L * N|
-      = |(trGtA p F - F.a * p.L * ∫ τ in p.T..(2 * p.T), Zeta23.mu τ)
-          + F.a * p.L * ((∫ τ in p.T..(2 * p.T), Zeta23.mu τ) - p.T * p.ell1 / (2 * π))
-          + F.a * p.L * (p.T * p.ell1 / (2 * π) - N)| := by ring_nf
-    _ ≤ |trGtA p F - F.a * p.L * ∫ τ in p.T..(2 * p.T), Zeta23.mu τ|
-          + |F.a * p.L * ((∫ τ in p.T..(2 * p.T), Zeta23.mu τ) - p.T * p.ell1 / (2 * π))|
-          + |F.a * p.L * (p.T * p.ell1 / (2 * π) - N)| := abs_add_three _ _ _
-    _ ≤ (C₀ + |Cμ| + 2 * |A| / p.lam) * (p.L * Real.sqrt p.X) := by linarith
+  have h := hC₀ p F c hplam ((le_max_left _ _).trans hT) hF (by simp [c]) N hN
+  have heq : trGtA p F = (p.L)⁻¹ * (∑ k : Fin p.d, ∫ τ, F.phiHat (τ - p.tau k) * F.phiHat (τ - p.tau k)
+      * (Zeta23.mu τ + 1 * Zeta23.PiX p.X τ + PcDir p.X c τ)) := by
+    simp only [trGtA, GentryA, hnu]
+  rw [heq]
+  refine h.trans ?_
+  have h1 : p.L * Real.sqrt p.X + p.L * ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / Real.sqrt n
+      ≤ 4 * (p.L * Real.sqrt p.X) := by nlinarith [mul_le_mul_of_nonneg_left hS₁ hL.le]
+  calc C₀ * (p.L * Real.sqrt p.X + p.L * ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / Real.sqrt n)
+      ≤ max C₀ 0 * (p.L * Real.sqrt p.X + p.L * ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / Real.sqrt n) :=
+        mul_le_mul_of_nonneg_right (le_max_left _ _) (by positivity)
+    _ ≤ max C₀ 0 * (4 * (p.L * Real.sqrt p.X)) := mul_le_mul_of_nonneg_left h1 (le_max_right _ _)
+    _ = 4 * max C₀ 0 * (p.L * Real.sqrt p.X) := by ring
 
 /-! ## [lem:ends]  (§5.3), with [eq:Kdef], [eq:trG2int], [eq:Kbounds] -/
 

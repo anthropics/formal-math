@@ -102,18 +102,12 @@ def Pc (X : ℝ) (c : ℕ → ℂ) (τ : ℝ) : ℝ :=
   (1 / Real.pi) * ∑ N ∈ Finset.Ioc 0 ⌊X⌋₊,
     ((c N).re * Real.cos (τ * Real.log N) + (c N).im * Real.sin (τ * Real.log N)) / Real.sqrt N
 
-/-- P^{(1)}_X(τ; Λ⋆) := P_c(X; τ) with c = C(·; Λ⋆)  [XF′ Thm 4.2]. -/
-def P1X (X : ℝ) (Λs : ℂ) (τ : ℝ) : ℝ := Pc X (xiCoeff Λs) τ
-
 /-- ν_{c,ϖ}(X) := μ + ϖ·Π_X + P_c(X): density with general coefficients c and POLE WEIGHT ϖ (so that ξ′ and
 Z′ are one prime-side theorem).  ξ′: ϖ = 1 [XF′ Thm 4.2(a)];  Z′: ϖ = 2 [Thm 9.2(a)]. -/
 def nucW (cPi X : ℝ) (c : ℕ → ℂ) (τ : ℝ) : ℝ := mu τ + cPi * PiX X τ + Pc X c τ
 
 /-- ν_c(X) := μ + Π_X + P_c(X)  (pole weight 1; the ξ′ density). -/
 def nuc (X : ℝ) (c : ℕ → ℂ) (τ : ℝ) : ℝ := nucW 1 X c τ
-
-/-- ν^{𝒵}_c(X) := μ + 2·Π_X + P_c(X)  (pole weight 2; the Z′ density). -/
-def nucZ (X : ℝ) (c : ℕ → ℂ) (τ : ℝ) : ℝ := nucW 2 X c τ
 
 end XiPrime
 
@@ -236,13 +230,6 @@ def zerosInW (T₁ T₂ : ℝ) : Set ℂ := {ρ | IsWZero ρ ∧ T₁ < ρ.im �
 
 /-- N_W(T₁,T₂), with multiplicity  [XF′ (Z7)]: = N(T₁,T₂) + O(log T₂). -/
 def NcountW (T₁ T₂ : ℝ) : ℕ := ∑ᶠ ρ ∈ zerosInW T₁ T₂, wMult ρ
-
-/-- N_{d,W}(T₁,T₂): distinct zeros of W with T₁ < Im ≤ T₂. -/
-def NdistW (T₁ T₂ : ℝ) : ℕ := (zerosInW T₁ T₂).ncard
-
-/-- #{ρ : T₁ < Im ρ ≤ T₂, Re ρ = 1/2, W(ρ) = 0 simple} = #{t ∈ (T₁,T₂] : Z′(t) = 0 ≠ Z″(t)}  [XF′ (Z3)]. -/
-def N0simpleW (T₁ T₂ : ℝ) : ℕ :=
-  (zerosInW T₁ T₂ ∩ {ρ | ρ.re = 1 / 2} ∩ {ρ | wMult ρ = 1}).ncard
 
 end XiPrime
 end Zeta23

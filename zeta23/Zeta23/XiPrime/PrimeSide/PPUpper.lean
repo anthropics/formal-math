@@ -51,10 +51,9 @@ lemma sumW2g_le {cϱ : ℝ} {p : Setting} {F : LocalFun} (hF : LocalHypsCore cϱ
         mul_le_mul_of_nonneg_left hg h0
     _ = p.L * (‖e n‖ ^ 2 / n) := by ring
 
-set_option maxHeartbeats 1600000 in
 /-- **Frobenius upper bound for the P-part Gram matrix of an arbitrary Dirichlet polynomial.** -/
 theorem frobSq_Ppart_le (hPP : PPInput) {C : ℝ} (hMV : Zeta23.MVHilbert C) (hC : 0 < C)
-    (cϱ lam : ℝ) (hlam : 0 < lam ∧ lam ≤ 1) :
+    (cϱ lam : ℝ) (_hlam : 0 < lam ∧ lam ≤ 1) :
     ∃ K T₀ : ℝ, ∀ (p : Setting) (F : LocalFun) (e : ℕ → ℂ), p.lam = lam → T₀ ≤ p.T →
       LocalHypsCore cϱ p F → e 1 = 0 →
       ∑ k : Fin p.d, ∑ l : Fin p.d, GentryNu (Pc p.X e) p F k l ^ 2
@@ -146,9 +145,15 @@ theorem frobSq_Ppart_le (hPP : PPInput) {C : ℝ} (hMV : Zeta23.MVHilbert C) (hC
           linarith [le_max_left (1 / π + max Kpp 0) (max Ce 0)]
         have hmax2 : max Ce 0 ≤ max (1 / π + max Kpp 0) (max Ce 0) + 1 := by
           linarith [le_max_right (1 / π + max Kpp 0) (max Ce 0)]
-        have hL2 : 0 ≤ p.L ^ 2 := sq_nonneg _
-        nlinarith [mul_le_mul_of_nonneg_right hmax1 hA, mul_le_mul_of_nonneg_right hmax2 hE,
-          mul_nonneg hL2 hA, mul_nonneg hL2 hE]
+        have hsum : (1 / π + max Kpp 0) * (p.T * p.L * sumSqDivW e p.X + p.L * sumSqW e p.X
+              + p.L * S1 e p.X ^ 2) + max Ce 0 * (p.L * p.l * Real.log p.l * (p.l + S1 e p.X) ^ 2)
+            ≤ (max (1 / π + max Kpp 0) (max Ce 0) + 1) * (p.T * p.L * sumSqDivW e p.X
+              + p.L * sumSqW e p.X + p.L * S1 e p.X ^ 2
+              + p.L * p.l * Real.log p.l * (p.l + S1 e p.X) ^ 2) := by
+          have ha := mul_le_mul_of_nonneg_right hmax1 hA
+          have he := mul_le_mul_of_nonneg_right hmax2 hE
+          linarith only [ha, he]
+        exact (mul_le_mul_of_nonneg_left hsum (sq_nonneg _)).trans_eq (by ring)
 
 end XiPrime
 end Zeta23

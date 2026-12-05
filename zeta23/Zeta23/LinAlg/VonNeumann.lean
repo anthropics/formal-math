@@ -129,11 +129,6 @@ end Bilinear
 
 section Rearrangement
 
-/-- Two antitone functions on a linear order monovary. -/
-lemma _root_.Antitone.monovary_antitone {ι α : Type*} [LinearOrder ι] [Preorder α]
-    {f g : ι → α} (hf : Antitone f) (hg : Antitone g) : Monovary f g :=
-  fun _ _ hgij => hf (not_lt.mp fun hij => hgij.not_ge (hg hij.le))
-
 /-- The core combinatorial step: for `a, b : n → ℝ` that monovary and
 `S` doubly stochastic, `∑ₖₗ aₖ Sₖₗ bₗ ≤ ∑ₖ aₖ bₖ`.
 
@@ -197,7 +192,7 @@ theorem vonNeumann_trace_ineq {A B : Matrix n n 𝕜}
   rw [hre]
   -- Step 3: apply the doubly-stochastic bilinear bound.
   refine bilinear_doublyStochastic_le_of_monovary ?_ ?_
-  · exact hA.eigenvalues₀_antitone.monovary_antitone hB.eigenvalues₀_antitone
+  · exact hA.eigenvalues₀_antitone.monovary hB.eigenvalues₀_antitone
   · -- Reindexed `normSqMatrix W` is still doubly stochastic.
     exact reindex_mem_doublyStochastic (e₁ := e.symm) (e₂ := e.symm) hDS
 

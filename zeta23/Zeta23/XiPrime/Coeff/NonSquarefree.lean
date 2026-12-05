@@ -30,14 +30,6 @@ namespace XiPrime
 def SdivP (f : ArithmeticFunction ℝ) (P : ℕ → Prop) [DecidablePred P] (u : ℝ) : ℝ :=
   ∑ N ∈ (Ioc 0 ⌊Real.exp u⌋₊).filter P, f N / N
 
-lemma SdivP_nonneg {f : ArithmeticFunction ℝ} (hf : ∀ n, 0 ≤ f n) (P : ℕ → Prop) [DecidablePred P]
-    (u : ℝ) : 0 ≤ SdivP f P u :=
-  sum_nonneg fun N _ => div_nonneg (hf N) (Nat.cast_nonneg N)
-
-lemma SdivP_le_Sdiv {f : ArithmeticFunction ℝ} (hf : ∀ n, 0 ≤ f n) (P : ℕ → Prop) [DecidablePred P]
-    (u : ℝ) : SdivP f P u ≤ Sdiv f u :=
-  sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun N _ _ => div_nonneg (hf N) (Nat.cast_nonneg N)
-
 lemma SdivP_mono_pred {f : ArithmeticFunction ℝ} (hf : ∀ n, 0 ≤ f n) {P Q : ℕ → Prop} [DecidablePred P]
     [DecidablePred Q] (hPQ : ∀ n, P n → Q n) (u : ℝ) : SdivP f P u ≤ SdivP f Q u :=
   sum_le_sum_of_subset_of_nonneg (fun N hN => by
@@ -53,13 +45,6 @@ lemma SdivP_or_le {f : ArithmeticFunction ℝ} (hf : ∀ n, 0 ≤ f n) (P Q : �
   have h0 : 0 ≤ ∑ N ∈ (Ioc 0 ⌊Real.exp u⌋₊).filter P ∩ (Ioc 0 ⌊Real.exp u⌋₊).filter Q, f N / N :=
     sum_nonneg fun N _ => div_nonneg (hf N) (Nat.cast_nonneg N)
   linarith
-
-lemma SdivP_mono_u {f : ArithmeticFunction ℝ} (hf : ∀ n, 0 ≤ f n) (P : ℕ → Prop) [DecidablePred P] :
-    Monotone (SdivP f P) := by
-  intro a b hab
-  refine sum_le_sum_of_subset_of_nonneg (filter_subset_filter _ (Ioc_subset_Ioc le_rfl ?_)) ?_
-  · exact Nat.floor_le_floor (Real.exp_le_exp.mpr hab)
-  · exact fun N _ _ => div_nonneg (hf N) (Nat.cast_nonneg N)
 
 /-- SdivP as an unrestricted sum with an indicator. -/
 lemma SdivP_eq_sum_ite (f : ArithmeticFunction ℝ) (P : ℕ → Prop) [DecidablePred P] (u : ℝ) :
@@ -207,29 +192,6 @@ lemma sum_not_squarefree_vonMangoldt_sq_div_le (X : ℕ) :
         sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun n _ _ => defect_term_nonneg n
     _ ≤ Cdef := by simpa using defect_le (X : ℝ)
 
-/-- Σ_{n ≤ x, n not squarefree} Λ(n) log n/n ≤ 2·Cdef. -/
-lemma sum_not_squarefree_lamLog_div_le (X : ℕ) :
-    ∑ n ∈ (Ioc 0 X).filter (fun n => ¬ Squarefree n), Λ n * Real.log n / n ≤ 2 * Cdef := by
-  calc ∑ n ∈ (Ioc 0 X).filter (fun n => ¬ Squarefree n), Λ n * Real.log n / n
-      ≤ ∑ n ∈ (Ioc 0 X).filter (fun n => ¬ Squarefree n), 2 * (Λ n * (Real.log n - Λ n) / n) := by
-        refine sum_le_sum fun n hn => ?_
-        have hns : ¬ Squarefree n := (mem_filter.mp hn).2
-        rcases eq_or_ne (Λ n) 0 with h0 | h0
-        · simp [h0]
-        · have h1 := (vonMangoldt_le_log_sub_of_not_prime h0 (not_prime_of_not_squarefree hns)).1
-          -- log n ≤ 2 (log n − Λ n)
-          have : Λ n * Real.log n ≤ 2 * (Λ n * (Real.log n - Λ n)) := by
-            nlinarith [ArithmeticFunction.vonMangoldt_nonneg (n := n)]
-          calc Λ n * Real.log n / n = (Λ n * Real.log n) / n := by ring
-            _ ≤ (2 * (Λ n * (Real.log n - Λ n))) / n := div_le_div_of_nonneg_right this (Nat.cast_nonneg n)
-            _ = 2 * (Λ n * (Real.log n - Λ n) / n) := by ring
-    _ = 2 * ∑ n ∈ (Ioc 0 X).filter (fun n => ¬ Squarefree n), Λ n * (Real.log n - Λ n) / n := by
-        rw [mul_sum]
-    _ ≤ 2 * ∑ n ∈ Ioc 0 X, Λ n * (Real.log n - Λ n) / n :=
-        mul_le_mul_of_nonneg_left
-          (sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun n _ _ => defect_term_nonneg n) zero_le_two
-    _ ≤ 2 * Cdef := by have := defect_le (X : ℝ); simp at this; linarith
-
 /-- Σ_{p ≤ X prime} log²p/p² ≤ Cdef  (the a = 2 slice of the defect sum at X²). -/
 lemma sum_prime_log_sq_div_sq_le (X : ℕ) :
     ∑ p ∈ (Ioc 0 X).filter Nat.Prime, Real.log p ^ 2 / (p:ℝ) ^ 2 ≤ Cdef := by
@@ -303,15 +265,6 @@ lemma sum_dvd_vonMangoldt_div_le {p : ℕ} (hp : p.Prime) (X : ℕ) :
 
 /-- Σ_{N≤e^u, p∣N} Λ^{∗m}(N)/N. -/
 def Dsum (m p : ℕ) (u : ℝ) : ℝ := SdivP (Λ ^ m) (fun N => p ∣ N) u
-
-lemma Dsum_zero {p : ℕ} (hp : p.Prime) (u : ℝ) : Dsum 0 p u = 0 := by
-  unfold Dsum SdivP
-  refine sum_eq_zero fun N hN => ?_
-  have hpN : p ∣ N := (mem_filter.mp hN).2
-  rw [pow_zero, ArithmeticFunction.one_apply]
-  split_ifs with h1
-  · subst h1; exact absurd (Nat.eq_one_of_dvd_one hpN ▸ hp) Nat.not_prime_one
-  · simp
 
 /-- the bracket G := u + (m+1)K + 1 used in all the inductions (≥ 1, ≥ u + K, monotone in m and u). -/
 def Gb (m : ℕ) (u : ℝ) : ℝ := u + (m + 1) * KM + 1
@@ -408,8 +361,6 @@ theorem Dsum_le {p : ℕ} (hp : p.Prime) : ∀ (m : ℕ) {u : ℝ}, 0 ≤ u →
 
 /-- Σ_{N≤e^u, ¬Squarefree N} Λ^{∗m}(N)/N. -/
 def Nsf (m : ℕ) (u : ℝ) : ℝ := SdivP (Λ ^ m) (fun N => ¬ Squarefree N) u
-
-lemma Nsf_nonneg (m : ℕ) (u : ℝ) : 0 ≤ Nsf m u := SdivP_nonneg (lamPow_nonneg m) _ u
 
 /-- the splitting: d·e not squarefree, Λ d ≠ 0 ⇒ d not prime ∨ e not squarefree ∨ (d prime ∧ d ∣ e). -/
 lemma split_not_squarefree (d e : ℕ) (_hd : Λ d ≠ 0) (h : ¬ Squarefree (d * e)) :

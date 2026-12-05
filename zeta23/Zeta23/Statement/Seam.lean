@@ -56,7 +56,7 @@ theorem ZetaSeam.one_le_mult_holds : ∀ ρ, IsNontrivialZero ρ → 1 ≤ zeroM
   unfold zeroMult
   obtain ⟨n, hn⟩ := ENat.ne_top_iff_exists.mp hnetop
   rw [← hn] at hne0 ⊢
-  simp only [ENat.toNat_coe, ne_eq, Nat.cast_eq_zero] at hne0 ⊢
+  simp only [ENat.toNat_natCast, ne_eq, Nat.cast_eq_zero] at hne0 ⊢
   omega
 
 /-- The zeros of ζ (away from 1) are locally finite on all of ℂ. -/

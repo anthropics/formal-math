@@ -10,7 +10,6 @@ good_heights_chi (FullLineChi), horizontal_vanish_chi (HorizontalChi),
 verticals_eq_chi + zero_sum_limit_chi (FullLineChiFold), and the χ majorant pack
 (FullLineChiProof).  Template: Zeta23/WeilEF/FullLineAssembly.lean.
 -/
-import Zeta23.ThmE.FullLineChiProof
 import Zeta23.ThmE.FullLineChiFold
 import Zeta23.ThmE.HorizontalChi
 import Zeta23.WeilEF.FullLineAssembly
@@ -37,24 +36,15 @@ theorem exists_heights_chi (hq : 1 < q) (hprim : χ.IsPrimitive) :
     ∀ s : ℂ, (s.im = R j ∨ s.im = -R j) → 1 / 2 ≤ s.re → s.re ≤ 2 →
       χ.LFunction s ≠ 0 ∧ ‖logDeriv χ.LFunction s‖ ≤ Cg * (Real.log ((q:ℝ) * ((j : ℝ) + 10))) ^ 2 := by
   obtain ⟨C, hC, h⟩ := good_heights_chi hq hprim
-  have hex : ∀ j : ℕ, ∃ R : ℝ, ((j + 7 : ℕ) : ℝ) ≤ R ∧ R ≤ ((j + 7 : ℕ) : ℝ) + 1 ∧
-      ∀ s : ℂ, (s.im = R ∨ s.im = -R) → 1 / 2 ≤ s.re → s.re ≤ 2 →
-        χ.LFunction s ≠ 0 ∧
-        ‖logDeriv χ.LFunction s‖ ≤ C * (Real.log ((q:ℝ) * (((j + 7 : ℕ) : ℝ) + 3))) ^ 2 :=
-    fun j => h (j + 7) (by omega)
-  refine ⟨C, hC, fun j => (hex j).choose, fun j => ?_⟩
-  dsimp only
-  obtain ⟨hs1, hs2, hs3⟩ := (hex j).choose_spec
-  have e : ((j + 7 : ℕ) : ℝ) = (j : ℝ) + 7 := by push_cast; ring
-  refine ⟨?_, ?_, ?_⟩
-  · calc (j : ℝ) + 7 = ((j + 7 : ℕ) : ℝ) := e.symm
-      _ ≤ _ := hs1
-  · exact hs2.trans (by rw [e]; linarith)
-  · intro s him h1 h2
-    have e3 : Real.log ((q:ℝ) * (((j + 7 : ℕ) : ℝ) + 3)) = Real.log ((q:ℝ) * ((j : ℝ) + 10)) := by
-      rw [e]; ring_nf
-    obtain ⟨h3, h4⟩ := hs3 s him h1 h2
-    exact ⟨h3, by rwa [e3] at h4⟩
+  obtain ⟨R, hR⟩ := exists_heights_reindex
+    (P := fun x R => ∀ s : ℂ, (s.im = R ∨ s.im = -R) → 1 / 2 ≤ s.re → s.re ≤ 2 →
+      χ.LFunction s ≠ 0 ∧ ‖logDeriv χ.LFunction s‖ ≤ C * (Real.log ((q : ℝ) * x)) ^ 2)
+    (j₀ := 7) (m := 7) le_rfl h
+  refine ⟨C, hC, R, fun j => ?_⟩
+  obtain ⟨h1, h2, h3⟩ := hR j
+  refine ⟨by norm_num at h1 ⊢; linarith, by norm_num at h2 ⊢; linarith, fun s him hr1 hr2 => ?_⟩
+  have e : (q : ℝ) * ((j : ℝ) + (7 : ℕ) + 3) = (q : ℝ) * ((j : ℝ) + 10) := by push_cast; ring
+  simpa only [e] using h3 s him hr1 hr2
 
 /-! ## Λ(·,χ) ≠ 0 on the horizontal sides (left half by the functional equation + conjugation:
 Λ_sym(s,χ) = W(χ)·conj Λ_sym(1 − conj s, χ), and 1 − conj s has re = 1 − re s > 1/2, SAME im) -/
@@ -141,10 +131,8 @@ theorem tendsto_interval_FlineChi (hq : 1 < q) (hprim : χ.IsPrimitive) {k : ℝ
     (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k) {c : ℝ} (hc1 : 1 < c) (hc2 : c ≤ 3 / 2)
     {R : ℕ → ℝ} (hR : ∀ j : ℕ, (j : ℝ) ≤ R j) :
     Tendsto (fun j : ℕ => ∫ t in (-R j)..R j, FlineChi χ k c t) atTop
-      (𝓝 (∫ t, FlineChi χ k c t)) := by
-  have hRtop : Tendsto R atTop atTop := tendsto_atTop_mono hR tendsto_natCast_atTop_atTop
-  exact intervalIntegral_tendsto_integral (integrable_FlineChi hq hprim hk hkc hc1 hc2)
-    (tendsto_neg_atTop_atBot.comp hRtop) hRtop
+      (𝓝 (∫ t, FlineChi χ k c t)) :=
+  tendsto_intervalIntegral_of_integrable (integrable_FlineChi hq hprim hk hkc hc1 hc2) hR
 
 /-! ## The assembly -/
 
@@ -158,47 +146,19 @@ theorem full_line_identity_chi' (hq : 1 < q) (hprim : χ.IsPrimitive)
       = ∑' ρ : (LZeros (LSeam_of hq hprim)).carrier,
           ((LZeros (LSeam_of hq hprim)).mult ρ : ℂ) * Hfn k ρ := by
   obtain ⟨Cg, hCg, R, hR⟩ := exists_heights_chi hq hprim
-  set f : ℂ → ℂ := fun s => Hfn k s * logDeriv (completedLSym χ) s with hf
-  -- the rectangle identity at every height R_j
   have hrect : ∀ j : ℕ, ∃ Z : Finset ℂ,
       ((Z : Set ℂ) = {ρ : ℂ | IsNontrivialZeroL χ ρ ∧ -R j < ρ.im ∧ ρ.im < R j}) ∧
-      RectangleIntegral' f (((1 - c : ℝ) : ℂ) - R j * I) ((c : ℝ) + R j * I)
-        = ∑ ρ ∈ Z, (zeroMultL χ ρ : ℂ) * Hfn k ρ := by
-    intro j
-    obtain ⟨h1, h2, h3⟩ := hR j
-    exact rectangle_identity_chi hq hprim hk hkc hc1 hc2 (R := R j) (by linarith)
+      RectangleIntegral' (fun s => Hfn k s * logDeriv (completedLSym χ) s)
+        (((1 - c : ℝ) : ℂ) - R j * I) ((c : ℝ) + R j * I)
+        = ∑ ρ ∈ Z, (zeroMultL χ ρ : ℂ) * Hfn k ρ := fun j =>
+    rectangle_identity_chi hq hprim hk hkc hc1 hc2 (R := R j) (by linarith [(hR j).1])
       (completedL_ne_zero_on_horizontals hq hprim hc1 hc2
-        (fun s him hr1 hr2 => (h3 s him hr1 hr2).1))
+        (fun s him hr1 hr2 => ((hR j).2.2 s him hr1 hr2).1))
   choose Z hZ hE using hrect
-  -- the three limits
   obtain ⟨hHtop, hHbot⟩ := horizontal_vanish_chi hq hprim hk hkc hc1 hc2 hCg hR
-  have hZlim := zero_sum_limit_chi hq hprim hk hkc (R := R) (fun j => ⟨(hR j).1, (hR j).2.1⟩) hZ
-  have hV := tendsto_interval_FlineChi hq hprim hk hkc hc1 hc2 (R := R)
-    (fun j => by linarith [(hR j).1])
-  -- decomposition of the normalized rectangle integral
-  have hdec : ∀ j : ℕ, RectangleIntegral' f (((1 - c : ℝ) : ℂ) - R j * I) ((c : ℝ) + R j * I)
-      = (1 / (2 * Real.pi * I) : ℂ) * (HIntegral f (1 - c) c (-(R j)) - HIntegral f (1 - c) c (R j))
-        + (1 / (2 * Real.pi) : ℂ) * ∫ t in (-R j)..R j, FlineChi χ k c t := by
-    intro j
-    obtain ⟨e1, e2, e3, e4⟩ := corner_re_im c (R j)
-    rw [RectangleIntegral', RectangleIntegral, smul_eq_mul, e1, e2, e3, e4]
-    have hv := verticals_eq_chi hq hprim hk hkc hc1 hc2 (R j)
-    rw [hf]
-    rw [show ∀ A B V₁ V₂ : ℂ, A - B + V₁ - V₂ = (A - B) + (V₁ - V₂) from fun _ _ _ _ => by ring, hv,
-      smul_eq_mul, mul_add, inv_two_pi_I_mul_I]
-  -- LHS → (1/2π) ∫ F
-  have hL : Tendsto (fun j : ℕ => RectangleIntegral' f (((1 - c : ℝ) : ℂ) - R j * I) ((c : ℝ) + R j * I))
-      atTop (𝓝 ((1 / (2 * Real.pi) : ℂ) * ∫ t, FlineChi χ k c t)) := by
-    have h := ((hHbot.sub hHtop).const_mul (1 / (2 * Real.pi * I) : ℂ)).add
-      (hV.const_mul (1 / (2 * Real.pi) : ℂ))
-    simp only [sub_zero, mul_zero, zero_add] at h
-    refine h.congr fun j => ?_
-    rw [hdec j]
-  have hL' : Tendsto (fun j : ℕ => ∑ ρ ∈ Z j, (zeroMultL χ ρ : ℂ) * Hfn k ρ)
-      atTop (𝓝 ((1 / (2 * Real.pi) : ℂ) * ∫ t, FlineChi χ k c t)) :=
-    hL.congr fun j => hE j
-  have := tendsto_nhds_unique hL' hZlim
-  exact this
+  exact full_line_limit_of hE (fun j => verticals_eq_chi hq hprim hk hkc hc1 hc2 (R j)) hHtop hHbot
+    (tendsto_interval_FlineChi hq hprim hk hkc hc1 hc2 (fun j => by linarith [(hR j).1]))
+    (zero_sum_limit_chi hq hprim hk hkc (fun j => ⟨(hR j).1, (hR j).2.1⟩) hZ)
 
 end ThmE
 end Zeta23

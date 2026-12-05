@@ -38,15 +38,10 @@ variable {f : ℂ → ℂ} {k : ℝ → ℂ} {c : ℝ}
 def Fline (f : ℂ → ℂ) (k : ℝ → ℂ) (c : ℝ) (t : ℝ) : ℂ :=
   (Hfn k ((c : ℂ) + t * I) + Hfn k (1 - c - t * I)) * logDeriv f ((c : ℂ) + t * I)
 
-/-- the two-sided weight t ↦ H(c+it) + H(1−c−it) is continuous. -/
+/-- the two-sided weight `t ↦ H(c+it) + H(1−c−it)` is continuous. -/
 theorem continuous_weight (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k) (c : ℝ) :
-    Continuous (fun t : ℝ => Hfn k ((c : ℂ) + t * I) + Hfn k (1 - c - t * I)) := by
-  refine (continuous_Hfn_line hk hkc c).add ?_
-  have h := continuous_Hfn_line hk hkc (1 - c)
-  have : (fun t : ℝ => Hfn k (1 - c - t * I))
-      = (fun t : ℝ => Hfn k (((1 - c : ℝ) : ℂ) + t * I)) ∘ fun t : ℝ => -t := by
-    funext t; simp only [Function.comp_apply, one_sub_cast]
-  rw [this]; exact h.comp continuous_neg
+    Continuous (fun t : ℝ => Hfn k ((c : ℂ) + t * I) + Hfn k (1 - c - t * I)) :=
+  (continuous_Hfn_line hk hkc c).add (Zeta23.WeilEF.continuous_Hfn_reflect hk hkc c)
 
 /-- the two-sided weight decays like 1/(1+t²) when −1 ≤ 1−c and c ≤ 2. -/
 theorem norm_weight_le (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k) (hc0 : -1 ≤ c) (hc2 : c ≤ 2) :
@@ -76,23 +71,8 @@ theorem continuous_logDeriv_line (hf : Differentiable ℂ f) (σ : ℝ)
 theorem integrable_decay_mul_log {φ ψ : ℝ → ℂ} (hφc : Continuous φ) (hψc : Continuous ψ)
     {C : ℝ} (hC0 : 0 ≤ C) (hφ : ∀ t, ‖φ t‖ ≤ C / (1 + t ^ 2))
     {M : ℝ} (hM0 : 0 ≤ M) (hψ : ∀ t, ‖ψ t‖ ≤ M * Real.log (2 + |t|)) :
-    Integrable (fun t => φ t * ψ t) := by
-  set K : ℝ := C * (5 * M) with hK
-  have hmaj : Integrable (fun t : ℝ => K * ((1 : ℝ) + ‖t‖ ^ 2) ^ (-(3 / 2 : ℝ) / 2)) :=
-    (integrable_rpow_neg_one_add_norm_sq (E := ℝ) (μ := volume)
-      (by rw [Module.finrank_self]; norm_num)).const_mul K
-  refine Integrable.mono' hmaj (hφc.mul hψc).aestronglyMeasurable
-    (Eventually.of_forall fun t => ?_)
-  have hq : 0 < (1 + t ^ 2 : ℝ) := by positivity
-  have hlog : Real.log (2 + |t|) ≤ 5 * (1 + t ^ 2) ^ (1 / 4 : ℝ) := by
-    have := log_two_add_le (abs_nonneg t); rwa [sq_abs] at this
-  have e : (1 + t ^ 2 : ℝ) ^ (-(3 / 2 : ℝ) / 2) = (1 + t ^ 2) ^ (1 / 4 : ℝ) / (1 + t ^ 2) := by
-    rw [show (-(3 / 2 : ℝ) / 2) = (1 / 4 : ℝ) - 1 by norm_num, Real.rpow_sub hq, Real.rpow_one]
-  rw [norm_mul, Real.norm_eq_abs, sq_abs, e]
-  calc ‖φ t‖ * ‖ψ t‖ ≤ (C / (1 + t ^ 2)) * (M * (5 * (1 + t ^ 2) ^ (1 / 4 : ℝ))) :=
-        mul_le_mul (hφ t) ((hψ t).trans (mul_le_mul_of_nonneg_left hlog hM0)) (norm_nonneg _)
-          (by positivity)
-    _ = K * ((1 + t ^ 2) ^ (1 / 4 : ℝ) / (1 + t ^ 2)) := by rw [hK]; ring
+    Integrable (fun t => φ t * ψ t) :=
+  Zeta23.WeilEF.integrable_decay_mul_log hφc hψc hC0 hφ hM0 hψ
 
 /-- points of the line Re s = c are not zeros of f. -/
 theorem ne_zero_on_line {Zset : Set ℂ} (hZ : ∀ s, f s = 0 ↔ s ∈ Zset)
@@ -131,45 +111,16 @@ theorem verticals_eq_of (hf : Differentiable ℂ f) (hne : ∀ t : ℝ, f ((c : 
     VIntegral (fun s => Hfn k s * logDeriv f s) c (-R) R
       - VIntegral (fun s => Hfn k s * logDeriv f s) (1 - c) (-R) R
       = I • ∫ t in (-R)..R, Fline f k c t := by
-  set L := logDeriv f with hL
-  have hLc : Continuous (fun t : ℝ => L ((c : ℂ) + t * I)) := continuous_logDeriv_line hf c hne
-  have hHc := continuous_Hfn_line hk hkc c
-  have hH2 : Continuous (fun t : ℝ => Hfn k (1 - c - t * I)) := by
-    have h := continuous_Hfn_line hk hkc (1 - c)
-    have : (fun t : ℝ => Hfn k (1 - c - t * I))
-        = (fun t : ℝ => Hfn k (((1 - c : ℝ) : ℂ) + t * I)) ∘ fun t : ℝ => -t := by
-      funext t; simp only [Function.comp_apply, one_sub_cast]
-    rw [this]; exact h.comp continuous_neg
-  have hleft : ∀ y : ℝ, Hfn k (((1 - c : ℝ) : ℂ) + y * I) * L (((1 - c : ℝ) : ℂ) + y * I)
-      = -(Hfn k (1 - c - ((-y : ℝ) : ℂ) * I) * L ((c : ℂ) + ((-y : ℝ) : ℂ) * I)) := by
-    intro y
+  have hLc := continuous_logDeriv_line hf c hne
+  have h := Zeta23.WeilEF.verticals_fold_of hk hkc hLc hLc (fun y => by
     have hs : ((1 - c : ℝ) : ℂ) + y * I = 1 - ((c : ℂ) + ((-y : ℝ) : ℂ) * I) := by push_cast; ring
-    rw [hs, hsymm]
-    have : (1:ℂ) - ((c : ℂ) + ((-y:ℝ):ℂ) * I) = 1 - c - ((-y : ℝ) : ℂ) * I := by ring
-    rw [this]; ring
-  have hI1 : IntervalIntegrable (fun t : ℝ => Hfn k ((c : ℂ) + t * I) * L ((c : ℂ) + t * I))
-      volume (-R) R := (hHc.mul hLc).intervalIntegrable _ _
-  have hI2 : IntervalIntegrable (fun t : ℝ => Hfn k (1 - c - t * I) * L ((c : ℂ) + t * I))
-      volume (-R) R := (hH2.mul hLc).intervalIntegrable _ _
-  have hfold : (∫ y in (-R)..R, Hfn k (((1 - c : ℝ) : ℂ) + y * I) * L (((1 - c : ℝ) : ℂ) + y * I))
-      = -∫ t in (-R)..R, Hfn k (1 - c - t * I) * L ((c : ℂ) + t * I) := by
-    simp_rw [hleft]
-    rw [intervalIntegral.integral_neg]
-    have h := intervalIntegral.integral_comp_neg (a := -R) (b := R)
-      (fun t : ℝ => Hfn k (1 - c - t * I) * L ((c : ℂ) + t * I))
-    simp only [neg_neg] at h
-    rw [← h]
-  dsimp only [VIntegral]
-  rw [hfold, ← smul_sub, sub_neg_eq_add, ← intervalIntegral.integral_add hI1 hI2]
-  congr 1
-  refine intervalIntegral.integral_congr fun t _ => ?_
-  simp only [Fline]
-  ring
+    rw [hs, hsymm]) R
+  rw [h]; congr 1
+  exact intervalIntegral.integral_congr fun t _ => by simp only [Fline]; ring
 
 /-! ## Good heights, re-indexed -/
 
-/-- from "∀ j ≥ j₀ ∃ R ∈ [j, j+1] …" to a height SEQUENCE R_j ∈ [j+j₀, j+j₀+1], j₀ ≥ 1, with the
-log²-bound written in terms of j. -/
+/-- from "∀ j ≥ j₀ ∃ R ∈ [j, j+1] …" to a height sequence `R_j ∈ [j+j₀', j+j₀'+1]`, `j₀' ≥ 1`. -/
 theorem exists_heights_of {a b : ℝ}
     (hGH : ∃ C : ℝ, 0 < C ∧ ∃ j₀ : ℕ, ∀ j : ℕ, j₀ ≤ j → ∃ R : ℝ, (j : ℝ) ≤ R ∧ R ≤ (j : ℝ) + 1 ∧
       ∀ s : ℂ, (s.im = R ∨ s.im = -R) → a ≤ s.re → s.re ≤ b →
@@ -179,21 +130,15 @@ theorem exists_heights_of {a b : ℝ}
       ∀ s : ℂ, (s.im = R j ∨ s.im = -R j) → a ≤ s.re → s.re ≤ b →
         f s ≠ 0 ∧ ‖logDeriv f s‖ ≤ C * (Real.log ((j : ℝ) + j₀ + 3)) ^ 2 := by
   obtain ⟨C, hC, j₀, h⟩ := hGH
-  have hex : ∀ j : ℕ, ∃ R : ℝ, ((j + (j₀ + 1) : ℕ) : ℝ) ≤ R ∧ R ≤ ((j + (j₀ + 1) : ℕ) : ℝ) + 1 ∧
-      ∀ s : ℂ, (s.im = R ∨ s.im = -R) → a ≤ s.re → s.re ≤ b →
-        f s ≠ 0 ∧ ‖logDeriv f s‖ ≤ C * (Real.log (((j + (j₀ + 1) : ℕ) : ℝ) + 3)) ^ 2 :=
-    fun j => h (j + (j₀ + 1)) (by omega)
-  refine ⟨C, hC, j₀ + 1, by omega, fun j => (hex j).choose, fun j => ?_⟩
-  obtain ⟨hs1, hs2, hs3⟩ := (hex j).choose_spec
-  have e : ((j + (j₀ + 1) : ℕ) : ℝ) = (j : ℝ) + ((j₀ + 1 : ℕ) : ℝ) := by push_cast; ring
-  refine ⟨by rw [← e]; exact hs1, by rw [← e]; exact hs2, fun s him h1 h2 => ?_⟩
-  rw [← e]
-  exact hs3 s him h1 h2
+  obtain ⟨R, hR⟩ := Zeta23.WeilEF.exists_heights_reindex
+    (P := fun x R => ∀ s : ℂ, (s.im = R ∨ s.im = -R) → a ≤ s.re → s.re ≤ b →
+      f s ≠ 0 ∧ ‖logDeriv f s‖ ≤ C * (Real.log x) ^ 2)
+    (j₀ := j₀) (m := j₀ + 1) (by omega) h
+  exact ⟨C, hC, j₀ + 1, by omega, R, hR⟩
 
 /-! ## The horizontal sides -/
 
-/-- **Horizontal sides vanish**: ‖H‖ ≤ C_H/(1+R_j²) on the segment and ‖f′/f‖ ≤ K log²(j+j₀+3) there,
-R_j ≥ j + j₀ ≥ 1, so  ‖HIntegral‖ ≤ (2c−1)·C_H·K·log²/(1+R_j²) → 0. -/
+/-- **Horizontal sides vanish** (delegates to `Zeta23.WeilEF.horizontal_vanish_of_log_sq`). -/
 theorem horizontal_vanish_of (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
     (hc : 1 - c ≤ c) (hc2 : c ≤ 2) {K : ℝ} (hK : 0 ≤ K) {j₀ : ℕ} (hj₀ : 1 ≤ j₀) {R : ℕ → ℝ}
     (hR : ∀ j : ℕ, (j : ℝ) + j₀ ≤ R j ∧
@@ -202,110 +147,19 @@ theorem horizontal_vanish_of (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
     Tendsto (fun j : ℕ => HIntegral (fun s => Hfn k s * logDeriv f s) (1 - c) c (R j))
         atTop (𝓝 0)
     ∧ Tendsto (fun j : ℕ => HIntegral (fun s => Hfn k s * logDeriv f s) (1 - c) c (-(R j)))
-        atTop (𝓝 0) := by
-  obtain ⟨CH, hCH0, hH⟩ := norm_Hfn_le hk hkc
-  set n : ℕ → ℝ := fun j => (j : ℝ) + j₀ with hndef
-  have hn1 : ∀ j, 1 ≤ n j := fun j => by
-    have : (1 : ℝ) ≤ (j₀ : ℝ) := by exact_mod_cast hj₀
-    have : (0 : ℝ) ≤ (j : ℝ) := Nat.cast_nonneg j
-    simp only [hndef]; linarith
-  set Lg : ℕ → ℝ := fun j => Real.log (n j + 3) with hLgdef
-  have hLg_eq : ∀ j : ℕ, Real.log ((j : ℝ) + j₀ + 3) = Lg j := fun j => by simp only [hLgdef, hndef]
-  -- integral bound along either horizontal
-  have hint : ∀ (j : ℕ) (y : ℝ), (y = R j ∨ y = -R j) →
-      ‖HIntegral (fun s => Hfn k s * logDeriv f s) (1 - c) c y‖
-        ≤ CH / (1 + (R j) ^ 2) * (K * Lg j ^ 2) * |c - (1 - c)| := by
-    intro j y hy
-    unfold HIntegral
-    refine intervalIntegral.norm_integral_le_of_norm_le_const fun x hx => ?_
-    rw [Set.uIoc_of_le hc] at hx
-    have hy2 : y ^ 2 = (R j) ^ 2 := by rcases hy with h | h <;> simp [h]
-    dsimp only
-    rw [norm_mul, ← hy2]
-    refine mul_le_mul (hH x y (by linarith [hx.1]) (by linarith [hx.2])) ?_ (norm_nonneg _)
-      (by positivity)
-    rw [← hLg_eq]
-    have hxre : ((x : ℂ) + y * I).re = x := by simp
-    exact (hR j).2 ((x : ℂ) + y * I) (by rcases hy with h | h <;> simp [h]) (by rw [hxre]; exact hx.1.le)
-      (by rw [hxre]; exact hx.2)
-  -- the majorant tends to 0
-  set b : ℕ → ℝ := fun j => CH / (1 + (R j) ^ 2) * (K * Lg j ^ 2) * |c - (1 - c)| with hbdef
-  have hb0 : ∀ j, 0 ≤ b j := fun j => by rw [hbdef]; positivity
-  have hb_le : ∀ j : ℕ, b j ≤ (CH * K * |c - (1 - c)|) * (Lg j ^ 2 / (1 * (n j + 3) + (-3))) := by
-    intro j
-    have hnR : n j ≤ R j := (hR j).1
-    have hn0 : 0 < n j := by linarith [hn1 j]
-    have hden : n j ≤ 1 + R j ^ 2 := by nlinarith [hnR, hn1 j]
-    have e1 : (1 : ℝ) * (n j + 3) + (-3) = n j := by ring
-    rw [e1]
-    have h1 : Lg j ^ 2 / (1 + R j ^ 2) ≤ Lg j ^ 2 / n j :=
-      div_le_div_of_nonneg_left (sq_nonneg _) hn0 hden
-    have e : b j = CH * K * |c - (1 - c)| * (Lg j ^ 2 / (1 + R j ^ 2)) := by rw [hbdef]; ring
-    rw [e]
-    exact mul_le_mul_of_nonneg_left h1 (by positivity)
-  have hntop : Tendsto (fun j : ℕ => n j + 3) atTop atTop := by
-    simp only [hndef]
-    exact tendsto_atTop_add_const_right _ _
-      (tendsto_atTop_add_const_right _ _ tendsto_natCast_atTop_atTop)
-  have hlim0 : Tendsto (fun j : ℕ => Lg j ^ 2 / (1 * (n j + 3) + (-3))) atTop (𝓝 0) := by
-    have h := (Real.tendsto_pow_log_div_mul_add_atTop 1 (-3) 2 one_ne_zero).comp hntop
-    exact h
-  have hb : Tendsto b atTop (𝓝 0) := by
-    have hlim := hlim0.const_mul (CH * K * |c - (1 - c)|)
-    rw [mul_zero] at hlim
-    exact squeeze_zero hb0 hb_le hlim
-  exact ⟨squeeze_zero_norm (fun j => hint j (R j) (Or.inl rfl)) hb,
-    squeeze_zero_norm (fun j => hint j (-(R j)) (Or.inr rfl)) hb⟩
+        atTop (𝓝 0) :=
+  Zeta23.WeilEF.horizontal_vanish_of_log_sq hk hkc hc hc2 hK le_rfl hj₀ fun j =>
+    ⟨(hR j).1, fun s hsim h1 h2 => by simpa only [one_mul] using (hR j).2 s hsim h1 h2⟩
 
 /-! ## The zero side -/
 
-/-- **Zero-sum limit**: finite sums over the windows {|Im ρ| < R_j} ∩ Zset (R increasing to ∞)
-converge to the tsum of an absolutely convergent g over Zset. -/
+/-- **Zero-sum limit**: delegates to `Zeta23.WeilEF.zero_sum_limit_of`. -/
 theorem zero_sum_limit_of {Zset : Set ℂ} (g : ℂ → ℂ) (hsum : Summable (fun ρ : Zset => g ρ))
     {R : ℕ → ℝ} (hRmono : Monotone R) (hRge : ∀ j : ℕ, (j : ℝ) ≤ R j)
     {Z : ℕ → Finset ℂ}
     (hZ : ∀ j : ℕ, ((Z j : Set ℂ) = {ρ : ℂ | ρ ∈ Zset ∧ -R j < ρ.im ∧ ρ.im < R j})) :
-    Tendsto (fun j : ℕ => ∑ ρ ∈ Z j, g ρ) atTop (𝓝 (∑' ρ : Zset, g ρ)) := by
-  classical
-  set G : Zset → ℂ := fun ρ => g ρ with hG
-  have hmemZ : ∀ j ρ, ρ ∈ Z j ↔ ρ ∈ Zset ∧ -R j < ρ.im ∧ ρ.im < R j := by
-    intro j ρ
-    rw [← Finset.mem_coe, hZ j]
-    rfl
-  set s : ℕ → Finset Zset := fun j => (Z j).subtype (· ∈ Zset) with hsdef
-  have hsum_eq : ∀ j, ∑ x ∈ s j, G x = ∑ ρ ∈ Z j, g ρ := by
-    intro j
-    have h1 := Finset.sum_subtype_eq_sum_filter (s := Z j) (p := (· ∈ Zset)) g
-    have h2 : (Z j).filter (· ∈ Zset) = Z j := by
-      apply Finset.filter_true_of_mem
-      intro ρ hρ
-      exact ((hmemZ j ρ).mp hρ).1
-    rw [h2] at h1
-    rw [← h1]
-  have hmono : Monotone s := by
-    intro i j hij x hx
-    rw [Finset.mem_subtype, hmemZ] at hx ⊢
-    obtain ⟨h1, h2, h3⟩ := hx
-    have := hRmono hij
-    exact ⟨h1, by linarith, by linarith⟩
-  have hexh : ∀ B : Finset Zset, ∃ j, B ≤ s j := by
-    intro B
-    set M : ℝ := ∑ x ∈ B, |((x : ℂ)).im| with hM
-    have hMle : ∀ x ∈ B, |((x : ℂ)).im| ≤ M := fun x hx =>
-      Finset.single_le_sum (f := fun x : Zset => |((x : ℂ)).im|) (fun _ _ => abs_nonneg _) hx
-    obtain ⟨j, hj⟩ := exists_nat_gt M
-    refine ⟨j, fun x hx => ?_⟩
-    rw [Finset.mem_subtype, hmemZ]
-    have habs := abs_le.mp (hMle x hx)
-    have hRj := hRge j
-    exact ⟨x.2, by linarith [habs.1], by linarith [habs.2]⟩
-  have hs_tend : Tendsto s atTop atTop := tendsto_atTop_atTop_of_monotone hmono hexh
-  have hT : Tendsto (fun S : Finset Zset => ∑ x ∈ S, G x) atTop (𝓝 (∑' x, G x)) := by
-    have hHas := hsum.hasSum
-    simpa [HasSum] using hHas
-  have := hT.comp hs_tend
-  refine this.congr (fun j => ?_)
-  simp only [Function.comp_apply, hsum_eq]
+    Tendsto (fun j : ℕ => ∑ ρ ∈ Z j, g ρ) atTop (𝓝 (∑' ρ : Zset, g ρ)) :=
+  Zeta23.WeilEF.zero_sum_limit_of g hsum hRmono hRge hZ
 
 /-! ## Assembly -/
 
@@ -349,34 +203,11 @@ theorem full_line_identity_of (hf : Differentiable ℂ f) (hc : 1 / 2 < c) (hc2 
   -- the three limits
   obtain ⟨hHtop, hHbot⟩ := horizontal_vanish_of (f := f) hk hkc hcc.le hc2 hCg.le hj₀ (R := R)
     (fun j => ⟨(hR j).1, fun s him h1 h2 => ((hR j).2.2 s him h1 h2).2⟩)
-  have hZlim := zero_sum_limit_of (fun ρ => (analyticOrderNatAt f ρ : ℂ) * Hfn k ρ) hsum
-    hRmono hRge hZc
-  have hV := tendsto_intervalIntegral_of_integrable
-    (integrable_Fline_of hf hne hline hk hkc (by linarith) hc2) hRge
-  -- decomposition of the normalized rectangle integral
-  have hdec : ∀ j : ℕ, RectangleIntegral' F (((1 - c : ℝ) : ℂ) - R j * I) ((c : ℝ) + R j * I)
-      = (1 / (2 * Real.pi * I) : ℂ) * (HIntegral F (1 - c) c (-(R j)) - HIntegral F (1 - c) c (R j))
-        + (1 / (2 * Real.pi) : ℂ) * ∫ t in (-R j)..R j, Fline f k c t := by
-    intro j
-    obtain ⟨e1, e2, e3, e4⟩ := Zeta23.WeilEF.corner_re_im c (R j)
-    rw [RectangleIntegral', RectangleIntegral, smul_eq_mul, e1, e2, e3, e4]
-    have hv := verticals_eq_of hf hne hsymm hk hkc (R j)
-    rw [hF]
-    rw [show ∀ A B V₁ V₂ : ℂ, A - B + V₁ - V₂ = (A - B) + (V₁ - V₂) from fun _ _ _ _ => by ring, hv,
-      smul_eq_mul, mul_add, Zeta23.WeilEF.inv_two_pi_I_mul_I]
-  -- LHS → (1/2π) ∫ F
-  have hL : Tendsto (fun j : ℕ => RectangleIntegral' F (((1 - c : ℝ) : ℂ) - R j * I) ((c : ℝ) + R j * I))
-      atTop (𝓝 ((1 / (2 * Real.pi) : ℂ) * ∫ t, Fline f k c t)) := by
-    have h := ((hHbot.sub hHtop).const_mul (1 / (2 * Real.pi * I) : ℂ)).add
-      (hV.const_mul (1 / (2 * Real.pi) : ℂ))
-    simp only [sub_zero, mul_zero, zero_add] at h
-    refine h.congr fun j => ?_
-    rw [hdec j]
-  have hL' : Tendsto (fun j : ℕ => ∑ ρ ∈ Z j, (analyticOrderNatAt f ρ : ℂ) * Hfn k ρ)
-      atTop (𝓝 ((1 / (2 * Real.pi) : ℂ) * ∫ t, Fline f k c t)) :=
-    hL.congr fun j => hE j
-  have := tendsto_nhds_unique hL' hZlim
-  exact this
+  exact Zeta23.WeilEF.full_line_limit_of hE
+    (fun j => verticals_eq_of hf hne hsymm hk hkc (R j)) hHtop hHbot
+    (tendsto_intervalIntegral_of_integrable
+      (integrable_Fline_of hf hne hline hk hkc (by linarith) hc2) hRge)
+    (zero_sum_limit_of (fun ρ => (analyticOrderNatAt f ρ : ℂ) * Hfn k ρ) hsum hRmono hRge hZc)
 
 end Generic
 

@@ -72,27 +72,13 @@ riemannZeta_one_sub / completedRiemannZeta_one_sub + Γ-nonvanishing + conjugati
 level of analyticOrderAt for the reflection facts; isolated zeros + the pole at 1 for finiteness),
 and are not inputs of the paper. Paper [subsec:weil]: "The multiset {(γ_ρ,m_ρ)} is invariant under
 γ ↦ γ̄ (i.e. ρ ↦ 1−ρ̄; multiplicities agree because conj ξ(conj s) = ξ(s) = ξ(1−s))". -/
-structure ZetaSeam : Prop where
-  /-- H-fin: at a nontrivial zero the analytic order is finite and ≥ 1. -/
-  one_le_mult : ∀ ρ, IsNontrivialZero ρ → 1 ≤ zeroMult ρ
-  /-- H-symm (set): ρ ↦ 1 − conj ρ preserves nontrivial zeros. -/
-  reflect_zero : ∀ ρ, IsNontrivialZero ρ → IsNontrivialZero (reflect ρ)
-  /-- H-symm (multiplicity). -/
-  mult_reflect : ∀ ρ, IsNontrivialZero ρ → zeroMult (reflect ρ) = zeroMult ρ
-  /-- local finiteness: finitely many nontrivial zeros with T₁ < γ ≤ T₂. -/
-  finite_window : ∀ T₁ T₂ : ℝ, ({ρ | IsNontrivialZero ρ} ∩ {ρ | T₁ < ρ.im ∧ ρ.im ≤ T₂}).Finite
+abbrev ZetaSeam : Prop := ZeroSeam IsNontrivialZero zeroMult
 
 /-- The nontrivial zeros of ζ with their multiplicities, as an abstract zero configuration.
 carrier := {ρ | IsNontrivialZero ρ} exactly, mult := zeroMult exactly (seam requirement: H-EF's
 W then ranges over exactly the nontrivial zeros weighted by exactly the analytic order). -/
-def zetaZeros (hs : ZetaSeam) : ZeroConfig where
-  carrier := {ρ | IsNontrivialZero ρ}
-  mult := zeroMult
-  one_le_mult := hs.one_le_mult
-  strip := fun _ h => ⟨h.2.1.le, h.2.2.le⟩
-  reflect_mem := hs.reflect_zero
-  mult_reflect := hs.mult_reflect
-  finite_window := hs.finite_window
+def zetaZeros (hs : ZetaSeam) : ZeroConfig :=
+  hs.toZeroConfig fun _ h => ⟨h.2.1.le, h.2.2.le⟩
 
 section seam_rfl
 variable (hs : ZetaSeam) (T₁ T₂ : ℝ)
@@ -133,24 +119,6 @@ lemma IsNontrivialZero.not_trivial {ρ : ℂ} (h : IsNontrivialZero ρ) :
   · rintro rfl
     simpa using h.2.2
 
-/-- Mathlib's RiemannHypothesis puts every nontrivial zero (in our sense) on the critical line. -/
-theorem RH_implies_on_line (hRH : RiemannHypothesis) {ρ : ℂ} (h : IsNontrivialZero ρ) :
-    ρ.re = 1 / 2 :=
-  hRH ρ h.1 h.not_trivial.1 h.not_trivial.2
-
-/-- Sanity anchor 1: under Mathlib's RiemannHypothesis all counted zeros are on the
-line, so the on-line counts equal the full counts, with and without multiplicity. No other
-hypotheses. -/
-theorem RH_implies_all_on_line (hRH : RiemannHypothesis) (T₁ T₂ : ℝ) :
-    N0 T₁ T₂ = Ncount T₁ T₂ ∧ N0star T₁ T₂ = Ndist T₁ T₂ := by
-  have hset : zerosIn T₁ T₂ ∩ {ρ | ρ.re = 1 / 2} = zerosIn T₁ T₂ := by
-    ext ρ
-    simp only [mem_inter_iff, mem_setOf_eq, and_iff_left_iff_imp]
-    exact fun hρ => RH_implies_on_line hRH hρ.1
-  unfold N0 Ncount N0star Ndist
-  rw [hset]
-  exact ⟨rfl, rfl⟩
-
 /-- Sanity anchor 2 [eq:trivialchain], verbatim: "trivially N₀ˢ ≤ N₀* ≤ N₀ ≤ N,
 N₀ˢ ≤ Nˢ ≤ N_d ≤ N". Needs the seam facts (finiteness of the window; m_ρ ≥ 1), nothing from the
 paper. -/
@@ -174,17 +142,5 @@ and for λ < 1 the factor loglog T may be omitted. In particular
 Formal target: the ε-forms, for each fixed λ ∈ (0,1) with constant
 H(λ) (resp. 2F(λ)−1, F(λ)), which absorb c(λ)/log T; then the 2/3 (resp. 1/2, 3/4) forms via
 sup_{λ<1} H(λ) = H(1) = 2/3 etc. The effective c(λ) forms are not stated. -/
-
-/-- The statement of Theorem A (2/3, dyadic ε-form) as a Prop, for reference; Zeta23.thmA proves it. -/
-def ThmA_statement : Prop :=
-  ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (2 / 3 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0star T (2 * T)
-
-/-- The statement of Theorem B (1/2, dyadic ε-form). -/
-def ThmB_statement : Prop :=
-  ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (1 / 2 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0simple T (2 * T)
-
-/-- The statement of Theorem C (3/4, dyadic ε-form). -/
-def ThmC_statement : Prop :=
-  ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (3 / 4 - ε) * (Ncount T (2 * T) : ℝ) ≤ Ndist T (2 * T)
 
 end Zeta23

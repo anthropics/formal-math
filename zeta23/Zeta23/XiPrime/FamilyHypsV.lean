@@ -22,8 +22,7 @@ Leibniz + iteratedDeriv_comp_const_mul (|(h̃(·/L))^{(i)}| ≤ H·L^{−i}) + t
 (k ≥ 1) and ∫|φ| ≤ L give ‖φ_v^{(j)}‖₁ ≤ 2^j·(2B+1)·H ≤ 8(2B+1)H, uniformly in T (L ≥ 1, w ≥ 1).
 -/
 import Zeta23.XiPrime.FamilyHyps
-import Zeta23.XiPrime.QuarticWindow.Params
-import Zeta23.XiPrime.QuarticWindow.ModWindow
+import Zeta23.ThmD.ModWindow
 import Mathlib.Analysis.Calculus.BumpFunction.InnerProduct
 import Mathlib.Analysis.SpecialFunctions.Sqrt
 import Mathlib.Topology.MetricSpace.Thickening
@@ -220,7 +219,7 @@ theorem integral_abs_iteratedDeriv_mul_le (hϱ : TaperProfile ϱ) {B : ℝ} (hB0
     exact ((hφcd.continuous_iteratedDeriv j (by exact_mod_cast hj)).integrable_of_hasCompactSupport
       (FamilyHypsC3.hasCompactSupport_iteratedDeriv' (Taper.phi_hasCompactSupport hϱ hw) j)).abs
   have hGint : Integrable G := by
-    refine integrable_finset_sum _ fun i hi => ?_
+    refine MeasureTheory.integrable_finsetSum _ fun i hi => ?_
     exact ((hφj_int (k - i) (by omega)).const_mul _).const_mul _
   have hpt : ∀ u : ℝ, |iteratedDeriv k (g * φ) u| ≤ G u := by
     intro u
@@ -273,7 +272,7 @@ theorem integral_abs_iteratedDeriv_mul_le (hϱ : TaperProfile ϱ) {B : ℝ} (hB0
           (Eventually.of_forall hpt)
     _ = ∑ i ∈ Finset.range (k + 1),
           ∫ u, (k.choose i : ℝ) * ((L⁻¹) ^ i * H * |iteratedDeriv (k - i) φ u|) := by
-        rw [hG, integral_finset_sum _ (fun i hi =>
+        rw [hG, MeasureTheory.integral_finsetSum _ (fun i hi =>
           ((hφj_int (k - i) (by omega)).const_mul _).const_mul _)]
     _ ≤ ∑ i ∈ Finset.range (k + 1), (k.choose i : ℝ) * ((2 * B + 1) * H) := Finset.sum_le_sum hterm
     _ = (2:ℝ) ^ k * ((2 * B + 1) * H) := by
@@ -329,11 +328,6 @@ theorem _root_.Zeta23.XiPrime.familyHyps_atV {P : Params} (hP : P.Valid) (hlam :
     nlinarith [Real.sqrt_nonneg (max 0 (v (u / P.L T)))]
   · rw [hF]
     exact integral_abs_iteratedDeriv_mul_le hP.taper hB0 hB hw1 hwL hL1 hh hH1 hH hj1 hj3
-
-/-- the quartic instance: the 0.86864 / 0.93432 ξ′ window family. -/
-theorem _root_.Zeta23.XiPrime.familyHyps_atV_quartic {P : Params} (hP : P.Valid) (hlam : P.lam < 1)
-    (hv : WindowProfile vQuartic) : FamilyHyps (P.atV vQuartic) :=
-  familyHyps_atV hP hlam hv
 
 end FamilyHypsV
 end XiPrime

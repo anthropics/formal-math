@@ -21,12 +21,9 @@ ZeroCount/** and ExplicitFormula/** consume:
       analytic on Re s > 0, same zeros and orders as ξ′ there, polynomial growth).
 -/
 import Zeta23.XiPrime.Statement
-import Zeta23.ZetaReflect
 import Zeta23.RvM.Fold
 import Zeta23.RvM.GammaSide
-import Zeta23.RvM.CountByIntegral
 import Zeta23.WeilEF.Effective
-import Zeta23.Analytic.RectangleLogDeriv
 import Mathlib.Analysis.Complex.CauchyIntegral
 import Mathlib.Analysis.Calculus.Deriv.Shift
 
@@ -39,8 +36,6 @@ namespace Zeta23
 namespace XiPrime
 
 /-! ### §1. ξ against Γℝ·ζ; reflection symmetries of ξ and ξ′  [XF′ (F1)] -/
-
-theorem xi_eq_weilXi' : xi = Zeta23.WeilEF.xi := rfl
 
 theorem xi_two : xi 2 = (Real.pi : ℂ) / 6 := Zeta23.WeilEF.xi_two
 
@@ -164,12 +159,9 @@ theorem exists_xiDeriv_ne_zero : ∃ z : ℂ, xiDeriv z ≠ 0 := by
   by_contra! h
   exact analyticOrderAt_xiDeriv_ne_top 0 (analyticOrderAt_eq_top.mpr (Eventually.of_forall h))
 
-/-- analyticOrderNatAt ξ′ = xiDerivMult (definitional). -/
-theorem analyticOrderNatAt_xiDeriv (ρ : ℂ) : analyticOrderNatAt xiDeriv ρ = xiDerivMult ρ := rfl
-
 theorem xiDerivMult_cast (ρ : ℂ) : (xiDerivMult ρ : ℕ∞) = analyticOrderAt xiDeriv ρ := by
   unfold xiDerivMult
-  exact ENat.coe_toNat (analyticOrderAt_xiDeriv_ne_top ρ)
+  exact ENat.natCast_toNat (analyticOrderAt_xiDeriv_ne_top ρ)
 
 /-- 1 ≤ m_{ρ} ↔ ξ′(ρ) = 0. -/
 theorem one_le_xiDerivMult_iff (ρ : ℂ) : 1 ≤ xiDerivMult ρ ↔ xiDeriv ρ = 0 := by
@@ -185,10 +177,6 @@ theorem one_le_xiDerivMult_iff (ρ : ℂ) : 1 ≤ xiDerivMult ρ ↔ xiDeriv ρ 
   · intro h
     by_contra hlt
     exact (h0.mp (by omega)) h
-
-theorem xiDerivMult_eq_zero_iff (ρ : ℂ) : xiDerivMult ρ = 0 ↔ xiDeriv ρ ≠ 0 := by
-  rw [← (xiDeriv_analyticAt ρ).analyticOrderAt_eq_zero, ← xiDerivMult_cast]
-  norm_cast
 
 /-- the analytic order of ξ′ is invariant under s ↦ 1 − s … -/
 theorem analyticOrderAt_xiDeriv_one_sub (w : ℂ) :
@@ -266,7 +254,6 @@ theorem xiDerivSeam_of_strip (hF2 : XiDerivZerosInStrip) : XiDerivSeam where
   reflect_zero := fun ρ h => (xiDeriv_reflect_eq_zero_iff ρ).mpr h
   mult_reflect := fun ρ _ => xiDerivMult_reflect ρ
   finite_window := finite_window_of_strip hF2
-
 
 /-! ### §3. h, L = h′/h, and Y = ξ′/Γℝ  [XF′ §0, Lemma 2.1]
 
@@ -355,14 +342,6 @@ theorem analyticOrderNatAt_Yfn {s : ℂ} (hs : 0 < s.re) : analyticOrderNatAt Yf
   unfold analyticOrderNatAt xiDerivMult
   rw [analyticOrderAt_Yfn hs]
 
-/-- Y(s̄) = conj Y(s). -/
-theorem Yfn_conj (s : ℂ) : Yfn (conj s) = conj (Yfn s) := by
-  unfold Yfn
-  rw [xiDeriv_conj, Zeta23.RvM.Gammaℝ_conj, map_div₀]
-
-theorem norm_Yfn_conj (s : ℂ) : ‖Yfn (conj s)‖ = ‖Yfn s‖ := by
-  rw [Yfn_conj, Complex.norm_conj]
-
 /-- logDeriv ξ′ = Γℝ′/Γℝ + Y′/Y on Re s > 0 wherever ξ′ ≠ 0. -/
 theorem logDeriv_xiDeriv_eq {s : ℂ} (hs : 0 < s.re) (hne : xiDeriv s ≠ 0) :
     logDeriv xiDeriv s = logDeriv Gammaℝ s + logDeriv Yfn s := by
@@ -410,22 +389,6 @@ theorem Yfn_eq_factor {s : ℂ} (hs : 0 < s.re) (hs1 : s ≠ 1) (hζ : riemannZe
   rw [xiDeriv_eq_xi_mul hs hs1 hζ, xi_eq_Gammaℝ_mul_zeta hs hs1]
   have hG := Gammaℝ_ne_zero_of_re_pos hs
   field_simp
-
-/-- in the open strip the zeros of ξ are the zeros of ζ (Statement §1's sanity Prop). -/
-theorem xiZerosAreZetaZeros : XiZerosAreZetaZeros := by
-  intro s h0 h1
-  have hs1 : s ≠ 1 := fun h => by rw [h] at h1; simp at h1
-  have hs0 : s ≠ 0 := fun h => by simp [h] at h0
-  rw [xi_eq_Gammaℝ_mul_zeta h0 hs1]
-  have hA : s * (s - 1) / 2 ≠ 0 :=
-    div_ne_zero (mul_ne_zero hs0 (sub_ne_zero.mpr hs1)) two_ne_zero
-  have hG := Gammaℝ_ne_zero_of_re_pos h0
-  constructor
-  · intro h
-    have h2 := (mul_eq_zero.mp h).resolve_left hA
-    exact (mul_eq_zero.mp h2).resolve_left hG
-  · intro h
-    rw [h, mul_zero, mul_zero]
 
 end XiPrime
 end Zeta23

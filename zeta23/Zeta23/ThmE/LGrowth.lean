@@ -314,15 +314,6 @@ theorem LFunction_lower_bound_two {s : ℂ} (hs : 2 ≤ s.re) : (1 / 3 : ℝ) �
   simp only [norm_one] at h'
   linarith [Zeta23.RvM.one_third_lt_two_sub_pi_sq_div_six]
 
-/-- Upper bound on Re s ≥ 2: ‖L(s,χ)‖ ≤ π²/6. -/
-theorem norm_LFunction_le_of_two_le_re {s : ℂ} (hs : 2 ≤ s.re) :
-    ‖χ.LFunction s‖ ≤ Real.pi ^ 2 / 6 := by
-  have h := norm_LFunction_sub_one_le (χ := χ) hs
-  have h' : ‖χ.LFunction s‖ ≤ ‖χ.LFunction s - 1‖ + ‖(1 : ℂ)‖ := by
-    simpa using norm_le_norm_sub_add (χ.LFunction s) (1 : ℂ)
-  simp only [norm_one] at h'
-  linarith
-
 theorem LFunction_ne_zero_of_two_le_re {s : ℂ} (hs : 2 ≤ s.re) : χ.LFunction s ≠ 0 := by
   intro h
   have := LFunction_lower_bound_two (χ := χ) hs

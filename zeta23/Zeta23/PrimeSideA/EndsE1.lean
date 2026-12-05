@@ -54,7 +54,6 @@ theorem setIntegral_gwt_le (hT : 0 < p.T) : ∫ τ in Icc p.T (2 * p.T), gwt p �
   unfold gwt distB
   exact this
 
-
 theorem W1a (hF : LocalHypsCoreW cϱ p F) :
     ∫ u in (0:ℝ)..1, psiA cϱ p u ^ 2 * (1 + u) ^ 2 ≤ 4 * p.L ^ 2 := by
   have hψ0 := psiA_nonneg_of hF
@@ -107,7 +106,6 @@ theorem W1b (hF : LocalHypsCoreW cϱ p F) (hT : 1 ≤ p.T) :
     _ = 4 * (cϱ / p.w) ^ 2 * ∫ u in (1:ℝ)..p.T, u ^ (-2:ℝ) := intervalIntegral.integral_const_mul _ _
     _ ≤ 4 * (cϱ / p.w) ^ 2 * 1 := by gcongr
     _ = 4 * (cϱ / p.w) ^ 2 := mul_one _
-
 
 /-- J(u) := ∫_{(u,∞)} ψ² is antitone in u (ψ² ≥ 0). -/
 theorem antitone_setIntegral_psiA_sq_Ioi (hF : LocalHypsCoreW cϱ p F) :
@@ -249,14 +247,6 @@ theorem majK1_le (hF : LocalHypsCoreW cϱ p F) (hν : NuBound p B ν) (hT : 0 < 
         apply mul_le_mul_of_nonneg_left (mul_le_mul hn1 hn2 (abs_nonneg _) hB) (by positivity)
     _ = _ := by ring
 
-/-- pointwise bound for the 𝓔₁-integrand on `I×I`. -/
-theorem abs_E1integrand_le (hF : LocalHypsCoreW cϱ p F) (hν : NuBound p B ν) (hT : 0 < p.T)
-    {q : ℝ × ℝ} (hq : q ∈ sqI p) :
-    |trG2integrand p F ν q - KinfIntegrand p F ν q|
-      ≤ p.L ^ 2 * B ^ 2 *
-        (rho p F q.1 / gwt p q.1 * gwt p q.2 + gwt p q.1 * (rho p F q.2 / gwt p q.2)) :=
-  (abs_E1integrand_le_majK1 hF hq).trans (majK1_le hF hν hT hq)
-
 /-! ### The majorant for ρ on I -/
 
 /-- `τ_d = T + d h > 2T − h` (since `d = ⌊T/h⌋`). -/
@@ -323,7 +313,7 @@ theorem rho_le_majorant (hF : LocalHypsCoreW cϱ p F) (hT : 0 < p.T) {τ : ℝ}
     set G : ℕ → ℝ := fun m => psiA cϱ p ((τ - p.T) + m * p.h) ^ 2 with hG
     have hinj : Set.InjOn ι Sm := by
       intro a ha b hb hab
-      simp only [hSm, Finset.coe_filter, Set.mem_setOf_eq] at ha hb
+      simp only [hSm, Finset.coe_filter, Set.mem_ofPred_eq] at ha hb
       simp only [hι] at hab
       apply Subtype.ext
       have := congrArg (fun n : ℕ => (n : ℤ)) hab
@@ -427,6 +417,47 @@ theorem rho_le_majorant (hF : LocalHypsCoreW cϱ p F) (hT : 0 < p.T) {τ : ℝ}
 
 /-! ### The weight integrals -/
 
+private lemma integrableOn_Wfun_comp (hF : LocalHypsCoreW cϱ p F) {s : Set ℝ} (hs : volume s ≠ ⊤)
+    {e : ℝ → ℝ} (he : Measurable e) (hpsi : IntegrableOn (fun u => psiA cϱ p (e u) ^ 2) s) :
+    IntegrableOn (fun u => Wfun cϱ p (e u)) s := by
+  have hJ_meas : Measurable (fun u : ℝ => ∫ r in Set.Ioi u, psiA cϱ p r ^ 2) :=
+    (antitone_setIntegral_psiA_sq_Ioi hF).measurable
+  have hJon : IntegrableOn (fun u => ∫ r in Set.Ioi (e u), psiA cϱ p r ^ 2) s :=
+    Integrable.mono' (g := fun _ => 8 * p.L) (integrableOn_const hs)
+      (hJ_meas.comp he).aestronglyMeasurable
+      (ae_of_all _ fun u => by
+        rw [Real.norm_of_nonneg (setIntegral_nonneg measurableSet_Ioi fun _ _ => sq_nonneg _)]
+        exact setIntegral_psiA_sq_Ioi_le hF _)
+  exact hpsi.add (hJon.const_mul _)
+
+private lemma integral_Wfun_mul_sq_le (hF : LocalHypsCoreW cϱ p F) (hT : 1 ≤ p.T) :
+    ∫ u in (0:ℝ)..p.T, Wfun cϱ p u * (1 + u) ^ 2
+      ≤ 4 * p.L ^ 2 + 4 * (cϱ / p.w) ^ 2
+        + (p.h)⁻¹ * (32 * p.L + 4 / 3 * (cϱ / p.w) ^ 2 * Real.log p.T) := by
+  have hh := h_pos hF
+  have hvol : ∀ a b : ℝ, volume (Icc a b) ≠ ⊤ := fun a b => by rw [Real.volume_Icc]; exact ENNReal.ofReal_ne_top
+  have hΦii : ∀ {a b : ℝ}, a ≤ b → IntervalIntegrable (fun u => Wfun cϱ p u * (1 + u) ^ 2) volume a b :=
+    fun hab => (intervalIntegrable_iff_integrableOn_Icc_of_le hab).mpr <|
+      (integrableOn_Wfun_comp hF (hvol _ _) measurable_id hF.psi_sq_integrable.integrableOn).mul_continuousOn
+        (by fun_prop : Continuous fun u : ℝ => (1 + u) ^ 2).continuousOn isCompact_Icc
+  have hexpand : ∀ {a b : ℝ}, a ≤ b →
+      ∫ u in a..b, Wfun cϱ p u * (1 + u) ^ 2
+        = (∫ u in a..b, psiA cϱ p u ^ 2 * (1 + u) ^ 2)
+          + (p.h)⁻¹ * ∫ u in a..b, (∫ r in Set.Ioi u, psiA cϱ p r ^ 2) * (1 + u) ^ 2 := by
+    intro a b hab
+    have e : (fun u => Wfun cϱ p u * (1 + u) ^ 2)
+        = fun u => psiA cϱ p u ^ 2 * (1 + u) ^ 2
+          + (p.h)⁻¹ * ((∫ r in Set.Ioi u, psiA cϱ p r ^ 2) * (1 + u) ^ 2) :=
+      funext fun u => by simp only [Wfun]; ring
+    have hP1 : IntervalIntegrable (fun u => psiA cϱ p u ^ 2 * (1 + u) ^ 2) volume a b :=
+      hF.psi_sq_integrable.intervalIntegrable.mul_continuousOn (by fun_prop)
+    have hP2 : IntervalIntegrable (fun u => (∫ r in Set.Ioi u, psiA cϱ p r ^ 2) * (1 + u) ^ 2) volume a b :=
+      (antitone_setIntegral_psiA_sq_Ioi hF).intervalIntegrable.mul_continuousOn (by fun_prop)
+    rw [e, intervalIntegral.integral_add hP1 (hP2.const_mul _), intervalIntegral.integral_const_mul]
+  rw [← intervalIntegral.integral_add_adjacent_intervals (hΦii zero_le_one) (hΦii hT),
+    hexpand zero_le_one, hexpand hT]
+  have hhi : 0 ≤ (p.h)⁻¹ := inv_nonneg.mpr hh.le
+  nlinarith [W1a hF, W1b hF hT, mul_le_mul_of_nonneg_left (W1c hF) hhi, mul_le_mul_of_nonneg_left (W1d hF hT) hhi]
 
 /-- `∫_I ρ/g ≤ 2[W1a+W1b+h⁻¹(W1c+W1d)] + W3`-type bound:  `∫_I ρ(τ)(1+min(τ−T,2T−τ))² dτ ≤ RHS`. -/
 theorem setIntegral_rho_div_gwt_le (hF : LocalHypsCoreW cϱ p F) (_hν : NuBound p B ν) (hT : 1 ≤ p.T) :
@@ -435,177 +466,76 @@ theorem setIntegral_rho_div_gwt_le (hF : LocalHypsCoreW cϱ p F) (_hν : NuBound
             + (p.h)⁻¹ * (32 * p.L + 4 / 3 * (cϱ / p.w) ^ 2 * Real.log p.T))
         + (18 * p.L ^ 2 + 18 * (cϱ / p.w) ^ 2) := by
   have hT0 : 0 < p.T := by linarith
-  have hL := hF.L_pos
   have hh := h_pos hF
   have hh1 := h_le_one hF
-  have htd := tau_d_gt hL hT0
-  have hψ0 := psiA_nonneg_of hF
-  -- the tail integral J(u) := ∫_{(u,∞)} ψ²
-  have hJ_nonneg : ∀ u : ℝ, 0 ≤ ∫ r in Set.Ioi u, psiA cϱ p r ^ 2 := fun u =>
-    setIntegral_nonneg measurableSet_Ioi (fun r _ => sq_nonneg _)
-  have hJ_le : ∀ u : ℝ, ∫ r in Set.Ioi u, psiA cϱ p r ^ 2 ≤ 8 * p.L := fun u =>
-    setIntegral_psiA_sq_Ioi_le hF u
-  have hJ_anti : Antitone (fun u : ℝ => ∫ r in Set.Ioi u, psiA cϱ p r ^ 2) := by
-    intro u v huv
-    exact setIntegral_mono_set hF.psi_sq_integrable.integrableOn
-      (ae_of_all _ fun r => sq_nonneg _) (Set.Ioi_subset_Ioi huv).eventuallyLE
-  have hJ_meas : Measurable (fun u : ℝ => ∫ r in Set.Ioi u, psiA cϱ p r ^ 2) :=
-    hJ_anti.measurable
+  have htd := tau_d_gt hF.L_pos hT0
   have hW_nonneg : ∀ u, 0 ≤ Wfun cϱ p u := fun u =>
-    add_nonneg (sq_nonneg _) (mul_nonneg (inv_nonneg.mpr hh.le) (hJ_nonneg u))
-  -- local integrability of J, of the W-majorant Φ(u) := W(u)(1+u)², and of its two pieces
-  have hJon : ∀ s : Set ℝ, volume s ≠ ⊤ → ∀ (e : ℝ → ℝ), Measurable e →
-      IntegrableOn (fun u => ∫ r in Set.Ioi (e u), psiA cϱ p r ^ 2) s := by
-    intro s hs e he
-    refine Integrable.mono' (g := fun _ => 8 * p.L) (integrableOn_const hs)
-      ((hJ_meas.comp he).aestronglyMeasurable) (ae_of_all _ fun u => ?_)
-    rw [Real.norm_of_nonneg (hJ_nonneg _)]
-    exact hJ_le _
-  have hvol : ∀ a b : ℝ, volume (Icc a b) ≠ ⊤ := fun a b => by
-    rw [Real.volume_Icc]; exact ENNReal.ofReal_ne_top
-  have hΦon : ∀ a b : ℝ, IntegrableOn (fun u => Wfun cϱ p u * (1 + u) ^ 2) (Icc a b) := by
-    intro a b
-    have h1 : IntegrableOn (fun u => Wfun cϱ p u) (Icc a b) := by
-      simp only [Wfun]
-      exact hF.psi_sq_integrable.integrableOn.add
-        ((hJon _ (hvol a b) id measurable_id).const_mul _)
-    exact h1.mul_continuousOn (by fun_prop : Continuous fun u : ℝ => (1 + u) ^ 2).continuousOn
-      isCompact_Icc
-  have hP1on : ∀ a b : ℝ, IntegrableOn (fun u => psiA cϱ p u ^ 2 * (1 + u) ^ 2) (Icc a b) :=
-    fun a b => hF.psi_sq_integrable.integrableOn.mul_continuousOn
-      (by fun_prop : Continuous fun u : ℝ => (1 + u) ^ 2).continuousOn isCompact_Icc
-  have hP2on : ∀ a b : ℝ, IntegrableOn
-      (fun u => (∫ r in Set.Ioi u, psiA cϱ p r ^ 2) * (1 + u) ^ 2) (Icc a b) :=
-    fun a b => (hJon _ (hvol a b) id measurable_id).mul_continuousOn
-      (by fun_prop : Continuous fun u : ℝ => (1 + u) ^ 2).continuousOn isCompact_Icc
-  have hii : ∀ {f : ℝ → ℝ} {a b : ℝ}, a ≤ b → IntegrableOn f (Icc a b) →
-      IntervalIntegrable f volume a b := by
-    intro f a b hab h
-    exact (h.mono_set (by rw [Set.uIcc_of_le hab])).intervalIntegrable
-  -- STEP 1: pointwise majorant on I
-  have hpt : ∀ τ ∈ Icc p.T (2 * p.T), rho p F τ / gwt p τ
+    add_nonneg (sq_nonneg _) (mul_nonneg (inv_nonneg.mpr hh.le)
+      (setIntegral_nonneg measurableSet_Ioi fun _ _ => sq_nonneg _))
+  set I : Set ℝ := Icc p.T (2 * p.T) with hIdef
+  have hIvol : volume I ≠ ⊤ := by rw [hIdef, Real.volume_Icc]; exact ENNReal.ofReal_ne_top
+  have hpt : ∀ τ ∈ I, rho p F τ / gwt p τ
       ≤ Wfun cϱ p (τ - p.T) * (1 + (τ - p.T)) ^ 2
         + Wfun cϱ p (2 * p.T - τ) * (1 + (2 * p.T - τ)) ^ 2
         + psiA cϱ p (p.tau p.d - τ) ^ 2 * (2 + |p.tau p.d - τ|) ^ 2 := by
     intro τ hτ
     have hm0 := distB_nonneg hτ
-    have hmaj := rho_le_majorant hF hT0 hτ
-    have e : rho p F τ / gwt p τ = rho p F τ * (1 + distB p τ) ^ 2 := by
-      unfold gwt; rw [div_inv_eq_mul]
-    rw [e]
-    have hmL : distB p τ ≤ τ - p.T := min_le_left _ _
-    have hmR : distB p τ ≤ 2 * p.T - τ := min_le_right _ _
-    have hmS : 1 + distB p τ ≤ 2 + |p.tau p.d - τ| := by
-      have := le_abs_self (p.tau p.d - τ); linarith
-    have hW1 := hW_nonneg (τ - p.T)
-    have hW2 := hW_nonneg (2 * p.T - τ)
+    rw [show rho p F τ / gwt p τ = rho p F τ * (1 + distB p τ) ^ 2 by unfold gwt; rw [div_inv_eq_mul]]
+    have hL : distB p τ ≤ τ - p.T := min_le_left _ _
+    have hR : distB p τ ≤ 2 * p.T - τ := min_le_right _ _
     have hsqL : (1 + distB p τ) ^ 2 ≤ (1 + (τ - p.T)) ^ 2 :=
       pow_le_pow_left₀ (by linarith) (by linarith) 2
     have hsqR : (1 + distB p τ) ^ 2 ≤ (1 + (2 * p.T - τ)) ^ 2 :=
       pow_le_pow_left₀ (by linarith) (by linarith) 2
     have hsqS : (1 + distB p τ) ^ 2 ≤ (2 + |p.tau p.d - τ|) ^ 2 :=
-      pow_le_pow_left₀ (by linarith) hmS 2
+      pow_le_pow_left₀ (by linarith) (by linarith [le_abs_self (p.tau p.d - τ)]) 2
     calc rho p F τ * (1 + distB p τ) ^ 2
         ≤ (Wfun cϱ p (τ - p.T) + Wfun cϱ p (2 * p.T - τ) + psiA cϱ p (p.tau p.d - τ) ^ 2)
-            * (1 + distB p τ) ^ 2 := mul_le_mul_of_nonneg_right hmaj (sq_nonneg _)
-      _ = Wfun cϱ p (τ - p.T) * (1 + distB p τ) ^ 2
-          + Wfun cϱ p (2 * p.T - τ) * (1 + distB p τ) ^ 2
+            * (1 + distB p τ) ^ 2 := mul_le_mul_of_nonneg_right (rho_le_majorant hF hT0 hτ) (sq_nonneg _)
+      _ = Wfun cϱ p (τ - p.T) * (1 + distB p τ) ^ 2 + Wfun cϱ p (2 * p.T - τ) * (1 + distB p τ) ^ 2
           + psiA cϱ p (p.tau p.d - τ) ^ 2 * (1 + distB p τ) ^ 2 := by ring
-      _ ≤ _ := add_le_add (add_le_add (mul_le_mul_of_nonneg_left hsqL hW1)
-            (mul_le_mul_of_nonneg_left hsqR hW2))
+      _ ≤ _ := add_le_add (add_le_add (mul_le_mul_of_nonneg_left hsqL (hW_nonneg _))
+            (mul_le_mul_of_nonneg_left hsqR (hW_nonneg _)))
             (mul_le_mul_of_nonneg_left hsqS (sq_nonneg _))
-  -- STEP 2: integrability of the three majorant pieces on I
-  set I : Set ℝ := Icc p.T (2 * p.T) with hIdef
-  have hIvol : volume I ≠ ⊤ := hvol _ _
-  have hA : IntegrableOn (fun τ => Wfun cϱ p (τ - p.T) * (1 + (τ - p.T)) ^ 2) I := by
-    have h1 : IntegrableOn (fun τ => Wfun cϱ p (τ - p.T)) I := by
-      simp only [Wfun]
-      exact (hF.psi_sq_integrable.comp_sub_right p.T).integrableOn.add
-        ((hJon _ hIvol (fun τ => τ - p.T) (measurable_id.sub_const _)).const_mul _)
-    exact h1.mul_continuousOn
+  have hA : IntegrableOn (fun τ => Wfun cϱ p (τ - p.T) * (1 + (τ - p.T)) ^ 2) I :=
+    (integrableOn_Wfun_comp hF hIvol (measurable_id.sub_const _)
+      (hF.psi_sq_integrable.comp_sub_right p.T).integrableOn).mul_continuousOn
       (by fun_prop : Continuous fun τ : ℝ => (1 + (τ - p.T)) ^ 2).continuousOn isCompact_Icc
-  have hB : IntegrableOn (fun τ => Wfun cϱ p (2 * p.T - τ) * (1 + (2 * p.T - τ)) ^ 2) I := by
-    have h1 : IntegrableOn (fun τ => Wfun cϱ p (2 * p.T - τ)) I := by
-      simp only [Wfun]
-      exact (hF.psi_sq_integrable.comp_sub_left (2 * p.T)).integrableOn.add
-        ((hJon _ hIvol (fun τ => 2 * p.T - τ) (measurable_const.sub measurable_id)).const_mul _)
-    exact h1.mul_continuousOn
-      (by fun_prop : Continuous fun τ : ℝ => (1 + (2 * p.T - τ)) ^ 2).continuousOn
-      isCompact_Icc
-  have hC : IntegrableOn
-      (fun τ => psiA cϱ p (p.tau p.d - τ) ^ 2 * (2 + |p.tau p.d - τ|) ^ 2) I :=
+  have hB : IntegrableOn (fun τ => Wfun cϱ p (2 * p.T - τ) * (1 + (2 * p.T - τ)) ^ 2) I :=
+    (integrableOn_Wfun_comp hF hIvol (measurable_const.sub measurable_id)
+      (hF.psi_sq_integrable.comp_sub_left (2 * p.T)).integrableOn).mul_continuousOn
+      (by fun_prop : Continuous fun τ : ℝ => (1 + (2 * p.T - τ)) ^ 2).continuousOn isCompact_Icc
+  have hC : IntegrableOn (fun τ => psiA cϱ p (p.tau p.d - τ) ^ 2 * (2 + |p.tau p.d - τ|) ^ 2) I :=
     ((W3 hF).1.comp_sub_left (p.tau p.d)).integrableOn
-  -- STEP 3: integrate the pointwise bound
-  have hmono : ∫ τ in I, rho p F τ / gwt p τ
-      ≤ ∫ τ in I, (Wfun cϱ p (τ - p.T) * (1 + (τ - p.T)) ^ 2
-        + Wfun cϱ p (2 * p.T - τ) * (1 + (2 * p.T - τ)) ^ 2
-        + psiA cϱ p (p.tau p.d - τ) ^ 2 * (2 + |p.tau p.d - τ|) ^ 2) := by
-    refine integral_mono_of_nonneg ?_ ((hA.add hB).add hC) ?_
-    · exact ae_restrict_of_forall_mem measurableSet_Icc fun τ hτ =>
-        div_nonneg (rho_nonneg hF τ) (gwt_pos hτ).le
-    · exact ae_restrict_of_forall_mem measurableSet_Icc hpt
-  -- STEP 4: the three integrals
-  -- (C) the stray term
+  have hAB : IntegrableOn (fun τ => Wfun cϱ p (τ - p.T) * (1 + (τ - p.T)) ^ 2
+      + Wfun cϱ p (2 * p.T - τ) * (1 + (2 * p.T - τ)) ^ 2) I := hA.add hB
+  have hABC : IntegrableOn (fun τ => Wfun cϱ p (τ - p.T) * (1 + (τ - p.T)) ^ 2
+      + Wfun cϱ p (2 * p.T - τ) * (1 + (2 * p.T - τ)) ^ 2
+      + psiA cϱ p (p.tau p.d - τ) ^ 2 * (2 + |p.tau p.d - τ|) ^ 2) I := hAB.add hC
+  have hmono := integral_mono_of_nonneg
+    (ae_restrict_of_forall_mem measurableSet_Icc fun τ hτ => div_nonneg (rho_nonneg hF τ) (gwt_pos hτ).le)
+    hABC (ae_restrict_of_forall_mem measurableSet_Icc hpt)
   have hCval : ∫ τ in I, psiA cϱ p (p.tau p.d - τ) ^ 2 * (2 + |p.tau p.d - τ|) ^ 2
-      ≤ 18 * p.L ^ 2 + 18 * (cϱ / p.w) ^ 2 := by
-    calc ∫ τ in I, psiA cϱ p (p.tau p.d - τ) ^ 2 * (2 + |p.tau p.d - τ|) ^ 2
-        ≤ ∫ τ, psiA cϱ p (p.tau p.d - τ) ^ 2 * (2 + |p.tau p.d - τ|) ^ 2 :=
-          setIntegral_le_integral ((W3 hF).1.comp_sub_left (p.tau p.d))
-            (ae_of_all _ fun τ => by positivity)
-      _ = ∫ r, psiA cϱ p r ^ 2 * (2 + |r|) ^ 2 :=
-          integral_sub_left_eq_self (fun r => psiA cϱ p r ^ 2 * (2 + |r|) ^ 2) volume (p.tau p.d)
-      _ ≤ _ := (W3 hF).2
-  -- (A),(B): change of variables to ∫_0^T W(u)(1+u)²
+      ≤ 18 * p.L ^ 2 + 18 * (cϱ / p.w) ^ 2 :=
+    (setIntegral_le_integral ((W3 hF).1.comp_sub_left (p.tau p.d)) (ae_of_all _ fun _ => by positivity)).trans
+      ((integral_sub_left_eq_self (fun r => psiA cϱ p r ^ 2 * (2 + |r|) ^ 2) volume (p.tau p.d)).trans_le (W3 hF).2)
   have hT2 : p.T ≤ 2 * p.T := by linarith
-  have hAval : ∫ τ in I, Wfun cϱ p (τ - p.T) * (1 + (τ - p.T)) ^ 2
-      = ∫ u in (0:ℝ)..p.T, Wfun cϱ p u * (1 + u) ^ 2 := by
+  have hAval : ∫ τ in I, Wfun cϱ p (τ - p.T) * (1 + (τ - p.T)) ^ 2 = ∫ u in (0:ℝ)..p.T, Wfun cϱ p u * (1 + u) ^ 2 := by
     rw [hIdef, integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hT2,
       intervalIntegral.integral_comp_sub_right (fun u => Wfun cϱ p u * (1 + u) ^ 2) p.T,
       sub_self, show 2 * p.T - p.T = p.T by ring]
-  have hBval : ∫ τ in I, Wfun cϱ p (2 * p.T - τ) * (1 + (2 * p.T - τ)) ^ 2
-      = ∫ u in (0:ℝ)..p.T, Wfun cϱ p u * (1 + u) ^ 2 := by
+  have hBval : ∫ τ in I, Wfun cϱ p (2 * p.T - τ) * (1 + (2 * p.T - τ)) ^ 2 = ∫ u in (0:ℝ)..p.T, Wfun cϱ p u * (1 + u) ^ 2 := by
     rw [hIdef, integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hT2,
       intervalIntegral.integral_comp_sub_left (fun u => Wfun cϱ p u * (1 + u) ^ 2) (2 * p.T),
       sub_self, show 2 * p.T - p.T = p.T by ring]
-  -- the main 1-D integral: split at 1 and expand W = ψ² + h⁻¹ J
-  have hΦ01 := hii zero_le_one (hΦon 0 1)
-  have hΦ1T := hii hT (hΦon 1 p.T)
-  have hexpand : ∀ {a b : ℝ}, a ≤ b →
-      ∫ u in a..b, Wfun cϱ p u * (1 + u) ^ 2
-        = (∫ u in a..b, psiA cϱ p u ^ 2 * (1 + u) ^ 2)
-          + (p.h)⁻¹ * ∫ u in a..b, (∫ r in Set.Ioi u, psiA cϱ p r ^ 2) * (1 + u) ^ 2 := by
-    intro a b hab
-    have e : (fun u => Wfun cϱ p u * (1 + u) ^ 2)
-        = fun u => psiA cϱ p u ^ 2 * (1 + u) ^ 2
-          + (p.h)⁻¹ * ((∫ r in Set.Ioi u, psiA cϱ p r ^ 2) * (1 + u) ^ 2) := by
-      funext u; simp only [Wfun]; ring
-    rw [e, intervalIntegral.integral_add (hii hab (hP1on a b))
-      ((hii hab (hP2on a b)).const_mul _), intervalIntegral.integral_const_mul]
-  have hmain : ∫ u in (0:ℝ)..p.T, Wfun cϱ p u * (1 + u) ^ 2
-      ≤ 4 * p.L ^ 2 + 4 * (cϱ / p.w) ^ 2
-        + (p.h)⁻¹ * (32 * p.L + 4 / 3 * (cϱ / p.w) ^ 2 * Real.log p.T) := by
-    rw [← intervalIntegral.integral_add_adjacent_intervals hΦ01 hΦ1T,
-      hexpand zero_le_one, hexpand hT]
-    have h1 := W1a hF
-    have h2 := W1b hF hT
-    have h3 := W1c hF
-    have h4 := W1d hF hT
-    have hhi : 0 ≤ (p.h)⁻¹ := inv_nonneg.mpr hh.le
-    nlinarith [mul_le_mul_of_nonneg_left h3 hhi, mul_le_mul_of_nonneg_left h4 hhi]
-  -- assemble
-  calc ∫ τ in I, rho p F τ / gwt p τ
-      ≤ ∫ τ in I, (Wfun cϱ p (τ - p.T) * (1 + (τ - p.T)) ^ 2
-          + Wfun cϱ p (2 * p.T - τ) * (1 + (2 * p.T - τ)) ^ 2
-          + psiA cϱ p (p.tau p.d - τ) ^ 2 * (2 + |p.tau p.d - τ|) ^ 2) := hmono
-    _ = (∫ τ in I, (Wfun cϱ p (τ - p.T) * (1 + (τ - p.T)) ^ 2
-          + Wfun cϱ p (2 * p.T - τ) * (1 + (2 * p.T - τ)) ^ 2))
-        + ∫ τ in I, psiA cϱ p (p.tau p.d - τ) ^ 2 * (2 + |p.tau p.d - τ|) ^ 2 :=
-          integral_add (hA.add hB) hC
-    _ = (∫ τ in I, Wfun cϱ p (τ - p.T) * (1 + (τ - p.T)) ^ 2)
+  have hadd : ∫ τ in I, (Wfun cϱ p (τ - p.T) * (1 + (τ - p.T)) ^ 2
+        + Wfun cϱ p (2 * p.T - τ) * (1 + (2 * p.T - τ)) ^ 2
+        + psiA cϱ p (p.tau p.d - τ) ^ 2 * (2 + |p.tau p.d - τ|) ^ 2)
+      = (∫ τ in I, Wfun cϱ p (τ - p.T) * (1 + (τ - p.T)) ^ 2)
         + (∫ τ in I, Wfun cϱ p (2 * p.T - τ) * (1 + (2 * p.T - τ)) ^ 2)
         + ∫ τ in I, psiA cϱ p (p.tau p.d - τ) ^ 2 * (2 + |p.tau p.d - τ|) ^ 2 := by
-          rw [integral_add hA hB]
-    _ ≤ _ := by rw [hAval, hBval]; linarith [hmain, hCval]
+    rw [integral_add hAB hC, integral_add hA hB]
+  linarith [hmono, hadd, hAval, hBval, integral_Wfun_mul_sq_le hF hT, hCval]
 
 /-! ### Assembly -/
 
@@ -720,120 +650,6 @@ theorem calE1_maj_bound :
     _ ≤ 2 * (p.L ^ 2 * B ^ 2) * ((180 + 40 * cϱ ^ 2) * (p.L * p.l) * 2) := by
         gcongr
     _ = 4 * (180 + 40 * cϱ ^ 2) * (p.L ^ 3 * B ^ 2 * p.l) := by ring
-
-
-/-- **Majorant bound behind 𝓔₁, L-intrinsic form** (no bandwidth cap):
-∬_{I×I} majK1(ν) ≤ C·L³B²·(L + l) for T ≥ T₀ (l = log(T/2π) carries the genuine log T). -/
-theorem calE1_maj_bound_L :
-    ∃ C T₀ : ℝ, ∀ (p : Setting) (F : LocalFun) (B : ℝ) (ν : ℝ → ℝ), T₀ ≤ p.T →
-      LocalHypsCoreW cϱ p F → Continuous ν → NuBound p B ν →
-      ∫ q in sqI p, majK1 p F ν q ≤ C * (p.L ^ 3 * B ^ 2 * (p.L + p.l)) := by
-  refine ⟨4 * (90 + 32 * cϱ ^ 2), (2 * π) ^ 2, fun p F B ν hT hF hνc hν => ?_⟩
-  -- regime
-  have hπ := Real.pi_gt_three
-  have hT1 : (1:ℝ) ≤ p.T := by nlinarith
-  have hT0 : (0:ℝ) < p.T := by linarith
-  have hL8 := hF.eight_le_L
-  have hL0 := hF.L_pos
-  have hc4 := hF.four_le_cϱ
-  have hw1 := hF.one_le_w
-  have hl1 : (1:ℝ) ≤ p.l := hF.one_le_l
-  have hlogT : Real.log p.T ≤ 2 * p.l := by
-    -- log T = l + log(2π) and log(2π) ≤ l since T ≥ (2π)²
-    have e : Real.log p.T = p.l + Real.log (2 * π) := by
-      show Real.log p.T = Real.log (p.T / (2 * π)) + Real.log (2 * π)
-      rw [Real.log_div (by linarith) (by positivity)]; ring
-    have h2 : Real.log (2 * π) ≤ p.l := by
-      show Real.log (2 * π) ≤ Real.log (p.T / (2 * π))
-      apply Real.log_le_log (by positivity)
-      rw [le_div_iff₀ (by positivity)]; nlinarith
-    linarith
-  have hB0 : 0 ≤ B := by
-    have := abs_nuX_le_B_onI hν hT0 (τ := p.T) ⟨le_rfl, by linarith⟩
-    exact le_trans (abs_nonneg _) this
-  -- the two 1-D integrals
-  have hIg := setIntegral_gwt_le (p := p) hT0
-  have hR := setIntegral_rho_div_gwt_le hF hν hT1
-  set R := ∫ τ in Icc p.T (2 * p.T), rho p F τ / gwt p τ with hRdef
-  set G := ∫ τ in Icc p.T (2 * p.T), gwt p τ with hGdef
-  have hG0 : 0 ≤ G := setIntegral_nonneg measurableSet_Icc fun τ hτ => (gwt_pos hτ).le
-  have hR0 : 0 ≤ R := setIntegral_nonneg measurableSet_Icc fun τ hτ =>
-    div_nonneg (rho_nonneg hF τ) (gwt_pos hτ).le
-  -- continuity / integrability on the compact square
-  have hρc : Continuous (rho p F) := by
-    have := hF.phiHat_cont; unfold rho; fun_prop
-  have hdistc : Continuous (distB p) := by unfold distB; fun_prop
-  have hgc : ContinuousOn (gwt p) (Icc p.T (2 * p.T)) := by
-    unfold gwt
-    refine ContinuousOn.inv₀ (by fun_prop) fun τ hτ => ?_
-    have := distB_nonneg (p := p) hτ; positivity
-  have hρg : ContinuousOn (fun τ => rho p F τ / gwt p τ) (Icc p.T (2 * p.T)) :=
-    hρc.continuousOn.div hgc fun τ hτ => (gwt_pos hτ).ne'
-  have hfst : ∀ {f : ℝ → ℝ}, ContinuousOn f (Icc p.T (2 * p.T)) →
-      ContinuousOn (fun q : ℝ × ℝ => f q.1) (sqI p) := fun hf =>
-    hf.comp continuous_fst.continuousOn fun q hq => hq.1
-  have hsnd : ∀ {f : ℝ → ℝ}, ContinuousOn f (Icc p.T (2 * p.T)) →
-      ContinuousOn (fun q : ℝ × ℝ => f q.2) (sqI p) := fun hf =>
-    hf.comp continuous_snd.continuousOn fun q hq => hq.2
-  have hM1c : ContinuousOn (fun q : ℝ × ℝ => rho p F q.1 / gwt p q.1 * gwt p q.2) (sqI p) :=
-    (hfst hρg).mul (hsnd hgc)
-  have hM2c : ContinuousOn (fun q : ℝ × ℝ => gwt p q.1 * (rho p F q.2 / gwt p q.2)) (sqI p) :=
-    (hfst hgc).mul (hsnd hρg)
-  have hcpt : IsCompact (sqI p) := isCompact_sqI
-  have hM1i : IntegrableOn (fun q : ℝ × ℝ => rho p F q.1 / gwt p q.1 * gwt p q.2) (sqI p) :=
-    hM1c.integrableOn_compact hcpt
-  have hM2i : IntegrableOn (fun q : ℝ × ℝ => gwt p q.1 * (rho p F q.2 / gwt p q.2)) (sqI p) :=
-    hM2c.integrableOn_compact hcpt
-  have hfi : IntegrableOn (majK1 p F ν) (sqI p) := by
-    have hνa : ContinuousOn (fun τ => |ν τ|) (Icc p.T (2 * p.T)) := hνc.abs.continuousOn
-    have hc : ContinuousOn (majK1 p F ν) (sqI p) := by
-      have := ((hM1c.add hM2c).const_smul (p.L ^ 2)).mul ((hfst hνa).mul (hsnd hνa))
-      refine this.congr fun q hq => ?_
-      simp only [majK1, Pi.smul_apply, Pi.add_apply, Pi.mul_apply, smul_eq_mul]
-    exact hc.integrableOn_compact hcpt
-  -- ∫_{sqI} majK1 ≤ L²B²(RG + GR)
-  have hmain : ∫ q in sqI p, majK1 p F ν q ≤ p.L ^ 2 * B ^ 2 * (R * G + G * R) := by
-    have step2 : ∫ q in sqI p, majK1 p F ν q
-        ≤ ∫ q in sqI p, p.L ^ 2 * B ^ 2 *
-          (rho p F q.1 / gwt p q.1 * gwt p q.2 + gwt p q.1 * (rho p F q.2 / gwt p q.2)) := by
-      refine setIntegral_mono_on hfi ((hM1i.add hM2i).const_mul _) measurableSet_sqI
-        fun q hq => majK1_le hF hν hT0 hq
-    have step3 : ∫ q in sqI p, p.L ^ 2 * B ^ 2 *
-          (rho p F q.1 / gwt p q.1 * gwt p q.2 + gwt p q.1 * (rho p F q.2 / gwt p q.2))
-        = p.L ^ 2 * B ^ 2 * (R * G + G * R) := by
-      rw [integral_const_mul, integral_add hM1i hM2i]
-      congr 1
-      unfold sqI
-      rw [Measure.volume_eq_prod, setIntegral_prod_mul (fun τ => rho p F τ / gwt p τ) (gwt p),
-        setIntegral_prod_mul (gwt p) (fun τ => rho p F τ / gwt p τ)]
-      rfl
-    linarith
-  -- numerics
-  have hcw : (cϱ / p.w) ^ 2 ≤ cϱ ^ 2 := by
-    have : cϱ / p.w ≤ cϱ := div_le_self (by linarith) hw1
-    have : 0 ≤ cϱ / p.w := by positivity
-    nlinarith
-  have hh : (p.h)⁻¹ = p.L / (2 * π) := by unfold Setting.h; rw [inv_div]
-  have hhL : (p.h)⁻¹ ≤ p.L := by
-    rw [hh, div_le_iff₀ (by positivity)]; nlinarith
-  have hRle : R ≤ (90 + 32 * cϱ ^ 2) * (p.L * (p.L + p.l)) := by
-    have hlog0 : 0 ≤ Real.log p.T := Real.log_nonneg hT1
-    have h1 : (p.h)⁻¹ * (32 * p.L + 4 / 3 * (cϱ / p.w) ^ 2 * Real.log p.T)
-        ≤ p.L * (32 * p.L + 4 / 3 * cϱ ^ 2 * (2 * p.l)) := by
-      apply mul_le_mul hhL _ (by positivity) hL0.le
-      gcongr
-    set M := p.L * (p.L + p.l) with hM
-    have hLL : p.L ^ 2 ≤ M := by rw [hM]; nlinarith
-    have hLl' : p.L * p.l ≤ M := by rw [hM]; nlinarith
-    have hM1 : 1 ≤ M := by rw [hM]; nlinarith
-    have hc2 : cϱ ^ 2 ≤ cϱ ^ 2 * M := by nlinarith [sq_nonneg cϱ]
-    have hc3 : cϱ ^ 2 * (p.L * p.l) ≤ cϱ ^ 2 * M := mul_le_mul_of_nonneg_left hLl' (sq_nonneg _)
-    nlinarith
-  calc ∫ q in sqI p, majK1 p F ν q ≤ p.L ^ 2 * B ^ 2 * (R * G + G * R) := hmain
-    _ = 2 * (p.L ^ 2 * B ^ 2) * (R * G) := by ring
-    _ ≤ 2 * (p.L ^ 2 * B ^ 2) * ((90 + 32 * cϱ ^ 2) * (p.L * (p.L + p.l)) * 2) := by
-        gcongr
-    _ = 4 * (90 + 32 * cϱ ^ 2) * (p.L ^ 3 * B ^ 2 * (p.L + p.l)) := by ring
 
 end Bounds
 

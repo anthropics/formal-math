@@ -201,7 +201,6 @@ theorem nu_weight_bound_L (hνc : Continuous ν) (hF : LocalHypsCoreW cϱ p F) (
       ≤ (2 * (4 + 2 * Real.log (cϱ * p.L / (4 * p.w))) + 7 * cϱ) * B := by
   exact nu_weight_bound_of_L_le_two_B hνc hF hν (by linarith [hF.L_pos]) (by linarith [hF.eight_le_L]) hT ha
 
-
 /-! ### N2: reduction to the half-line and the majorant -/
 
 /-- change of variables Δ = T − τ on (−∞, T). -/
@@ -299,25 +298,6 @@ def Mfar (cϱ : ℝ) (p : Setting) (B : ℝ) (Δ : ℝ) : ℝ :=
 def Mtot (cϱ : ℝ) (p : Setting) (B : ℝ) (Δ : ℝ) : ℝ :=
   (Ioc 0 (2 * p.T)).indicator (Mnear cϱ p B) Δ + (Ioi (2 * p.T)).indicator (Mfar cϱ p B) Δ
 
-lemma Mnear_nonneg (hF : LocalHypsCoreW cϱ p F) (hB : 0 ≤ B) {Δ : ℝ} (hΔ : 0 < Δ) : 0 ≤ Mnear cϱ p B Δ := by
-
-  have hc : (0:ℝ) ≤ cϱ := by linarith [hF.four_le_cϱ]
-  have hw : 0 < p.w := by linarith [hF.one_le_w]
-  have hL := hF.L_pos
-  have h1 : 0 ≤ ∫ r in Ioi 0, psiA cϱ p r := setIntegral_nonneg measurableSet_Ioi
-    fun r _ => psiA_nonneg_of hF r
-  unfold Mnear
-  have : 0 ≤ min (∫ r in Ioi 0, psiA cϱ p r) (cϱ / (p.w * Δ)) := le_min h1 (by positivity)
-  have := psiA_nonneg_of hF Δ
-  positivity
-
-lemma Mfar_nonneg (hF : LocalHypsCoreW cϱ p F) (hB : 0 ≤ B) (hT : 0 < p.T) {Δ : ℝ} (hΔ : 0 < Δ) :
-    0 ≤ Mfar cϱ p B Δ := by
-
-  have hc : (0:ℝ) ≤ cϱ := by linarith [hF.four_le_cϱ]
-  have hw : 0 < p.w := by linarith [hF.one_le_w]
-  unfold Mfar; positivity
-
 /-- the product S(Δ)·(ν-bound) against the majorant, near range. -/
 lemma Sgrid_mul_le_Mnear (hF : LocalHypsCoreW cϱ p F) {Δ : ℝ} (hΔ : 0 < Δ) {v : ℝ} (hv0 : 0 ≤ v)
     (hv : v ≤ B) : Sgrid cϱ p Δ * v ≤ Mnear cϱ p B Δ := by
@@ -390,7 +370,6 @@ lemma dom_right (hF : LocalHypsCoreW cϱ p F) (hν : NuBound p B ν) (hT : 0 < p
     rw [div_le_div_iff₀ (by positivity) hT]
     have : |τ| ≤ 2 * Δ := by rw [abs_le]; constructor <;> linarith
     nlinarith [abs_nonneg τ]
-
 
 /-! ### N2: integrating the majorant -/
 

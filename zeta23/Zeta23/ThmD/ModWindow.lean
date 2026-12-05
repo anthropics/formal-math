@@ -4,29 +4,25 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 /-
-Zeta23/XiPrime/QuarticWindow/ModWindow.lean — a MODULATED ramp taper is an admissible window.
+Zeta23/ThmD/ModWindow.lean — a MODULATED ramp taper is an admissible window, with generic
+moment, sharp-cutoff, autocorrelation, and C¹-autocorrelation estimates.
 
-Generic once-and-for-all version of Zeta23/ThmD/Window.lean + BridgeD.lean's `admWindow_phiD`: for the tree's ramp
-taper φ = Taper.phi ϱ L w and a modulating factor f : ℝ → ℝ that is even, nonnegative, ≤ 1 and nonincreasing on
-the core [0, L/2], C² on a neighbourhood of [−L/2, L/2], with |f′| ≤ A/L and |f″| ≤ B/L² on [−L/2, L/2], the window
+For the tree's ramp taper φ = Taper.phi ϱ L w and a modulating factor f : ℝ → ℝ that is even,
+nonnegative, ≤ 1 and nonincreasing on the core [0, L/2], C² on a neighbourhood of [−L/2, L/2],
+with |f′| ≤ A/L and |f″| ≤ B/L² on [−L/2, L/2], the window
     φ_f(u) := f(u) · φ(u)
-satisfies Zeta23.AdmWindow (φ_f) L w (cMod ϱ A B), cMod := cRho ϱ + A + A² + B (needs 1 ≤ w, 8w ≤ L).  The ξ′
-profile windows P.phiV v T (Zeta23/XiPrime/Defs.lean) are the case f u = √(max 0 (v(u/L))) (Quartic.lean); ThmD's
-Montgomery–Taylor window is the case f u = √(cos(√2λu/L)).
-Mechanism: evenness/support/monotonicity give ‖φ_f′‖₁ = 2φ_f(0) ≤ 2 and ‖(φ_f²)′‖₁ ≤ 2 (total variation of a
-unimodal function); the product rule and the taper's own norms ‖φ′‖₁ = 2, ‖φ″‖₁ = 2‖ϱ″‖₁/w, ‖(φ²)′‖₁ = 2,
-‖(φ²)″‖₁ ≤ cRho/w (Zeta23/Taper/Norms.lean) give the second-derivative norms, the factor's derivatives costing only
-A/L, B/L² ≤ A/(8w), B/(64w²).
+satisfies Zeta23.AdmWindow (φ_f) L w (cMod ϱ A B), cMod := cRho ϱ + A + A² + B (needs 1 ≤ w, 8w ≤ L).
+Both ThmD's Montgomery–Taylor window (`f u = √(cos(√2 λ u/L))`, Zeta23/ThmD/Window.lean) and the ξ′
+quartic window (`f u = √(max 0 (vQuartic(u/L)))`, Zeta23/XiPrime/QuarticWindow/Quartic.lean) are
+instances.
 -/
 import Zeta23.ThmD.WindowCore
-import Zeta23.Taper.Norms
 
 noncomputable section
 
 open Real Set MeasureTheory Filter Topology
 
 namespace Zeta23
-namespace XiPrime
 
 /-- hypotheses on a modulating factor (already in the u-variable, i.e. f u = m(u/L)). -/
 structure ModFactor (f : ℝ → ℝ) (L A B : ℝ) : Prop where
@@ -68,9 +64,6 @@ theorem phiM_le_one (hf : ModFactor f L A B) (hϱ : TaperProfile ϱ) (hw : 0 < w
           mul_le_mul (hf.le_one u hu.le) (Taper.phi_le_one hϱ u) (Taper.phi_nonneg hϱ u) zero_le_one
       _ = 1 := mul_one 1
 
-theorem phiM_zero_le_one (hf : ModFactor f L A B) (hϱ : TaperProfile ϱ) (hw : 0 < w) :
-    phiM f ϱ L w 0 ≤ 1 := phiM_le_one hf hϱ hw 0
-
 /-- φ_f is C² (f is C² near the core; beyond the core φ_f vanishes identically). -/
 theorem phiM_contDiff (hf : ModFactor f L A B) (hϱ : TaperProfile ϱ) (hw : 0 < w) (hwL : 2 * w ≤ L) :
     ContDiff ℝ 2 (phiM f ϱ L w) := by
@@ -84,7 +77,7 @@ theorem phiM_contDiff (hf : ModFactor f L A B) (hϱ : TaperProfile ϱ) (hw : 0 <
     exact hfu.mul ((Taper.phi_contDiff hϱ hw hwL).of_le (by norm_num)).contDiffAt
   · have hopen : IsOpen {v : ℝ | L / 2 < |v|} := continuous_abs.isOpen_preimage _ isOpen_Ioi
     have hmem : u ∈ {v : ℝ | L / 2 < |v|} := by
-      simp only [mem_setOf_eq]; linarith
+      simp only [Set.mem_ofPred_eq]; linarith
     refine ContDiffAt.congr_of_eventuallyEq (contDiffAt_const (c := 0)) ?_
     filter_upwards [hopen.mem_nhds hmem] with v hv
     exact phiM_eq_zero hϱ hw hv.le
@@ -118,71 +111,11 @@ theorem integral_abs_deriv_le_two {g : ℝ → ℝ} {M : ℝ} (hM : 0 < M)
     (hg : ContDiff ℝ 1 g) (heven : ∀ x, g (-x) = g x) (hanti : AntitoneOn g (Set.Ici 0))
     (h1 : ∀ x, g x ≤ 1) (hsupp : ∀ x, M ≤ |x| → g x = 0) :
     ∫ u, |deriv g u| ≤ 2 := by
-  have hd : Differentiable ℝ g := hg.differentiable (by norm_num)
-  have hd' : Continuous (deriv g) := hg.continuous_deriv le_rfl
-  have hderiv0 : ∀ x : ℝ, M < |x| → deriv g x = 0 := by
-    intro x hx
-    have hopen : IsOpen {v : ℝ | M < |v|} := (continuous_abs).isOpen_preimage _ isOpen_Ioi
-    have hEq : g =ᶠ[nhds x] (fun _ => (0:ℝ)) := by
-      filter_upwards [hopen.mem_nhds hx] with v hv
-      exact hsupp v (le_of_lt hv)
-    rw [hEq.deriv_eq, deriv_const]
-  have hodd : ∀ x : ℝ, |deriv g (-x)| = |deriv g x| := by
-    intro x
-    have hfe : (fun y : ℝ => g (-y)) = g := funext heven
-    have h := deriv_comp_neg (f := g) (x := x)
-    rw [hfe] at h
-    have h' : deriv g (-x) = -deriv g x := by linarith
-    rw [h', abs_neg]
-  have habs : (fun u : ℝ => |deriv g u|) = fun u => (fun t => |deriv g t|) |u| := by
-    funext u
-    show |deriv g u| = |deriv g (|u|)|
-    rcases le_or_gt 0 u with h | h
-    · rw [abs_of_nonneg h]
-    · rw [abs_of_neg h, hodd]
-  have hhalf : ∫ u, |deriv g u| = 2 * ∫ u in Set.Ioi 0, |deriv g u| := by
-    conv_lhs => rw [habs]
-    exact integral_comp_abs (f := fun t => |deriv g t|)
-  have hcs : HasCompactSupport (deriv g) := by
-    apply HasCompactSupport.of_support_subset_isCompact (isCompact_Icc (a := -M) (b := M))
-    intro x hx
-    rw [Function.mem_support] at hx
-    by_contra hmem
-    apply hx
-    apply hderiv0
-    rw [Set.mem_Icc, not_and_or, not_le, not_le] at hmem
-    rcases hmem with h | h
-    · rw [abs_of_neg (by linarith)]; linarith
-    · rw [abs_of_pos (by linarith)]; linarith
-  have hint : Integrable (fun u => |deriv g u|) :=
-    (hd'.integrable_of_hasCompactSupport hcs).abs
-  have hsplit : ∫ u in Set.Ioi 0, |deriv g u|
-      = (∫ u in Set.Ioc 0 M, |deriv g u|) + ∫ u in Set.Ioi M, |deriv g u| := by
-    rw [← MeasureTheory.setIntegral_union (Set.Ioc_disjoint_Ioi le_rfl) measurableSet_Ioi
-      hint.integrableOn hint.integrableOn, Set.Ioc_union_Ioi_eq_Ioi hM.le]
-  have hfar : ∫ u in Set.Ioi M, |deriv g u| = 0 := by
-    apply MeasureTheory.setIntegral_eq_zero_of_forall_eq_zero
-    intro x hx
-    rw [hderiv0 x (by rw [abs_of_pos (lt_trans hM hx)]; exact hx), abs_zero]
-  have hneg : ∀ x ∈ Set.Ioc 0 M, |deriv g x| = -deriv g x := by
-    intro x hx
-    have hx0 : 0 < x := hx.1
-    have hle : deriv g x ≤ 0 := by
-      have hmem : Set.Ici (0:ℝ) ∈ nhds x := Ici_mem_nhds hx0
-      rw [← derivWithin_of_mem_nhds hmem]
-      exact hanti.derivWithin_nonpos
-    rw [abs_of_nonpos hle]
-  have hFTC : ∫ u in (0:ℝ)..M, deriv g u = g M - g 0 :=
-    intervalIntegral.integral_deriv_eq_sub (fun x _ => hd x) ((hd'.intervalIntegrable) 0 M)
-  have hnear : ∫ u in Set.Ioc 0 M, |deriv g u| = g 0 - g M := by
-    rw [MeasureTheory.setIntegral_congr_fun measurableSet_Ioc hneg]
-    rw [← intervalIntegral.integral_of_le hM.le] at *
-    rw [intervalIntegral.integral_neg, hFTC]
-    ring
-  have hgM : g M = 0 := hsupp M (by rw [abs_of_pos hM])
-  have hg0 : g 0 ≤ 1 := h1 0
-  rw [hhalf, hsplit, hfar, hnear, hgM]
-  linarith
+  have hnonpos : ∀ u : ℝ, 0 < u → deriv g u ≤ 0 := fun u hu => by
+    rw [← derivWithin_of_mem_nhds (Ici_mem_nhds hu)]
+    exact hanti.derivWithin_nonpos
+  rw [Taper.integral_abs_deriv_eq_two_mul hM hg heven hnonpos hsupp]
+  linarith [h1 0]
 
 /-! ### first-derivative norms -/
 
@@ -276,7 +209,6 @@ theorem integral_abs_deriv2_mul_le {F G : ℝ → ℝ} {L δ A' B' : ℝ} (hδ :
   set U : Set ℝ := Ioo (-(L / 2 + δ)) (L / 2 + δ) with hUdef
   have hU : IsOpen U := isOpen_Ioo
   set H : ℝ → ℝ := fun u => F u * G u with hHdef
-  -- pointwise bound
   have hpt : ∀ u, |deriv (deriv H) u| ≤ B' * |G u| + 2 * A' * |deriv G u| + |deriv (deriv G) u| := by
     intro u
     rcases le_or_gt |u| (L / 2) with hu | hu
@@ -302,7 +234,6 @@ theorem integral_abs_deriv2_mul_le {F G : ℝ → ℝ} {L δ A' B' : ℝ} (hδ :
         simp only [hHdef, hGzero v hv, mul_zero]
       rw [(deriv2_eq_zero_of_eqOn hV hz hu).2, abs_zero]
       positivity
-  -- integrability
   have hH2c : Continuous (deriv (deriv H)) := (hH.deriv' (n := 1)).continuous_deriv le_rfl
   have hG1c : Continuous (deriv G) := (hG.deriv' (n := 1)).continuous
   have hG2c : Continuous (deriv (deriv G)) := (hG.deriv' (n := 1)).continuous_deriv le_rfl
@@ -386,10 +317,8 @@ theorem integral_abs_deriv2_phiM_le (hf : ModFactor f L A B) (hϱ : TaperProfile
     Taper.integral_abs_deriv2_phi hϱ hw0 h2wL
   rw [hI1, hI2] at hmain
   have hc := Taper.two_mul_l1Deriv2_le_cRho hϱ
-  have hl1 := l1Deriv2_nonneg' ϱ
   have hA := hf.A_nonneg; have hB := hf.B_nonneg
   refine hmain.trans ?_
-  -- B/L²·∫|φ| + 2(A/L)·2 + 2‖ϱ″‖₁/w ≤ (cRho + A + A² + B)/w
   have e1 : B / L ^ 2 * ∫ u, |Taper.phi ϱ L w u| ≤ B / w := by
     calc B / L ^ 2 * ∫ u, |Taper.phi ϱ L w u| ≤ B / L ^ 2 * L := by gcongr
       _ = B / L := by field_simp
@@ -419,7 +348,6 @@ theorem integral_abs_deriv2_phiM_sq_le (hf : ModFactor f L A B) (hϱ : TaperProf
     simp only [hUdef, mem_Ioo]; constructor <;> linarith [neg_abs_le u, le_abs_self u]
   have hsm2 : ContDiffOn ℝ 2 (fun u => f u * f u) U := hsm.mul hsm
   have hA := hf.A_nonneg; have hB := hf.B_nonneg
-  -- bounds for F := f·f on the core
   have hF0 : ∀ u, |u| ≤ L / 2 → |f u * f u| ≤ 1 := fun u hu => by
     rw [abs_mul]; have := hf.abs_le_one u hu; nlinarith [abs_nonneg (f u)]
   have hF1 : ∀ u, |u| ≤ L / 2 → |deriv (fun u => f u * f u) u| ≤ 2 * A / L := fun u hu => by
@@ -434,7 +362,6 @@ theorem integral_abs_deriv2_phiM_sq_le (hf : ModFactor f L A B) (hϱ : TaperProf
     fun u hu => by
     rw [deriv2_mul_eq hU hsm hsm (hcore u hu)]
     have h0 := hf.abs_le_one u hu; have h1 := hf.deriv_le u hu; have h2 := hf.deriv2_le u hu
-    have hd0 := abs_nonneg (deriv f u)
     calc |deriv (deriv f) u * f u + 2 * (deriv f u * deriv f u) + f u * deriv (deriv f) u|
         ≤ |deriv (deriv f) u * f u| + |2 * (deriv f u * deriv f u)| + |f u * deriv (deriv f) u| :=
           abs_add_three _ _ _
@@ -442,7 +369,6 @@ theorem integral_abs_deriv2_phiM_sq_le (hf : ModFactor f L A B) (hϱ : TaperProf
           rw [abs_mul, abs_mul, abs_mul, abs_mul, abs_two]; ring
       _ ≤ 2 * (B / L ^ 2 * 1) + 2 * (A / L * (A / L)) := by gcongr
       _ = (2 * B + 2 * A ^ 2) / L ^ 2 := by field_simp
-  -- the squared taper
   have hφ := Taper.phi_contDiff hϱ hw0 h2wL
   have hG : ContDiff ℝ 2 (fun u => Taper.phi ϱ L w u ^ 2) := (hφ.pow 2).of_le (by norm_num)
   have hGcs : HasCompactSupport (fun u => Taper.phi ϱ L w u ^ 2) :=
@@ -497,7 +423,367 @@ theorem admWindow_phiM (hf : ModFactor f L A B) (hϱ : TaperProfile ϱ) (hw : 1 
   l1_deriv2 := integral_abs_deriv2_phiM_le hf hϱ hw hwL
   l1_deriv2_sq := integral_abs_deriv2_phiM_sq_le hf hϱ hw hwL
 
-end XiPrime
+/-! ### generic edge estimate, moments, and sharp-cutoff autocorrelation -/
+
+/-- The two-ramp indicator majorant on `[−L/2, −L/2+w]` and `[L/2−w, L/2]`. -/
+private def rampMaj (L w : ℝ) (u : ℝ) : ℝ :=
+  (Icc (-(L / 2)) (-(L / 2) + w)).indicator (1 : ℝ → ℝ) u
+    + (Icc (L / 2 - w) (L / 2)).indicator (1 : ℝ → ℝ) u
+
+private lemma rampMaj_nonneg (L w u : ℝ) : 0 ≤ rampMaj L w u :=
+  add_nonneg (indicator_nonneg (fun _ _ => zero_le_one) u)
+    (indicator_nonneg (fun _ _ => zero_le_one) u)
+
+private lemma rampMaj_integrable (L w : ℝ) : Integrable (rampMaj L w) :=
+  Integrable.add
+    ((integrable_indicator_iff measurableSet_Icc).mpr
+      (integrableOn_const (by rw [Real.volume_Icc]; exact ENNReal.ofReal_ne_top)))
+    ((integrable_indicator_iff measurableSet_Icc).mpr
+      (integrableOn_const (by rw [Real.volume_Icc]; exact ENNReal.ofReal_ne_top)))
+
+private lemma integral_rampMaj {L w : ℝ} (hw : 0 ≤ w) : ∫ u, rampMaj L w u = 2 * w := by
+  have hi : ∀ a b : ℝ, Integrable ((Icc a b).indicator (1 : ℝ → ℝ)) := fun a b =>
+    (integrable_indicator_iff measurableSet_Icc).mpr
+      (integrableOn_const (by rw [Real.volume_Icc]; exact ENNReal.ofReal_ne_top))
+  unfold rampMaj
+  rw [MeasureTheory.integral_add (hi _ _) (hi _ _),
+    integral_indicator_one measurableSet_Icc, integral_indicator_one measurableSet_Icc,
+    measureReal_def, measureReal_def, Real.volume_Icc, Real.volume_Icc,
+    ENNReal.toReal_ofReal (by linarith), ENNReal.toReal_ofReal (by linarith)]
+  ring
+
+private lemma one_le_rampMaj {L w u : ℝ} (hin : |u| ≤ L / 2) (hedge : L / 2 - w < |u|) :
+    1 ≤ rampMaj L w u := by
+  unfold rampMaj
+  have h0l := indicator_nonneg (s := Icc (-(L / 2)) (-(L / 2) + w)) (f := (1 : ℝ → ℝ))
+    (fun _ _ => zero_le_one) u
+  have h0r := indicator_nonneg (s := Icc (L / 2 - w) (L / 2)) (f := (1 : ℝ → ℝ))
+    (fun _ _ => zero_le_one) u
+  rcases le_or_gt u 0 with hneg | hpos
+  · have hu : u ∈ Icc (-(L / 2)) (-(L / 2) + w) := by
+      rw [abs_of_nonpos hneg] at hin hedge; exact ⟨by linarith, by linarith⟩
+    rw [indicator_of_mem hu, Pi.one_apply]; linarith
+  · have hu : u ∈ Icc (L / 2 - w) (L / 2) := by
+      rw [abs_of_pos hpos] at hin hedge; exact ⟨by linarith, by linarith⟩
+    rw [indicator_of_mem hu, Pi.one_apply]; linarith
+
+/-- substitution: ∫_{−L/2..L/2} g(u/L) du = L · ∫_{−1/2..1/2} g. -/
+theorem integral_scale {g : ℝ → ℝ} {L : ℝ} (hL : 0 < L) :
+    ∫ u in (-(L / 2))..(L / 2), g (u / L) = L * ∫ s in (-(1 : ℝ) / 2)..(1 / 2), g s := by
+  rw [intervalIntegral.integral_comp_div (f := g) hL.ne', smul_eq_mul,
+    show -(L / 2) / L = -(1 : ℝ) / 2 by field_simp,
+    show L / 2 / L = (1 : ℝ) / 2 by field_simp]
+
+/-- shared edge estimate: for `|h| ≤ 1` continuous on `[−L/2, L/2]` and a continuous plateau
+`0 ≤ p ≤ 1` with `p = 1` on `[−L/2+w, L/2−w]` and `p = 0` off `[−L/2, L/2]`,
+`|∫ h·p − ∫_{[−L/2,L/2]} h| ≤ 2w`. -/
+theorem edge_estimate {h p : ℝ → ℝ} {L w : ℝ} (_hL : 0 < L) (hw0 : 0 < w)
+    (_hwL : 2 * w ≤ L) (hh : ∀ u ∈ Icc (-(L / 2)) (L / 2), |h u| ≤ 1)
+    (hp0 : ∀ u, 0 ≤ p u) (hp1 : ∀ u, p u ≤ 1)
+    (hpl : ∀ u : ℝ, |u| ≤ L / 2 - w → p u = 1) (hsupp : ∀ u : ℝ, L / 2 ≤ |u| → p u = 0)
+    (hpc : Continuous p) (hhc : ContinuousOn h (Icc (-(L / 2)) (L / 2))) :
+    |(∫ u, h u * p u) - ∫ u in Icc (-(L / 2)) (L / 2), h u| ≤ 2 * w := by
+  have hrestr : ∫ u, h u * p u = ∫ u in Icc (-(L / 2)) (L / 2), h u * p u := by
+    rw [setIntegral_eq_integral_of_forall_compl_eq_zero]
+    intro x hx
+    rw [mem_Icc, not_and_or, not_le, not_le] at hx
+    have : L / 2 ≤ |x| := by
+      rcases hx with hc | hc
+      · linarith [neg_le_abs x]
+      · linarith [le_abs_self x]
+    rw [hsupp x this, mul_zero]
+  have hIhp : IntegrableOn (fun u => h u * p u) (Icc (-(L / 2)) (L / 2)) :=
+    (hhc.mul hpc.continuousOn).integrableOn_compact isCompact_Icc
+  have hIh : IntegrableOn h (Icc (-(L / 2)) (L / 2)) := hhc.integrableOn_compact isCompact_Icc
+  rw [hrestr, ← MeasureTheory.integral_sub hIhp hIh]
+  have hptw : ∀ u ∈ Icc (-(L / 2)) (L / 2), |h u * p u - h u| ≤ rampMaj L w u := by
+    intro u hu
+    rcases le_or_gt |u| (L / 2 - w) with hpl' | hedge
+    · rw [hpl u hpl', mul_one, sub_self, abs_zero]; exact rampMaj_nonneg L w u
+    · have hbound : |h u * p u - h u| ≤ 1 := by
+        rw [show h u * p u - h u = h u * (p u - 1) by ring, abs_mul]
+        calc |h u| * |p u - 1| ≤ 1 * 1 :=
+              mul_le_mul (hh u hu) (abs_le.mpr ⟨by linarith [hp0 u], by linarith [hp1 u]⟩)
+                (abs_nonneg _) zero_le_one
+          _ = 1 := mul_one 1
+      exact hbound.trans (one_le_rampMaj (abs_le.mpr ⟨hu.1, hu.2⟩) hedge)
+  calc |∫ u in Icc (-(L / 2)) (L / 2), (h u * p u - h u)|
+      ≤ ∫ u in Icc (-(L / 2)) (L / 2), |h u * p u - h u| := abs_integral_le_integral_abs
+    _ ≤ ∫ u in Icc (-(L / 2)) (L / 2), rampMaj L w u :=
+        setIntegral_mono_on (((hhc.mul hpc.continuousOn).sub hhc).abs.integrableOn_compact isCompact_Icc)
+          (rampMaj_integrable L w).integrableOn measurableSet_Icc hptw
+    _ ≤ ∫ u, rampMaj L w u :=
+        setIntegral_le_integral (rampMaj_integrable L w) (ae_of_all _ (rampMaj_nonneg L w))
+    _ = 2 * w := integral_rampMaj hw0.le
+
+/-- **Generic moment comparison for a modulated ramp taper:**
+`|L⁻¹ ∫ φ_f^{2k} − ∫_{-1/2}^{1/2} v(s)^k ds| ≤ 2w/L` whenever `f(u)² = v(u/L)` on `[−L/2, L/2]`,
+with `|v| ≤ 1` continuous on `[−1/2, 1/2]`. -/
+theorem mod_moment_close {f v : ℝ → ℝ} {ϱ : ℝ → ℝ} {L w : ℝ} {k : ℕ}
+    (hϱ : TaperProfile ϱ) (hw : 0 < w) (hwL : 2 * w ≤ L) (hk : 0 < k)
+    (hf2 : ∀ u ∈ Icc (-(L / 2)) (L / 2), f u ^ 2 = v (u / L))
+    (hv_cont : ContinuousOn v (Icc (-(1 / 2 : ℝ)) (1 / 2)))
+    (hv_abs : ∀ s ∈ Icc (-(1 / 2 : ℝ)) (1 / 2), |v s| ≤ 1) :
+    |L⁻¹ * (∫ u, phiM f ϱ L w u ^ (2 * k)) - ∫ s in (-(1 : ℝ) / 2)..(1 / 2), v s ^ k|
+      ≤ 2 * w / L := by
+  have hL : 0 < L := by linarith
+  have hmap : ∀ u ∈ Icc (-(L / 2)) (L / 2), u / L ∈ Icc (-(1 / 2 : ℝ)) (1 / 2) := fun u hu => by
+    constructor
+    · rw [le_div_iff₀ hL]; linarith [hu.1]
+    · rw [div_le_iff₀ hL]; linarith [hu.2]
+  have hsub : ∫ s in (-(1 : ℝ) / 2)..(1 / 2), v s ^ k
+      = L⁻¹ * ∫ u in Icc (-(L / 2)) (L / 2), v (u / L) ^ k := by
+    rw [integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le (by linarith : -(L / 2) ≤ L / 2),
+      integral_scale (g := fun s => v s ^ k) hL]
+    field_simp
+  have hwin : ∫ u, phiM f ϱ L w u ^ (2 * k)
+      = ∫ u, v (u / L) ^ k * Taper.phi ϱ L w u ^ (2 * k) := by
+    refine integral_congr_ae (ae_of_all _ fun u => ?_)
+    by_cases hu : u ∈ Icc (-(L / 2)) (L / 2)
+    · simp only [phiM, mul_pow, pow_mul, hf2 u hu]
+    · rw [mem_Icc, not_and_or, not_le, not_le] at hu
+      have habs : L / 2 ≤ |u| := by
+        rcases hu with h | h
+        · linarith [neg_le_abs u]
+        · linarith [le_abs_self u]
+      have hz := Taper.phi_eq_zero hϱ hw habs
+      simp only [phiM, hz, mul_zero, zero_pow (by omega : 2 * k ≠ 0)]
+  rw [hwin, hsub]
+  have hcore := edge_estimate (h := fun u => v (u / L) ^ k) (p := fun u => Taper.phi ϱ L w u ^ (2 * k))
+    hL hw hwL
+    (fun u hu => by
+      rw [abs_pow]
+      exact (pow_le_pow_left₀ (abs_nonneg _) (hv_abs _ (hmap u hu)) k).trans_eq (one_pow k))
+    (fun u => pow_nonneg (Taper.phi_nonneg hϱ u) _)
+    (fun u => (pow_le_pow_left₀ (Taper.phi_nonneg hϱ u) (Taper.phi_le_one hϱ u) _).trans_eq (one_pow _))
+    (fun u hu => by simp only [Taper.phi_eq_one hϱ hw hu, one_pow])
+    (fun u hu => by simp only [Taper.phi_eq_zero hϱ hw hu, zero_pow (by omega : 2 * k ≠ 0)])
+    ((Taper.phi_continuous hϱ hw hwL).pow (2 * k))
+    ((hv_cont.comp (continuousOn_id.div_const L) hmap).pow k)
+  rw [show L⁻¹ * (∫ u, v (u / L) ^ k * Taper.phi ϱ L w u ^ (2 * k))
+      - L⁻¹ * ∫ u in Icc (-(L / 2)) (L / 2), v (u / L) ^ k
+      = L⁻¹ * ((∫ u, v (u / L) ^ k * Taper.phi ϱ L w u ^ (2 * k))
+        - ∫ u in Icc (-(L / 2)) (L / 2), v (u / L) ^ k) by ring,
+    abs_mul, abs_of_pos (inv_pos.mpr hL)]
+  calc L⁻¹ * |(∫ u, v (u / L) ^ k * Taper.phi ϱ L w u ^ (2 * k))
+        - ∫ u in Icc (-(L / 2)) (L / 2), v (u / L) ^ k|
+      ≤ L⁻¹ * (2 * w) := mul_le_mul_of_nonneg_left hcore (inv_nonneg.mpr hL.le)
+    _ = 2 * w / L := by rw [div_eq_inv_mul]
+
+/-- the sharp cutoff `1_{[−L/2,L/2]} · m`. -/
+def sharpMod (m : ℝ → ℝ) (L : ℝ) (u : ℝ) : ℝ :=
+  (Icc (-(L / 2)) (L / 2)).indicator m u
+
+/-- Autocorrelation of a sharp indicator `1_{[−L/2,L/2]}·v(·/L)`: the full-line integral
+equals the overlap integral. -/
+theorem integral_sharp_autocorr {v : ℝ → ℝ} {L y : ℝ} (hy0 : 0 ≤ y) (hyL : y ≤ L) :
+    ∫ u, sharpMod (fun u => v (u / L)) L u * sharpMod (fun u => v (u / L)) L (u + y)
+      = ∫ u in (-(L / 2))..(L / 2 - y), v (u / L) * v ((u + y) / L) := by
+  have hind : ∀ u : ℝ,
+      sharpMod (fun u => v (u / L)) L u * sharpMod (fun u => v (u / L)) L (u + y)
+        = (Icc (-(L / 2)) (L / 2 - y)).indicator (fun u => v (u / L) * v ((u + y) / L)) u := by
+    intro u
+    unfold sharpMod
+    by_cases hu : u ∈ Icc (-(L / 2)) (L / 2 - y)
+    · have hu1 : u ∈ Icc (-(L / 2)) (L / 2) := ⟨hu.1, by linarith [hu.2]⟩
+      have hu2 : u + y ∈ Icc (-(L / 2)) (L / 2) := ⟨by linarith [hu.1], by linarith [hu.2]⟩
+      rw [indicator_of_mem hu, indicator_of_mem hu1, indicator_of_mem hu2]
+    · rw [indicator_of_notMem hu]
+      rw [mem_Icc, not_and_or, not_le, not_le] at hu
+      rcases hu with hu | hu
+      · rw [indicator_of_notMem (s := Icc (-(L / 2)) (L / 2)) (a := u)
+          (by rw [mem_Icc]; push Not; intro h; linarith), zero_mul]
+      · rw [indicator_of_notMem (s := Icc (-(L / 2)) (L / 2)) (a := u + y)
+          (by rw [mem_Icc]; push Not; intro h; linarith), mul_zero]
+  rw [integral_congr_ae (ae_of_all _ hind), integral_indicator measurableSet_Icc,
+    integral_Icc_eq_integral_Ioc,
+    ← intervalIntegral.integral_of_le (by linarith : -(L / 2) ≤ L / 2 - y)]
+
+/-- **L¹ comparison of `φ_f²` with `sharpMod (v(·/L)) L`:** `∫ |φ_f² − sharpMod| ≤ 2w`. -/
+theorem integral_abs_phiMsq_sub_sharpMod {f v : ℝ → ℝ} {ϱ : ℝ → ℝ} {L w A B : ℝ}
+    (hf : ModFactor f L A B) (hϱ : TaperProfile ϱ) (hw : 0 < w) (hwL : 2 * w ≤ L)
+    (hf2 : ∀ u ∈ Icc (-(L / 2)) (L / 2), f u ^ 2 = v (u / L))
+    (hv0 : ∀ s ∈ Icc (-(1 / 2 : ℝ)) (1 / 2), 0 ≤ v s)
+    (hv1 : ∀ s ∈ Icc (-(1 / 2 : ℝ)) (1 / 2), v s ≤ 1) :
+    ∫ u, |phiM f ϱ L w u ^ 2 - sharpMod (fun u => v (u / L)) L u| ≤ 2 * w := by
+  have hL : 0 < L := by linarith
+  have hmap : ∀ u ∈ Icc (-(L / 2)) (L / 2), u / L ∈ Icc (-(1 / 2 : ℝ)) (1 / 2) := fun u hu => by
+    constructor
+    · rw [le_div_iff₀ hL]; linarith [hu.1]
+    · rw [div_le_iff₀ hL]; linarith [hu.2]
+  have hpt : ∀ u : ℝ, |phiM f ϱ L w u ^ 2 - sharpMod (fun u => v (u / L)) L u| ≤ rampMaj L w u := by
+    intro u
+    rcases le_or_gt |u| (L / 2 - w) with hpl | hedge
+    · have huIcc : u ∈ Icc (-(L / 2)) (L / 2) := by
+        rw [abs_le] at hpl; exact ⟨by linarith [hpl.1], by linarith [hpl.2]⟩
+      simp only [phiM, sharpMod, Taper.phi_eq_one hϱ hw hpl, mul_one,
+        hf2 u huIcc, indicator_of_mem huIcc, sub_self, abs_zero]
+      exact rampMaj_nonneg L w u
+    · rcases le_or_gt |u| (L / 2) with hin | hout
+      · have huIcc : u ∈ Icc (-(L / 2)) (L / 2) := abs_le.mp hin
+        have h2' : phiM f ϱ L w u ^ 2 ≤ 1 :=
+          (pow_le_pow_left₀ (phiM_nonneg hf hϱ u) (phiM_le_one hf hϱ hw u) 2).trans_eq (one_pow 2)
+        have hs0 : 0 ≤ sharpMod (fun u => v (u / L)) L u := by
+          unfold sharpMod; rw [indicator_of_mem huIcc]; exact hv0 _ (hmap u huIcc)
+        have hs1 : sharpMod (fun u => v (u / L)) L u ≤ 1 := by
+          unfold sharpMod; rw [indicator_of_mem huIcc]; exact hv1 _ (hmap u huIcc)
+        have hbound : |phiM f ϱ L w u ^ 2 - sharpMod (fun u => v (u / L)) L u| ≤ 1 :=
+          abs_le.mpr ⟨by linarith [sq_nonneg (phiM f ϱ L w u)], by linarith⟩
+        exact hbound.trans (one_le_rampMaj hin hedge)
+      · have hnot : u ∉ Icc (-(L / 2)) (L / 2) := fun hm => by linarith [abs_le.mpr ⟨hm.1, hm.2⟩]
+        simp only [phiM_eq_zero hϱ hw hout.le, zero_pow two_ne_zero, sharpMod,
+          indicator_of_notMem hnot, sub_self, abs_zero]
+        exact rampMaj_nonneg L w u
+  calc ∫ u, |phiM f ϱ L w u ^ 2 - sharpMod (fun u => v (u / L)) L u|
+      ≤ ∫ u, rampMaj L w u :=
+        integral_mono_of_nonneg (ae_of_all _ fun _ => abs_nonneg _) (rampMaj_integrable L w)
+          (ae_of_all _ hpt)
+    _ = 2 * w := integral_rampMaj hw.le
+
+/-- **Autocorrelation stability**: if `h` and `k` are bounded by `1`, `∫ |h − k| ≤ 2w`,
+and `∫ k(u)k(u+y) = c`, then `|autocorr h y − c| ≤ 4w`. -/
+theorem autocorr_close {h k : ℝ → ℝ} {c w y : ℝ}
+    (hh1 : ∀ u, |h u| ≤ 1) (hk_meas : Measurable k) (hk1 : ∀ u, |k u| ≤ 1)
+    (hint_h : Integrable h) (hint_k : Integrable k)
+    (hCk : ∫ u, k u * k (u + y) = c)
+    (hd2w : ∫ u, |h u - k u| ≤ 2 * w) :
+    |Params.autocorr h y - c| ≤ 4 * w := by
+  have hint_d : Integrable (fun u => h u - k u) := hint_h.sub hint_k
+  have hint_hy : Integrable (fun u => h (u + y)) := hint_h.comp_add_right y
+  have hint_ky : Integrable (fun u => k (u + y)) := hint_k.comp_add_right y
+  have hint_dy : Integrable (fun u => h (u + y) - k (u + y)) := hint_hy.sub hint_ky
+  have hmeas_hy := hint_hy.aestronglyMeasurable
+  have hint_p1 : Integrable (fun u => (h u - k u) * h (u + y)) :=
+    (hint_d.bdd_mul (c := 1) hmeas_hy (ae_of_all _ fun u => by rw [Real.norm_eq_abs]; exact hh1 (u + y))).congr
+      (ae_of_all _ fun u => by ring)
+  have hint_p2 : Integrable (fun u => k u * (h (u + y) - k (u + y))) :=
+    hint_dy.bdd_mul (c := 1) hk_meas.aestronglyMeasurable (ae_of_all _ fun u => by rw [Real.norm_eq_abs]; exact hk1 u)
+  have hint_hh : Integrable (fun u => h u * h (u + y)) :=
+    (hint_h.bdd_mul (c := 1) hmeas_hy (ae_of_all _ fun u => by rw [Real.norm_eq_abs]; exact hh1 (u + y))).congr
+      (ae_of_all _ fun u => by ring)
+  have hint_kk : Integrable (fun u => k u * k (u + y)) :=
+    hint_ky.bdd_mul (c := 1) hk_meas.aestronglyMeasurable (ae_of_all _ fun u => by rw [Real.norm_eq_abs]; exact hk1 u)
+  have hdecomp : Params.autocorr h y - c
+      = (∫ u, (h u - k u) * h (u + y)) + ∫ u, k u * (h (u + y) - k (u + y)) := by
+    have e1 : Params.autocorr h y - c = ∫ u, (h u * h (u + y) - k u * k (u + y)) := by
+      rw [show Params.autocorr h y = ∫ u, h u * h (u + y) from rfl, ← hCk, integral_sub hint_hh hint_kk]
+    rw [e1, ← integral_add hint_p1 hint_p2]
+    exact integral_congr_ae (ae_of_all _ fun u => by ring)
+  have hb1 : |∫ u, (h u - k u) * h (u + y)| ≤ 2 * w :=
+    calc |∫ u, (h u - k u) * h (u + y)| ≤ ∫ u, |(h u - k u) * h (u + y)| := abs_integral_le_integral_abs
+      _ ≤ ∫ u, |h u - k u| := integral_mono_of_nonneg (ae_of_all _ fun _ => abs_nonneg _) hint_d.abs
+            (ae_of_all _ fun u => by
+              dsimp only; rw [abs_mul]; exact (mul_le_mul_of_nonneg_left (hh1 (u + y)) (abs_nonneg _)).trans_eq (mul_one _))
+      _ ≤ 2 * w := hd2w
+  have hb2 : |∫ u, k u * (h (u + y) - k (u + y))| ≤ 2 * w :=
+    calc |∫ u, k u * (h (u + y) - k (u + y))|
+        ≤ ∫ u, |k u * (h (u + y) - k (u + y))| := abs_integral_le_integral_abs
+      _ ≤ ∫ u, |h (u + y) - k (u + y)| := integral_mono_of_nonneg (ae_of_all _ fun _ => abs_nonneg _) hint_dy.abs
+            (ae_of_all _ fun u => by
+              dsimp only; rw [abs_mul]; exact (mul_le_mul_of_nonneg_right (hk1 u) (abs_nonneg _)).trans_eq (one_mul _))
+      _ = ∫ u, |h u - k u| := integral_add_right_eq_self (fun u => |h u - k u|) y
+      _ ≤ 2 * w := hd2w
+  rw [hdecomp]
+  exact (abs_add_le _ _).trans (by linarith)
+
+/-- **Generic autocorrelation comparison for a modulated ramp taper:**
+`|autocorr(φ_f², y) − c| ≤ 4w` for `y ∈ [0, L]`, where `c` is the sharp overlap integral. -/
+theorem autocorr_phiMsq_close {f v : ℝ → ℝ} {ϱ : ℝ → ℝ} {L w A B y c : ℝ}
+    (hf : ModFactor f L A B) (hϱ : TaperProfile ϱ) (hw : 0 < w) (hwL : 2 * w ≤ L)
+    (hf2 : ∀ u ∈ Icc (-(L / 2)) (L / 2), f u ^ 2 = v (u / L))
+    (hv_cont : Continuous v)
+    (hv0 : ∀ s ∈ Icc (-(1 / 2 : ℝ)) (1 / 2), 0 ≤ v s)
+    (hv1 : ∀ s ∈ Icc (-(1 / 2 : ℝ)) (1 / 2), v s ≤ 1)
+    (hy0 : 0 ≤ y) (hyL : y ≤ L)
+    (hC : ∫ u in (-(L / 2))..(L / 2 - y), v (u / L) * v ((u + y) / L) = c) :
+    |Params.autocorr (fun u => phiM f ϱ L w u ^ 2) y - c| ≤ 4 * w := by
+  have hL : 0 < L := by linarith
+  have hmap : ∀ u ∈ Icc (-(L / 2)) (L / 2), u / L ∈ Icc (-(1 / 2 : ℝ)) (1 / 2) := fun u hu => by
+    constructor
+    · rw [le_div_iff₀ hL]; linarith [hu.1]
+    · rw [div_le_iff₀ hL]; linarith [hu.2]
+  have hh1 : ∀ u, |phiM f ϱ L w u ^ 2| ≤ 1 := fun u => by
+    rw [abs_of_nonneg (sq_nonneg _)]
+    exact (pow_le_pow_left₀ (phiM_nonneg hf hϱ u) (phiM_le_one hf hϱ hw u) 2).trans_eq (one_pow 2)
+  have hk_meas : Measurable (sharpMod (fun u => v (u / L)) L) :=
+    Measurable.indicator (hv_cont.comp (continuous_id.div_const L)).measurable measurableSet_Icc
+  have hk1 : ∀ u, |sharpMod (fun u => v (u / L)) L u| ≤ 1 := fun u => by
+    unfold sharpMod
+    by_cases hm : u ∈ Icc (-(L / 2)) (L / 2)
+    · rw [indicator_of_mem hm, abs_of_nonneg (hv0 _ (hmap u hm))]; exact hv1 _ (hmap u hm)
+    · rw [indicator_of_notMem hm, abs_zero]; exact zero_le_one
+  have hint_h : Integrable (fun u => phiM f ϱ L w u ^ 2) :=
+    ((phiM_contDiff hf hϱ hw hwL).pow 2).continuous.integrable_of_hasCompactSupport
+      ((phiM_hasCompactSupport hϱ hw).comp_left (g := fun t => t ^ 2) (by norm_num))
+  have hint_k : Integrable (sharpMod (fun u => v (u / L)) L) :=
+    (integrable_indicator_iff measurableSet_Icc).mpr
+      (((hv_cont.comp (continuous_id.div_const L)).continuousOn).integrableOn_compact isCompact_Icc)
+  have hCk : ∫ u, sharpMod (fun u => v (u / L)) L u * sharpMod (fun u => v (u / L)) L (u + y) = c :=
+    (integral_sharp_autocorr hy0 hyL).trans hC
+  exact autocorr_close hh1 hk_meas hk1 hint_h hint_k hCk
+    (integral_abs_phiMsq_sub_sharpMod hf hϱ hw hwL hf2 hv0 hv1)
+
+/-! ### C¹ facts for autocorrelations -/
+
+section AutocorrC1
+open scoped Convolution
+
+private theorem autocorr_eq_conv {h : ℝ → ℝ} (heven : ∀ x : ℝ, h (-x) = h x) :
+    Params.autocorr h = h ⋆[ContinuousLinearMap.mul ℝ ℝ] h := by
+  funext y
+  show ∫ u, h u * h (u + y) = ∫ t, h t * h (y - t)
+  have e1 : ∫ u, h u * h (u + y) = ∫ t, h (t - y) * h t := by
+    rw [← integral_add_right_eq_self (μ := volume) (fun t => h (t - y) * h t) y]
+    exact integral_congr_ae (ae_of_all _ fun u => by simp only [add_sub_cancel_right])
+  rw [e1]
+  refine integral_congr_ae (ae_of_all _ fun t => ?_)
+  dsimp only; rw [show t - y = -(y - t) by ring, heven, mul_comm]
+
+theorem autocorr_deriv_facts {h : ℝ → ℝ} (hC : ContDiff ℝ 1 h) (hcs : HasCompactSupport h)
+    (heven : ∀ x : ℝ, h (-x) = h x) (hb : ∀ u : ℝ, |h u| ≤ 1)
+    (hI : ∫ u, |deriv h u| ≤ 2) :
+    Differentiable ℝ (Params.autocorr h) ∧ Continuous (deriv (Params.autocorr h))
+      ∧ ∀ y : ℝ, |deriv (Params.autocorr h) y| ≤ 2 := by
+  have hloc : LocallyIntegrable h volume :=
+    (hC.continuous.integrable_of_hasCompactSupport hcs).locallyIntegrable
+  have hD : ∀ y : ℝ, HasDerivAt (Params.autocorr h)
+      ((h ⋆[ContinuousLinearMap.mul ℝ ℝ] deriv h) y) y := fun y => by
+    rw [autocorr_eq_conv heven]
+    exact HasCompactSupport.hasDerivAt_convolution_right _ hloc hcs hC y
+  have hderiv_eq : deriv (Params.autocorr h) = h ⋆[ContinuousLinearMap.mul ℝ ℝ] deriv h :=
+    funext fun y => (hD y).deriv
+  have hcs' : HasCompactSupport (deriv h) := hcs.deriv
+  have hcont' : Continuous (deriv h) := hC.continuous_deriv le_rfl
+  refine ⟨fun y => (hD y).differentiableAt, hderiv_eq ▸ hcs'.continuous_convolution_right _ hloc hcont', ?_⟩
+  intro y
+  rw [hderiv_eq]
+  show |∫ t, h t * deriv h (y - t)| ≤ 2
+  have hint' : Integrable (fun t => deriv h (y - t)) :=
+    (hcont'.integrable_of_hasCompactSupport hcs').comp_sub_left y
+  calc |∫ t, h t * deriv h (y - t)| ≤ ∫ t, |h t * deriv h (y - t)| := abs_integral_le_integral_abs
+    _ ≤ ∫ t, |deriv h (y - t)| := integral_mono_of_nonneg (ae_of_all _ fun _ => abs_nonneg _) hint'.abs
+          (ae_of_all _ fun t => by
+            dsimp only; rw [abs_mul]; exact (mul_le_mul_of_nonneg_right (hb t) (abs_nonneg _)).trans_eq (one_mul _))
+    _ = ∫ t, |deriv h t| := integral_sub_left_eq_self (fun t => |deriv h t|) (μ := volume) y
+    _ ≤ 2 := hI
+
+/-- C¹ facts for `autocorr (φ_f²)`. -/
+theorem phiM_sq_deriv_facts (hf : ModFactor f L A B) (hϱ : TaperProfile ϱ)
+    (hw : 0 < w) (hwL : 2 * w ≤ L) :
+    Differentiable ℝ (Params.autocorr (fun u => phiM f ϱ L w u ^ 2))
+      ∧ Continuous (deriv (Params.autocorr (fun u => phiM f ϱ L w u ^ 2)))
+      ∧ ∀ y : ℝ, |deriv (Params.autocorr (fun u => phiM f ϱ L w u ^ 2)) y| ≤ 2 :=
+  autocorr_deriv_facts
+    (((phiM_contDiff hf hϱ hw hwL).pow 2).of_le (by norm_num))
+    ((phiM_hasCompactSupport hϱ hw).comp_left (g := fun t => t ^ 2) (by norm_num))
+    (fun x => by rw [phiM_even hf])
+    (fun u => by
+      rw [abs_of_nonneg (sq_nonneg _)]
+      exact (pow_le_pow_left₀ (phiM_nonneg hf hϱ u) (phiM_le_one hf hϱ hw u) 2).trans_eq (one_pow 2))
+    (integral_abs_deriv_phiM_sq_le hf hϱ hw hwL)
+
+end AutocorrC1
+
 end Zeta23
 
 end

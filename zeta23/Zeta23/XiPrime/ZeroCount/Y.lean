@@ -16,9 +16,6 @@ These are exactly the two inputs (growth on a disc inside Re s > 0, lower bound 
 Jensen/Landau need; cf. Zeta23/RvM/LocalCount.lean and Zeta23/WeilEF/Landau.lean for ζ.
 -/
 import Zeta23.XiPrime.Seam
-import Zeta23.RvM.ZetaGrowth
-import Zeta23.GammaFacts.StirlingVert
-import Zeta23.FromPNTPlus.ZetaBounds
 import Mathlib.Analysis.Complex.Liouville
 
 open Complex Set Filter Topology Metric
@@ -250,11 +247,7 @@ theorem Yfn_analyticOnNhd_disc (t : ℝ) {r : ℝ} (hr : r < 2) :
 
 /-! ### the line Re s = 2 -/
 
-lemma two_line_re (t : ℝ) : ((2 : ℂ) + t * I).re = 2 := by simp
-lemma two_line_im (t : ℝ) : ((2 : ℂ) + t * I).im = t := by simp
 lemma two_line_ne_one (t : ℝ) : (2 : ℂ) + t * I ≠ 1 := fun h => by
-  have := congrArg Complex.re h; simp at this
-lemma two_line_ne_zero (t : ℝ) : (2 : ℂ) + t * I ≠ 0 := fun h => by
   have := congrArg Complex.re h; simp at this
 lemma zeta_two_line_ne_zero (t : ℝ) : riemannZeta (2 + t * I) ≠ 0 :=
   riemannZeta_ne_zero_of_one_lt_re (by simp)

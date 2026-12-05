@@ -14,9 +14,5 @@ Zeta23/XiPrime/QuarticWindow.lean — umbrella for the ξ′ quartic-window admi
                                  localHypsCoreQ_eventually
   QuarticWindow/Family.lean    — admFamily_phiV_quartic / admFamily_atV_quartic (the AdmFamily bundle)
 -/
-import Zeta23.XiPrime.QuarticWindow.Params
-import Zeta23.XiPrime.QuarticWindow.ModWindow
-import Zeta23.XiPrime.QuarticWindow.Quartic
 import Zeta23.XiPrime.QuarticWindow.ZeroSide
-import Zeta23.XiPrime.QuarticWindow.Moments
 import Zeta23.XiPrime.QuarticWindow.Family

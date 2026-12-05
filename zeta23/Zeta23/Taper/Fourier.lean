@@ -160,14 +160,6 @@ theorem integrable_re_paperFT_sq_and {f : ℝ → ℂ} {Λ : ℝ} (hf : ContDiff
 
 /-! ### The paper's autocorrelation `(v ⋆ v)(y) := ∫ v(u) v(u+y) du` [eq:PhigA] versus Mathlib's convolution -/
 
-/-- `v ⋆ v` is even (no hypothesis on `v`: substitute `u ↦ u − y`). -/
-theorem autocorr_neg (v : ℝ → ℝ) (y : ℝ) : Params.autocorr v (-y) = Params.autocorr v y := by
-  simp only [Params.autocorr]
-  rw [← integral_add_right_eq_self _ y]
-  congr 1 with u
-  rw [mul_comm]
-  ring_nf
-
 /-- For EVEN real `v`, the complexified autocorrelation is Mathlib's convolution `v_ℂ ⋆ v_ℂ`:
 `∫ v(u)v(u+y) du = ∫ v(t) v(y−t) dt` (substitute `u = −t`, use `v(−t) = v(t)`). -/
 theorem ofReal_autocorr_eq_convolution (hv : ∀ u, v (-u) = v u) :

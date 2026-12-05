@@ -77,17 +77,27 @@ consume at fixed λ):
 * each `O(·)` is an `EvBound`: `∃ C > 0, ∃ T₀, ∀ T ≥ T₀, |lhs − main| ≤ C · err`; the paper has `C`
   depending only on `ϱ` and `T₀` on `λ` — here both may depend on all of `P = (ϱ, λ, w)`;
 * only the second forms of [eq:tr1] (both equalities given) and of [eq:tr2] are recorded — they are
-  what §6 uses; the first form of [eq:tr2] is an intermediate result proved in `PrimeSideB`. -/
-structure TracesBounds (P : Params) (aT trG trG2 Ncnt : ℝ → ℝ) : Prop where
+  what §6 uses; the first form of [eq:tr2] is an intermediate result proved in `PrimeSideB`.
+  Parametric in error rate `Err`, main term `mainTr2`, and density log `ell1f` (unifies
+  `TracesBounds`, `TracesBoundsE`, and `ThmE.TracesBoundsChi`). -/
+structure TracesBoundsG (P : Params) (Err aT trG trG2 mainTr2 ell1f Ncnt : ℝ → ℝ) : Prop where
   /-- [eq:tr1], first equality: `tr G̃ = a L N(T,2T) + O(L √X)`. -/
   tr1 : EvBound (fun T => trG T - aT T * P.L T * Ncnt T) (fun T => P.L T * Real.sqrt (P.X T))
-  /-- [eq:tr1], second equality: `tr G̃ = L N(T,2T) (1 + O(𝓔_T))`. -/
-  tr1' : EvBound (fun T => trG T - P.L T * Ncnt T) (fun T => P.calE T * (P.L T * Ncnt T))
-  /-- [eq:tr2], second form: `tr G̃² = (T L/2π)(ℓ₁² + L²/3)(1 + O(𝓔_T))`. -/
-  tr2 : EvBound (fun T => trG2 T - P.mainTr2 T) (fun T => P.calE T * P.mainTr2 T)
-  /-- [eq:ratio]: `(tr G̃)² / tr G̃² = F(λ₁) N(T,2T) (1 + O(𝓔_T))` with `λ₁ = L/ℓ₁` (not `λ`). -/
-  ratio : EvBound (fun T => trG T ^ 2 / trG2 T - Ffun (P.lam1 T) * Ncnt T)
-    (fun T => P.calE T * (Ffun (P.lam1 T) * Ncnt T))
+  /-- [eq:tr1], second equality: `tr G̃ = L N(T,2T) (1 + O(Err))`. -/
+  tr1' : EvBound (fun T => trG T - P.L T * Ncnt T) (fun T => Err T * (P.L T * Ncnt T))
+  /-- [eq:tr2], second form: `tr G̃² = mainTr2 (1 + O(Err))`. -/
+  tr2 : EvBound (fun T => trG2 T - mainTr2 T) (fun T => Err T * mainTr2 T)
+  /-- [eq:ratio]: `(tr G̃)² / tr G̃² = F(L / ell1f) N(T,2T) (1 + O(Err))`. -/
+  ratio : EvBound (fun T => trG T ^ 2 / trG2 T - Ffun (P.L T / ell1f T) * Ncnt T)
+    (fun T => Err T * (Ffun (P.L T / ell1f T) * Ncnt T))
+
+/-- The four conclusions of `[thm:traces]` with an abstract error rate `Err`. -/
+abbrev TracesBoundsE (P : Params) (Err aT trG trG2 Ncnt : ℝ → ℝ) : Prop :=
+  TracesBoundsG P Err aT trG trG2 P.mainTr2 ell1 Ncnt
+
+/-- The four conclusions of `[thm:traces]` with error rate `P.calE`. -/
+abbrev TracesBounds (P : Params) (aT trG trG2 Ncnt : ℝ → ℝ) : Prop :=
+  TracesBoundsG P P.calE aT trG trG2 P.mainTr2 ell1 Ncnt
 
 /-- Canonical instantiation of `TracesBounds`:
 `ThmTracesHyp P Z` := [thm:traces] for the prime-side traces `P.trGtilde`, `P.trGtildeSq` of

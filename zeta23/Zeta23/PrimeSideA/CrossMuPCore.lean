@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-import Zeta23.PrimeSideA.Defs
+import Zeta23.PrimeSideA.Basic
 
 /-!
 # Analytic core of [prop:cross] (i): the double integration by parts for `𝓜[u, cos(·y)]`
@@ -15,7 +15,7 @@ See `Zeta23/PrimeSideA/CrossMuP.lean` for the statement of [prop:cross](i) and t
 noncomputable section
 
 open MeasureTheory Real Set Finset
-open scoped BigOperators
+open scoped BigOperators ArithmeticFunction
 
 namespace Zeta23
 namespace PrimeSide
@@ -23,21 +23,42 @@ namespace PrimeSide
 section CrossMuPCore
 variable {Φ : ℝ → ℝ} {T : ℝ}
 
-lemma Mform_integrableOn' (hΦ : Continuous Φ) {u v : ℝ → ℝ} (hu : Continuous u)
-    (hv : Continuous v) :
-    IntegrableOn (fun q : ℝ × ℝ => (Φ (q.1 - q.2)) ^ 2 * u q.1 * v q.2)
-      ((Set.Icc T (2 * T)) ×ˢ (Set.Icc T (2 * T))) := by
-  apply ContinuousOn.integrableOn_compact (isCompact_Icc.prod isCompact_Icc)
-  apply Continuous.continuousOn
-  fun_prop
-
-/-- `∫_S Φ(x−y)² dy ≤ ∫_ℝ Φ²`. -/
-lemma setIntegral_sq_shift_le_left (hΦint : Integrable (fun x => Φ x ^ 2)) (S : Set ℝ) (x : ℝ) :
-    ∫ y in S, Φ (x - y) ^ 2 ≤ ∫ y, Φ y ^ 2 := by
-  calc ∫ y in S, Φ (x - y) ^ 2 ≤ ∫ y, Φ (x - y) ^ 2 :=
-        setIntegral_le_integral (hΦint.comp_sub_left x)
-          (Filter.Eventually.of_forall fun y => sq_nonneg _)
-    _ = ∫ y, Φ y ^ 2 := integral_sub_left_eq_self (fun y => Φ y ^ 2) volume x
+/-- Expand `𝓜[Φ, u, D]` when the density `D` is a finite cosine/sine sum with
+coefficients `coef n` and character values `c n`. The ζ (`Pc`) and χ (`PXc`) versions
+differ only in `D`, `coef`, and the density expansion. -/
+lemma Mform_eq_sum_of_density (hΦ : Continuous Φ) {u : ℝ → ℝ} (hu : Continuous u)
+    (D : ℝ → ℝ) (c : ℕ → ℂ) (coef : ℕ → ℝ) (X T : ℝ)
+    (hD : ∀ q : ℝ × ℝ, Φ (q.1 - q.2) ^ 2 * u q.1 * D q.2
+      = ∑ n ∈ Finset.Ioc 0 ⌊X⌋₊, coef n *
+          ((c n).re * (Φ (q.1 - q.2) ^ 2 * u q.1 * Real.cos (q.2 * Real.log n))
+            + (c n).im * (Φ (q.1 - q.2) ^ 2 * u q.1 * Real.sin (q.2 * Real.log n)))) :
+    Mform Φ T u D
+      = ∑ n ∈ Finset.Ioc 0 ⌊X⌋₊, coef n *
+          ((c n).re * Mform Φ T u (fun t => Real.cos (t * Real.log n))
+            + (c n).im * Mform Φ T u (fun t => Real.sin (t * Real.log n))) := by
+  unfold Mform
+  have h1 : (fun q : ℝ × ℝ => Φ (q.1 - q.2) ^ 2 * u q.1 * D q.2)
+      = fun q => ∑ n ∈ Finset.Ioc 0 ⌊X⌋₊, coef n *
+          ((c n).re * (Φ (q.1 - q.2) ^ 2 * u q.1 * Real.cos (q.2 * Real.log n))
+            + (c n).im * (Φ (q.1 - q.2) ^ 2 * u q.1 * Real.sin (q.2 * Real.log n))) :=
+    funext hD
+  rw [h1, integral_finsetSum]
+  · refine Finset.sum_congr rfl fun n _ => ?_
+    rw [integral_const_mul]
+    congr 1
+    have i1 := (Mform_integrableOn (T := T) hΦ hu
+      (show Continuous fun t : ℝ => Real.cos (t * Real.log n) by fun_prop)).const_mul ((c n).re)
+    have i2 := (Mform_integrableOn (T := T) hΦ hu
+      (show Continuous fun t : ℝ => Real.sin (t * Real.log n) by fun_prop)).const_mul ((c n).im)
+    beta_reduce at i1 i2
+    rw [integral_add i1 i2, integral_const_mul, integral_const_mul]
+  · intro n _
+    have i1 := (Mform_integrableOn (T := T) hΦ hu
+      (show Continuous fun t : ℝ => Real.cos (t * Real.log n) by fun_prop)).const_mul ((c n).re)
+    have i2 := (Mform_integrableOn (T := T) hΦ hu
+      (show Continuous fun t : ℝ => Real.sin (t * Real.log n) by fun_prop)).const_mul ((c n).im)
+    beta_reduce at i1 i2
+    exact (i1.add i2).const_mul _
 
 /-- Icc-set-integral = interval integral (`T ≤ 2T`). -/
 lemma setIntegral_Icc_eq_intervalIntegral (hT : 0 ≤ T) (f : ℝ → ℝ) :
@@ -50,7 +71,7 @@ lemma Mform_eq_iter (hΦ : Continuous Φ) {u v : ℝ → ℝ} (hu : Continuous u
     Mform Φ T u v
       = ∫ τ in Icc T (2 * T), u τ * ∫ τ' in Icc T (2 * T), Φ (τ - τ') ^ 2 * v τ' := by
   unfold Mform
-  rw [Measure.volume_eq_prod, setIntegral_prod _ (Mform_integrableOn' hΦ hu hv)]
+  rw [Measure.volume_eq_prod, setIntegral_prod _ (Mform_integrableOn hΦ hu hv)]
   refine setIntegral_congr_fun measurableSet_Icc fun τ _ => ?_
   rw [← integral_const_mul]
   exact integral_congr_ae (ae_of_all _ fun τ' => by ring)
@@ -253,8 +274,8 @@ theorem abs_Mform_cos_phase_le (hT : 0 ≤ T) (hΦ : ContDiff ℝ 1 Φ)
         _ = _ := one_mul _
     · rw [integral_add, integral_add, integral_const_mul, integral_const_mul, setIntegral_const,
         hvol, smul_eq_mul]
-      · have h1 := setIntegral_sq_shift_le_left hΦint (Icc T (2 * T)) (2 * T)
-        have h2 := setIntegral_sq_shift_le_left hΦint (Icc T (2 * T)) T
+      · have h1 := setIntegral_sq_shift_le hΦint (Icc T (2 * T)) (2 * T)
+        have h2 := setIntegral_sq_shift_le hΦint (Icc T (2 * T)) T
         simp only [hΨdef] at h1 h2 ⊢
         nlinarith
       all_goals { apply Continuous.integrableOn_Icc; fun_prop }
@@ -274,6 +295,151 @@ theorem abs_Mform_cos_le (hT : 0 ≤ T) (hΦ : ContDiff ℝ 1 Φ)
     {y : ℝ} (hy : y ≠ 0) :
     |Mform Φ T u (fun t => Real.cos (t * y))| ≤ (4 * B + D * T) * (∫ x, Φ x ^ 2) / |y| := by
   simpa only [add_zero] using abs_Mform_cos_phase_le hT hΦ hΦint hu hB hD hy 0
+
+/-- `𝓜[u, PcDir X c]` as the finite cos/sin-split sum. -/
+lemma Mform_u_PcDir_eq {Φ u : ℝ → ℝ} (hΦ : Continuous Φ) (hu : Continuous u)
+    (c : ℕ → ℂ) (X T : ℝ) :
+    Mform Φ T u (PcDir X c)
+      = ∑ n ∈ Finset.Ioc 0 ⌊X⌋₊, ((1 / Real.pi) * (Real.sqrt n)⁻¹)
+          * ((c n).re * Mform Φ T u (fun t => Real.cos (t * Real.log n))
+             + (c n).im * Mform Φ T u (fun t => Real.sin (t * Real.log n))) :=
+  Mform_eq_sum_of_density hΦ hu (PcDir X c) c
+    (fun n => (1 / Real.pi) * (Real.sqrt n)⁻¹) X T
+    (by
+      intro q; unfold PcDir; rw [Finset.mul_sum, Finset.mul_sum]
+      exact Finset.sum_congr rfl fun n _ => by rw [div_eq_mul_inv]; ring)
+
+/-- **Unified `[prop:cross](i)` bound for `𝓜[u, PcDir X c]`**: given `Φ, u ∈ C¹` with
+`|u| ≤ B`, `|u'| ≤ D` on `[T, 2T]`, `∫ Φ² ≤ S`, and `c 1 = 0`,
+`|𝓜[u, PcDir X c]| ≤ (2/π) · (4B + DT) · S · Σ_{n≤X} ‖c n‖ / (√n log n)`. -/
+theorem abs_Mform_u_PcDir_le {Φ u : ℝ → ℝ} {T X B D S : ℝ} {c : ℕ → ℂ}
+    (hT : 0 ≤ T) (hΦ : ContDiff ℝ 1 Φ) (hΦint : Integrable (fun x => Φ x ^ 2))
+    (hu : ContDiff ℝ 1 u)
+    (hB : ∀ τ ∈ Icc T (2 * T), |u τ| ≤ B) (hD : ∀ τ ∈ Icc T (2 * T), |deriv u τ| ≤ D)
+    (hS : ∫ x, Φ x ^ 2 ≤ S) (hB0 : 0 ≤ B) (hD0 : 0 ≤ D) (hc1 : c 1 = 0) :
+    |Mform Φ T u (PcDir X c)|
+      ≤ (2 / Real.pi) * (4 * B + D * T) * S
+          * ∑ n ∈ Finset.Ioc 0 ⌊X⌋₊, ‖c n‖ / (Real.sqrt n * Real.log n) := by
+  set IΦ := ∫ x, Φ x ^ 2 with hIΦdef
+  have hIΦ0 : 0 ≤ IΦ := integral_nonneg fun x => sq_nonneg _
+  have hS0 : 0 ≤ S := hIΦ0.trans hS
+  set K : ℝ := (4 * B + D * T) * S
+  have hK0 : 0 ≤ K := by positivity
+  have hosc : ∀ n ∈ Finset.Ioc 0 ⌊X⌋₊,
+      |((1 / Real.pi) * (Real.sqrt n)⁻¹)
+          * ((c n).re * Mform Φ T u (fun t => Real.cos (t * Real.log n))
+             + (c n).im * Mform Φ T u (fun t => Real.sin (t * Real.log n)))|
+        ≤ (2 / Real.pi) * K * (‖c n‖ / (Real.sqrt n * Real.log n)) := by
+    intro n hn
+    rcases Nat.lt_or_ge n 2 with h2 | h2
+    · have hn1 : n = 1 := by have := (Finset.mem_Ioc.mp hn).1; omega
+      subst hn1; simp [hc1]
+    · have hy : 0 < Real.log n := Real.log_pos (by exact_mod_cast h2)
+      have hMc := abs_Mform_cos_le hT hΦ hΦint hu hB hD hy.ne'
+      rw [abs_of_pos hy] at hMc
+      have hsin_eq : Mform Φ T u (fun t => Real.sin (t * Real.log n))
+          = Mform Φ T u (fun t => Real.cos (t * Real.log n + -(π / 2))) := by
+        unfold Mform
+        refine integral_congr_ae (Filter.Eventually.of_forall fun z => ?_)
+        simp only []
+        rw [show z.2 * Real.log n + -(π / 2) = z.2 * Real.log n - π / 2 by ring,
+          Real.cos_sub_pi_div_two]
+      have hMs := abs_Mform_cos_phase_le hT hΦ hΦint hu hB hD hy.ne' (-(π / 2))
+      rw [abs_of_pos hy, ← hsin_eq] at hMs
+      have hKI : (4 * B + D * T) * IΦ / Real.log n ≤ K / Real.log n := by
+        dsimp only [K]; gcongr
+      have h1 : |(c n).re * Mform Φ T u (fun t => Real.cos (t * Real.log n))
+          + (c n).im * Mform Φ T u (fun t => Real.sin (t * Real.log n))|
+          ≤ 2 * ‖c n‖ * (K / Real.log n) := by
+        calc _ ≤ |(c n).re| * |Mform Φ T u (fun t => Real.cos (t * Real.log n))|
+              + |(c n).im| * |Mform Φ T u (fun t => Real.sin (t * Real.log n))| :=
+                (abs_add_le _ _).trans (by rw [abs_mul, abs_mul])
+          _ ≤ ‖c n‖ * (K / Real.log n) + ‖c n‖ * (K / Real.log n) :=
+              add_le_add
+                (mul_le_mul (Complex.abs_re_le_norm _) (hMc.trans hKI) (abs_nonneg _) (norm_nonneg _))
+                (mul_le_mul (Complex.abs_im_le_norm _) (hMs.trans hKI) (abs_nonneg _) (norm_nonneg _))
+          _ = 2 * ‖c n‖ * (K / Real.log n) := by ring
+      rw [abs_mul, abs_of_nonneg (by positivity : (0 : ℝ) ≤ (1 / Real.pi) * (Real.sqrt n)⁻¹)]
+      calc (1 / Real.pi) * (Real.sqrt n)⁻¹ * |_|
+          ≤ (1 / Real.pi) * (Real.sqrt n)⁻¹ * (2 * ‖c n‖ * (K / Real.log n)) :=
+            mul_le_mul_of_nonneg_left h1 (by positivity)
+        _ = (2 / Real.pi) * K * (‖c n‖ / (Real.sqrt n * Real.log n)) := by field_simp
+  rw [Mform_u_PcDir_eq hΦ.continuous hu.continuous]
+  refine (Finset.abs_sum_le_sum_abs _ _).trans ((Finset.sum_le_sum hosc).trans ?_)
+  rw [← Finset.mul_sum]
+  exact le_of_eq (by dsimp only [K]; ring)
+
+/-- **Unified cross-term `𝓜[u, P_c]` bound** for `LocalHypsCore`:
+given `u ∈ C¹` with `|u| ≤ Cμ · l` on `[T, 2T]` and `|u'| ≤ Cd / |τ|` on `|τ| ≥ 1`, and any
+`c : ℕ → ℂ` with `c 1 = 0`,
+`|𝓜[u, PcDir p.X c]| ≤ 4 * (4 * Cμ + |Cd|) * p.l * p.L * Σ_{n ≤ X} ‖c n‖ / (√n · log n)`. -/
+theorem abs_Mform_u_PcDir_of_localHyps {cϱ : ℝ} {p : Setting} {F : LocalFun}
+    (hF : LocalHypsCore cϱ p F) (hT1 : 1 ≤ p.T)
+    {u : ℝ → ℝ} (hu : ContDiff ℝ 1 u) {Cμ Cd : ℝ} (hCμ : 0 ≤ Cμ)
+    (hB : ∀ τ ∈ Set.Icc p.T (2 * p.T), |u τ| ≤ Cμ * p.l)
+    (hCd : ∀ τ : ℝ, 1 ≤ |τ| → |deriv u τ| ≤ Cd / |τ|)
+    {c : ℕ → ℂ} (hc1 : c 1 = 0) :
+    |Mform F.Phi p.T u (PcDir p.X c)|
+      ≤ 4 * (4 * Cμ + |Cd|) * p.l * p.L
+        * ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / (Real.sqrt n * Real.log n) := by
+  have hl1 : 1 ≤ p.l := hF.one_le_l
+  have hL : 0 < p.L := hF.L_pos
+  have hTne : p.T ≠ 0 := by linarith
+  have hD : ∀ τ ∈ Set.Icc p.T (2 * p.T), |deriv u τ| ≤ |Cd| / p.T := fun τ hτ => by
+    have hτ1 : 1 ≤ |τ| := by rw [abs_of_nonneg (by linarith [hτ.1])]; linarith [hτ.1]
+    refine (hCd τ hτ1).trans ?_
+    rw [abs_of_nonneg (by linarith [hτ.1])]
+    exact (div_le_div_of_nonneg_right (le_abs_self _) (by linarith [hτ.1])).trans
+      (div_le_div_of_nonneg_left (abs_nonneg _) (by linarith) hτ.1)
+  have hsum0 : 0 ≤ ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / (Real.sqrt n * Real.log n) :=
+    Finset.sum_nonneg fun n _ => div_nonneg (norm_nonneg _)
+      (mul_nonneg (Real.sqrt_nonneg _) (Real.log_natCast_nonneg _))
+  refine (abs_Mform_u_PcDir_le (by linarith) hF.Phi_contDiff hF.Phi_sq_integrable hu
+    hB hD hF.integral_Phi_sq_le (by positivity) (by positivity) hc1).trans ?_
+  rw [div_mul_cancel₀ _ hTne]
+  have h1 : (2 / Real.pi) * (4 * (Cμ * p.l) + |Cd|) * (2 * Real.pi * p.L)
+      = 4 * (4 * Cμ * p.l + |Cd|) * p.L := by field_simp; ring
+  rw [h1]
+  have h2 : 4 * Cμ * p.l + |Cd| ≤ (4 * Cμ + |Cd|) * p.l := by nlinarith [abs_nonneg Cd]
+  calc 4 * (4 * Cμ * p.l + |Cd|) * p.L * _
+      ≤ 4 * ((4 * Cμ + |Cd|) * p.l) * p.L * _ := by gcongr
+    _ = _ := by ring
+
+/-- Chebyshev specialization of `abs_Mform_u_PcDir_of_localHyps` when `∀ n, ‖c n‖ ≤ Λ n`:
+`|𝓜[u, PcDir p.X c]| ≤ C · l · √X` eventually (shared by `CrossMuP` and `CrossMuPChi`). -/
+theorem abs_Mform_u_PcDir_eventually {cϱ lam : ℝ} (hcheb : Zeta23.ChebyshevMertens)
+    (hlam : 0 < lam ∧ lam ≤ 1)
+    {u : ℝ → ℝ} (hu : ContDiff ℝ 1 u) {Cμ T₁ Cd : ℝ} (hCμ : 0 ≤ Cμ)
+    (hB : ∀ p : Setting, T₁ ≤ p.T → ∀ τ ∈ Set.Icc p.T (2 * p.T), |u τ| ≤ Cμ * p.l)
+    (hCd : ∀ τ : ℝ, 1 ≤ |τ| → |deriv u τ| ≤ Cd / |τ|)
+    {c : ℕ → ℂ} (hc : ∀ n, ‖c n‖ ≤ Λ n) :
+    ∃ C : ℝ, EventuallyAtCore cϱ lam (fun p F =>
+      |Mform F.Phi p.T u (PcDir p.X c)| ≤ C * (p.l * Real.sqrt p.X)) := by
+  obtain ⟨Cc, hCc⟩ := hcheb.cheb1c
+  have hc1 : c 1 = 0 := norm_le_zero_iff.mp (by simpa using hc 1)
+  refine ⟨4 * (4 * Cμ + |Cd|) * |Cc|, max T₁ (2 * Real.pi * Real.exp (|(2 : ℝ)| / lam)),
+    fun p F hplam hT hF => ?_⟩
+  have hT2 : 2 * Real.pi * Real.exp (|(2 : ℝ)| / p.lam) ≤ p.T := by
+    rw [hplam]; exact (le_max_right _ _).trans hT
+  have hlam0 : 0 < p.lam := hplam ▸ hlam.1
+  have hT1 : 1 ≤ p.T := Setting.one_le_T (div_nonneg (abs_nonneg _) hlam0.le) hT2
+  have hX2 : 2 ≤ p.X := Setting.le_X_of_T hlam0 hT2
+  have hL : 0 < p.L := hF.L_pos
+  have hsum : ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / (Real.sqrt n * Real.log n)
+      ≤ |Cc| * Real.sqrt p.X / p.L := by
+    have hle : ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, ‖c n‖ / (Real.sqrt n * Real.log n)
+        ≤ ∑ n ∈ Finset.Ioc 0 ⌊p.X⌋₊, (Λ n : ℝ) / (Real.sqrt n * Real.log n) :=
+      Finset.sum_le_sum fun n _ => div_le_div_of_nonneg_right (hc n)
+        (mul_nonneg (Real.sqrt_nonneg _) (Real.log_natCast_nonneg _))
+    have h := hCc p.X hX2
+    rw [show Real.log p.X = p.L by simp [Setting.X]] at h
+    exact hle.trans (h.trans (by gcongr; exact le_abs_self _))
+  refine (abs_Mform_u_PcDir_of_localHyps hF hT1 hu hCμ
+    (hB p ((le_max_left _ _).trans hT)) hCd hc1).trans ?_
+  have hl0 : 0 ≤ p.l := by linarith [hF.one_le_l]
+  calc 4 * (4 * Cμ + |Cd|) * p.l * p.L * _
+      ≤ 4 * (4 * Cμ + |Cd|) * p.l * p.L * (|Cc| * Real.sqrt p.X / p.L) := by gcongr
+    _ = 4 * (4 * Cμ + |Cd|) * |Cc| * (p.l * Real.sqrt p.X) := by field_simp
 
 end CrossMuPCore
 

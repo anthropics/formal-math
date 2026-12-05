@@ -88,7 +88,7 @@ theorem riemannZeta_conj {s : ℂ} (hs : s ≠ 1) :
   have hagree : (fun z => conj (riemannZeta (conj z))) =ᶠ[nhds (2 : ℂ)] riemannZeta := by
     have hopen : IsOpen {z : ℂ | 1 < z.re} := isOpen_lt continuous_const Complex.continuous_re
     have h2 : (2 : ℂ) ∈ {z : ℂ | 1 < z.re} := by
-      simp only [Set.mem_setOf_eq]
+      simp only [Set.mem_ofPred_eq]
       norm_num
     filter_upwards [hopen.mem_nhds h2] with z hz
     exact zeta_conj_of_one_lt_re hz

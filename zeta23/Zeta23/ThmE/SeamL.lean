@@ -334,7 +334,7 @@ theorem LSeam_one_le_mult (hq : 1 < q) (hprim : χ.IsPrimitive) :
   unfold zeroMultL
   obtain ⟨n, hn⟩ := ENat.ne_top_iff_exists.mp hnetop
   rw [← hn] at hne0 ⊢
-  simp only [ENat.toNat_coe, ne_eq, Nat.cast_eq_zero] at hne0 ⊢
+  simp only [ENat.toNat_natCast, ne_eq, Nat.cast_eq_zero] at hne0 ⊢
   omega
 
 /-- local finiteness of the zeros of L(·,χ) in ordinate windows. -/

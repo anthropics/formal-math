@@ -31,7 +31,6 @@ open Zeta23.WeilEF (Hfn Hfn_mirror gamma_line_shift gammaR_bracket prime_side_li
 
 /-! ## §A. The archimedean line -/
 
-
 open Complex MeasureTheory Filter Topology
 open Zeta23.WeilEF (Hfn Hfn_mirror gamma_line_shift gammaR_bracket norm_Hfn_le
   continuous_Hfn_line integrable_Hfn_mul_logDeriv_Gammaℝ)
@@ -39,19 +38,6 @@ open Zeta23.WeilEF (Hfn Hfn_mirror gamma_line_shift gammaR_bracket norm_Hfn_le
 /-- L splits as Γℝ′/Γℝ + (1/s + 1/(s−1)) (definition). -/
 theorem Lfn_eq (s : ℂ) : Lfn s = logDeriv Complex.Gammaℝ s + (1 / s + 1 / (s - 1)) := by
   unfold Lfn; ring
-
-/-- 1/s + 1/(s−1) is the logarithmic derivative of s(s−1), off {0,1}. -/
-theorem logDeriv_mul_sub_one {s : ℂ} (h0 : s ≠ 0) (h1 : s ≠ 1) :
-    logDeriv (fun w : ℂ => w * (w - 1)) s = 1 / s + 1 / (s - 1) := by
-  have h1' : s - 1 ≠ 0 := sub_ne_zero.mpr h1
-  rw [logDeriv_mul (f := fun w : ℂ => w) (g := fun w : ℂ => w - 1) s h0 h1'
-    differentiableAt_id (differentiableAt_id.sub_const 1)]
-  have e1 : logDeriv (fun w : ℂ => w) s = 1 / s := by
-    rw [logDeriv_apply]; simp
-  have e2 : logDeriv (fun w : ℂ => w - 1) s = 1 / (s - 1) := by
-    rw [logDeriv_apply]
-    simp
-  rw [e1, e2]
 
 /-- **Γℝ piece** (WeilEF.gamma_line_shift + gammaR_bracket):
 (1/2π)∫[H(c+it)+H(1−c−it)]·Γℝ′/Γℝ(c+it) dt = (1/2π)∫ h_k(r)·gammaBracket(r) dr. -/
@@ -124,7 +110,6 @@ theorem archimedean_line {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCom
     ring
   rw [hsplit, mul_add, gamma_line hk hkc hc1 hc2, hR]
   ring
-
 
 /-! ## §B. The generic line Re s = c: two-sided weight and the ζ-case evaluation -/
 

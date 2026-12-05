@@ -14,7 +14,7 @@ f_Q″ = (h″ − 2f_Q′²)/(2f_Q) (differentiate f_Q·f_Q = h twice) give |f_
 |f_Q″| ≤ (5/8)(64/5 + 2·(3/2)²)/L² < 12/L².  Smoothness: vQuartic > 0 on |s| < 3/5, so f_Q = √∘vQuartic∘(·/L) is C^∞
 on |u| < (3/5)L ⊇ [−L/2, L/2] + margin L/10.
 -/
-import Zeta23.XiPrime.QuarticWindow.ModWindow
+import Zeta23.ThmD.ModWindow
 import Zeta23.XiPrime.QuarticWindow.Params
 import Zeta23.XiPrime.Certificate.Poly
 

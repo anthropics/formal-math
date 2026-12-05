@@ -21,7 +21,6 @@ satisfy the three bookkeeping identities by rfl.
 -/
 import Zeta23.XiPrime.PrimeSide.Concrete
 import Zeta23.PrimeSideB.Traces
-import Zeta23.Assembly
 
 noncomputable section
 
@@ -42,8 +41,6 @@ variable (Q : Params) (T : ℝ)
 the Z′ layer uses `cΠ = 2`). -/
 def _root_.Zeta23.Params.GpCW (cPi : ℝ) (c : ℕ → ℂ) : Matrix (Fin (Q.d T)) (Fin (Q.d T)) ℂ :=
   fun k l => (Q.GentryCW T cPi c (k : ℤ) (l : ℤ) : ℂ)
-
-lemma GpC_eq_GpCW (c : ℕ → ℂ) : Q.GpC T c = Q.GpCW T 1 c := rfl
 
 lemma GentryCW_eq (cPi : ℝ) (c : ℕ → ℂ) (k l : ℤ) :
     Q.GentryCW T cPi c k l = GentryW cPi c (Q.toSetting T) (Q.localFun T) k l := rfl

@@ -118,19 +118,6 @@ lemma gentryW_one_sub (hΓ : Zeta23.GammaFacts) (hF : LocalHypsCore cϱ p Fn) (h
     GentryW 1 c₁ p Fn k l - GentryW 1 c₂ p Fn k l = GentryNu (Pc p.X (c₁ - c₂)) p Fn k l :=
   gentryW_sub hΓ hF hX 1 c₁ c₂ hk hl
 
-/-- **the pole-weight difference**: GentryW ϖ₁ c − GentryW ϖ₂ c = (ϖ₁ − ϖ₂)·(Π-part entry). -/
-lemma gentryW_weight_sub (hΓ : Zeta23.GammaFacts) (hF : LocalHypsCore cϱ p Fn) (hX : 0 < p.X)
-    (cPi₁ cPi₂ : ℝ) (c : ℕ → ℂ) {k l : ℤ} (hk : 0 < p.tau k) (hl : 0 < p.tau l) :
-    GentryW cPi₁ c p Fn k l - GentryW cPi₂ c p Fn k l
-      = (cPi₁ - cPi₂) * GentryNu (Zeta23.PiX p.X) p Fn k l := by
-  simp only [GentryW, GentryNu]
-  rw [← integral_sub (integrable_gentryW_integrand hΓ hF hX cPi₁ c hk hl)
-    (integrable_gentryW_integrand hΓ hF hX cPi₂ c hk hl), ← integral_const_mul]
-  congr 1
-  funext τ
-  simp only [nucW]
-  ring
-
 section Qsum
 variable (p Fn)
 
@@ -168,7 +155,7 @@ lemma gentryNu_Pc_eq_sum (hF : LocalHypsCore cϱ p Fn) (e : ℕ → ℂ) (k l : 
     rw [Finset.mul_sum, Finset.mul_sum]
     refine Finset.sum_congr rfl fun N _ => ?_
     field_simp
-  rw [h1, integral_finset_sum]
+  rw [h1, MeasureTheory.integral_finsetSum]
   · refine Finset.sum_congr rfl fun N _ => ?_
     have ic : Integrable (fun τ => Fn.phiHat (τ - p.tau k) * Fn.phiHat (τ - p.tau l)
         * (Real.cos (τ * Real.log N) / (Real.pi * Real.sqrt N))) :=
@@ -221,76 +208,12 @@ theorem hasSum_gentryNu_Pc (hF : LocalHypsCore cϱ p Fn) {g : ℕ → ℂ} {e : 
 
 /-! ### B. The Dirichlet kernel for every K, and Abel summation with complex summands -/
 
-/-- A_φ(y)·‖Σ_{k<K} e^{−iτ_k y}‖ ≤ L²/(2 log 2) for every K (proof = ThmE.Aphi_mul_norm_tauKernel_le with
-p.d ↦ K; that lemma's geometric-sum input abs_sin_mul_norm_geom_le is already K-general). -/
+/-- `A_φ(y) · ‖Σ_{k<K} e^{−iτ_k y}‖ ≤ L² / (2 log 2)` for every `K`. -/
 lemma Aphi_mul_norm_tauKernel_le' (hF : LocalHypsCoreW cϱ p Fn) {y : ℝ} (hy : Real.log 2 ≤ y)
     (K : ℕ) :
     Fn.Aphi y * ‖∑ k ∈ Finset.range K, Complex.exp ((-(p.tau k * y) : ℝ) * Complex.I)‖
-      ≤ p.L ^ 2 / (2 * Real.log 2) := by
-  have hL := hF.L_pos
-  have hlog2 : 0 < Real.log 2 := Real.log_pos one_lt_two
-  have hlog2' : Real.log 2 ≤ 1 := by
-    have := Real.log_le_sub_one_of_pos (zero_lt_two' ℝ)
-    linarith
-  have hA0 := hF.Aphi_nonneg y
-  have hRHS : 0 ≤ p.L ^ 2 / (2 * Real.log 2) := by positivity
-  have hyabs : |y| = y := abs_of_nonneg (hlog2.le.trans hy)
-  rcases le_or_gt p.L y with hyL | hyL
-  · have hz : Fn.Aphi y = 0 := le_antisymm ((hF.Aphi_le y).trans (by simp [hyabs, hyL])) hA0
-    simp [hz, hRHS]
-  · set m := min y (p.L - y) with hm
-    have hy0 : 0 < y := hlog2.trans_le hy
-    have hm0 : 0 < m := lt_min hy0 (by linarith)
-    have hfac : ∑ k ∈ Finset.range K, Complex.exp ((-(p.tau k * y) : ℝ) * Complex.I)
-        = Complex.exp ((-(p.T * y) : ℝ) * Complex.I)
-          * ∑ k ∈ Finset.range K, Complex.exp (((k : ℝ) * (-(p.h * y)) : ℝ) * Complex.I) := by
-      rw [Finset.mul_sum]
-      refine Finset.sum_congr rfl fun k _ => ?_
-      rw [← Complex.exp_add]
-      congr 1
-      simp only [Setting.tau]
-      push_cast
-      ring
-    have hnorm : ‖∑ k ∈ Finset.range K, Complex.exp ((-(p.tau k * y) : ℝ) * Complex.I)‖
-        = ‖∑ k ∈ Finset.range K, Complex.exp (((k : ℝ) * (-(p.h * y)) : ℝ) * Complex.I)‖ := by
-      rw [hfac, norm_mul, Complex.norm_exp_ofReal_mul_I, one_mul]
-    have hdir := ThmE.abs_sin_mul_norm_geom_le (-(p.h * y)) K
-    have hsin_eq : |Real.sin (-(p.h * y) / 2)| = Real.sin (π * y / p.L) := by
-      have hθ : p.h * y / 2 = π * y / p.L := by
-        simp only [Setting.h]
-        field_simp
-      rw [show -(p.h * y) / 2 = -(p.h * y / 2) by ring, Real.sin_neg, abs_neg, hθ]
-      rw [abs_of_nonneg]
-      apply Real.sin_nonneg_of_nonneg_of_le_pi
-      · positivity
-      · rw [div_le_iff₀ hL]
-        nlinarith [Real.pi_pos]
-    have hsin : 2 * m / p.L ≤ Real.sin (π * y / p.L) := two_min_div_le_sin hL hy0.le hyL.le
-    rw [hnorm]
-    set S := ‖∑ k ∈ Finset.range K, Complex.exp (((k : ℝ) * (-(p.h * y)) : ℝ) * Complex.I)‖
-      with hS
-    have hS0 : 0 ≤ S := norm_nonneg _
-    rw [hsin_eq] at hdir
-    have hS1 : 2 * m / p.L * S ≤ 1 :=
-      (mul_le_mul_of_nonneg_right hsin hS0).trans hdir
-    have hS2 : 2 * m * S ≤ p.L := by
-      have h4 := mul_le_mul_of_nonneg_left hS1 hL.le
-      rw [mul_one, ← mul_assoc, mul_div_cancel₀ _ hL.ne'] at h4
-      linarith
-    have hA1 : Fn.Aphi y ≤ p.L - y := (hF.Aphi_le y).trans (by simp [hyabs, hyL.le])
-    have key : (p.L - y) * Real.log 2 ≤ p.L * m := by
-      rcases le_total y (p.L - y) with h | h
-      · rw [hm, min_eq_left h]
-        nlinarith
-      · rw [hm, min_eq_right h]
-        nlinarith
-    rw [le_div_iff₀ (by positivity)]
-    calc Fn.Aphi y * S * (2 * Real.log 2) = (Fn.Aphi y * Real.log 2) * (2 * S) := by ring
-      _ ≤ ((p.L - y) * Real.log 2) * (2 * S) := by gcongr
-      _ ≤ (p.L * m) * (2 * S) := by gcongr
-      _ = p.L * (2 * m * S) := by ring
-      _ ≤ p.L * p.L := by gcongr
-      _ = p.L ^ 2 := (sq _).symm
+      ≤ p.L ^ 2 / (2 * Real.log 2) :=
+  PrimeSide.Aphi_mul_norm_tauKernel_le_of hF hy K
 
 /-- Abel summation with monotone bounded real weights and vector summands:
 ‖Σ_{k<d} w_k • q_k‖ ≤ 2WB when every ‖Σ_{k<K} q_k‖ ≤ B (K ≤ d). -/
@@ -384,7 +307,6 @@ lemma geom_partial_le {x : ℝ} (hx0 : 0 ≤ x) (hx : x ≤ 1 / 2) (R : ℕ) :
         gcongr
         rw [inv_le_comm₀ (by linarith) two_pos]; linarith
     _ = 2 * x := mul_comm _ _
-
 
 lemma hasSum_geom_succ {x : ℝ} (hx0 : 0 ≤ x) (hx1 : x < 1) :
     HasSum (fun r : ℕ => x ^ (r + 1)) (x * (1 - x)⁻¹) := by

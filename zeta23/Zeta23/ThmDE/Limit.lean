@@ -21,19 +21,10 @@ namespace ThmDE
 theorem tendsto_lam1q {P : Params} (hP : P.Valid) {q : ℕ} (hq : 1 ≤ q) :
     Tendsto (fun T => ThmE.lam1q P q T) atTop (𝓝 P.lam) := by
   have hlam := hP.lam_pos
-  have hl := Assembly.tendsto_l_atTop
-  have hbound : ∀ᶠ T in atTop, P.lam - P.lam * ThmE.cq q / l T ≤ ThmE.lam1q P q T
-      ∧ ThmE.lam1q P q T ≤ P.lam := by
-    filter_upwards [Assembly.eventually_l_pos, eventually_gt_atTop (0:ℝ)] with T hlT hT
-    exact ⟨by linarith [ThmE.sub_lam1q_le P hq hT hlam.le hlT],
-      ThmE.lam1q_le P hq hT hlam.le hlT⟩
-  have hlow : Tendsto (fun T => P.lam - P.lam * ThmE.cq q / l T) atTop (𝓝 P.lam) := by
-    have h0 : Tendsto (fun T => P.lam * ThmE.cq q / l T) atTop (𝓝 0) :=
-      Tendsto.div_atTop tendsto_const_nhds hl
-    have := tendsto_const_nhds (x := P.lam) (f := atTop (α := ℝ)) |>.sub h0
-    simpa using this
-  exact tendsto_of_tendsto_of_tendsto_of_le_of_le' hlow tendsto_const_nhds
-    (hbound.mono fun T h => h.1) (hbound.mono fun T h => h.2)
+  refine ThmD.tendsto_lam1_of (fun T => ThmE.lam1q P q T) (ThmE.cq q) ?_
+  filter_upwards [Assembly.eventually_l_pos, eventually_gt_atTop (0:ℝ)] with T hlT hT
+  exact ⟨by linarith [ThmE.sub_lam1q_le P hq hT hlam.le hlT],
+    ThmE.lam1q_le P hq hT hlam.le hlT⟩
 
 /-- the χ concrete-ratio limit, parametric in the window-moment limits. -/
 theorem tendsto_cRatio_concreteChi {P : Params} (hP : P.Valid) {q : ℕ} (hq : 1 ≤ q)

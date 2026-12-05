@@ -79,12 +79,6 @@ def GentryNu (ν : ℝ → ℝ) (p : Setting) (F : LocalFun) (k l : ℤ) : ℝ :
 /-- `𝓜` for an abstract density (`MtotalA p F = MtotalNu (Zeta23.nuX p.X) p F`, rfl). -/
 def MtotalNu (ν : ℝ → ℝ) (p : Setting) (F : LocalFun) : ℝ := Mform F.Phi p.T ν ν
 
-theorem GentryA_eq_GentryNu (p : Setting) (F : LocalFun) (k l : ℤ) :
-    GentryA p F k l = GentryNu (Zeta23.nuX p.X) p F k l := rfl
-
-theorem MtotalA_eq_MtotalNu (p : Setting) (F : LocalFun) :
-    MtotalA p F = MtotalNu (Zeta23.nuX p.X) p F := rfl
-
 /-! ## [eq:Kdef] -/
 
 /-- `K(τ,τ') := Σ_{0≤k<d} φ̂(τ−τ_k) φ̂(τ'−τ_k)` [eq:Kdef]. -/
@@ -191,8 +185,6 @@ theorem max_log_zero_le {x : ℝ} (hx : 0 ≤ x) : max (Real.log x) 0 ≤ x := b
   rcases eq_or_lt_of_le hx with h | h
   · rw [← h]; simp
   · exact max_le (by linarith [Real.log_le_sub_one_of_pos h]) hx
-
-theorem Bconst_nonneg (hl : 0 ≤ p.l) : 0 ≤ Bconst p := by unfold Bconst; positivity
 
 /-- crude global form of [eq:Bdef]: `|ν_X(τ)| ≤ B + |τ|` (for `T ≥ 1/4`). -/
 theorem abs_nuX_le_linear (hν : NuBound p B ν) (hT : 1 ≤ p.T) (τ : ℝ) :
@@ -341,9 +333,6 @@ theorem psiA_le_L (r : ℝ) : psiA cϱ p r ≤ p.L := by
 theorem psiA_le_div_sq {r : ℝ} (hr : r ≠ 0) : psiA cϱ p r ≤ cϱ / (p.w * r ^ 2) := by
   rw [psiA_of_ne_zero hr]; exact le_trans (min_le_right _ _) (min_le_right _ _)
 
-theorem psiA_le_div_abs {r : ℝ} (hr : r ≠ 0) : psiA cϱ p r ≤ 2 / |r| := by
-  rw [psiA_of_ne_zero hr]; exact le_trans (min_le_right _ _) (min_le_left _ _)
-
 theorem psiA_even (r : ℝ) : psiA cϱ p (-r) = psiA cϱ p r := by
   simp [psiA]
 
@@ -352,7 +341,6 @@ theorem psiA_nonneg (hL : 0 ≤ p.L) (hc : 0 ≤ cϱ) (hw : 0 < p.w) (r : ℝ) :
   · simp [psiA, hr, hL]
   · rw [psiA_of_ne_zero hr]
     refine le_min hL (le_min (by positivity) (by positivity))
-
 
 theorem psiA_abs (r : ℝ) : psiA cϱ p |r| = psiA cϱ p r := by
   rcases le_or_gt 0 r with h | h
@@ -515,10 +503,6 @@ theorem setIntegral_psiA_sq_Ioi_le (hF : LocalHypsCoreW cϱ p F) (Δ : ℝ) :
   le_trans (setIntegral_le_integral hF.psi_sq_integrable
     (Filter.Eventually.of_forall fun _ => sq_nonneg _)) hF.integral_psi_sq_le
 
-/-- `|φ̂(r)| ≤ ψ(r)` [eq:psidef] (LocalHyps field). -/
-theorem abs_phiHat_le_psiA (hF : LocalHypsCoreW cϱ p F) (r : ℝ) : |F.phiHat r| ≤ psiA cϱ p r :=
-  hF.phiHat_le_psi r
-
 /-- `2Ψ₀ := ∫_ℝ ψ ≤ 2(4 + 2 log(c_ϱ L/4w))` [eq:psiints]. -/
 theorem integral_psiA_le (hF : LocalHypsCoreW cϱ p F) :
     ∫ r, psiA cϱ p r ≤ 2 * (4 + 2 * Real.log (cϱ * p.L / (4 * p.w))) := by
@@ -529,7 +513,6 @@ end PsiToolkit
 section Kbounds
 /-! ## [eq:Kbounds] pointwise (§5.3) -/
 variable {cϱ : ℝ} {p : Setting} {F : LocalFun}
-
 
 lemma sum_Ico_int_eq (p : Setting) (F : LocalFun) (τ : ℝ) :
     ∑ k ∈ Finset.Ico (0:ℤ) (p.d : ℤ), F.phiHat (τ - p.tau k) ^ 2
@@ -692,7 +675,6 @@ theorem abs_Kinf_sub_Kfun_le (hF : LocalHypsCoreW cϱ p F) (τ τ' : ℝ) {s : �
         hasSum_le hle habs.hasSum hmaj
 
 end Kbounds
-
 
 end PrimeSide
 end Zeta23

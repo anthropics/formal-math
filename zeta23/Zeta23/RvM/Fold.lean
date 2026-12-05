@@ -23,10 +23,86 @@ import Zeta23.WeilEF.XiLogDeriv
 import Zeta23.FromPNTPlus.ZetaConj
 
 open Complex MeasureTheory Set intervalIntegral
+open scoped ComplexConjugate
 
 noncomputable section
 
 namespace Zeta23.RvM
+
+/-! ## Generic fold (function-abstract) -/
+
+section GenericFold
+
+variable {F : ℂ → ℂ} {T₁ T₂ : ℝ}
+
+lemma horizontal_fold_of (T : ℝ) (hcont : Continuous fun σ : ℝ => F (σ + T * I))
+    (hfold : ∀ x ∈ uIcc (1 / 2 : ℝ) 2, F (1 - conj ((x : ℂ) + T * I)) = -conj (F ((x : ℂ) + T * I))) :
+    ∫ σ in (-1 : ℝ)..2, F (σ + T * I) = 2 * I * ((∫ σ in (1 / 2 : ℝ)..2, F (σ + T * I)).im : ℂ) := by
+  have hsplit := integral_add_adjacent_intervals
+    (hcont.intervalIntegrable (μ := volume) (-1) (1 / 2)) (hcont.intervalIntegrable (μ := volume) (1 / 2) 2)
+  rw [← hsplit]
+  set A := ∫ σ in (1 / 2 : ℝ)..2, F (σ + T * I) with hA
+  have hleft : ∫ σ in (-1 : ℝ)..(1 / 2), F (σ + T * I) = -starRingEnd ℂ A := by
+    have hsub := intervalIntegral.integral_comp_sub_left (f := fun x : ℝ => F (x + T * I))
+      (a := (1 / 2 : ℝ)) (b := 2) (1 : ℝ)
+    norm_num at hsub
+    rw [← hsub, hA, ← intervalIntegral_conj, ← intervalIntegral.integral_neg]
+    apply intervalIntegral.integral_congr
+    intro x hx
+    have key := hfold x hx
+    have e : (1 : ℂ) - starRingEnd ℂ ((x : ℂ) + T * I) = 1 - (x : ℂ) + T * I := by
+      simp [Complex.ext_iff]
+    simp only
+    rw [← e, key]
+  rw [hleft, neg_add_eq_sub, Complex.sub_conj]
+  push_cast
+  ring
+
+lemma vertical_fold_of
+    (hfold : ∀ t ∈ uIcc T₁ T₂, F (1 - conj ((2 : ℂ) + t * I)) = -conj (F ((2 : ℂ) + t * I))) :
+    ∫ t in T₁..T₂, F (-1 + t * I) = -starRingEnd ℂ (∫ t in T₁..T₂, F (2 + t * I)) := by
+  rw [← intervalIntegral_conj, ← intervalIntegral.integral_neg]
+  apply intervalIntegral.integral_congr
+  intro t ht
+  have e : (1 : ℂ) - starRingEnd ℂ (2 + t * I) = -1 + t * I := by simp [Complex.ext_iff]; norm_num
+  show F (-1 + t * I) = -starRingEnd ℂ (F (2 + t * I))
+  rw [← e, hfold t ht]
+
+theorem rectangleIntegral_eq_halfContour_of_fold
+    (hc₁ : Continuous fun σ : ℝ => F (σ + T₁ * I)) (hc₂ : Continuous fun σ : ℝ => F (σ + T₂ * I))
+    (hf₁ : ∀ x ∈ uIcc (1 / 2 : ℝ) 2, F (1 - conj ((x : ℂ) + T₁ * I)) = -conj (F ((x : ℂ) + T₁ * I)))
+    (hf₂ : ∀ x ∈ uIcc (1 / 2 : ℝ) 2, F (1 - conj ((x : ℂ) + T₂ * I)) = -conj (F ((x : ℂ) + T₂ * I)))
+    (hfv : ∀ t ∈ uIcc T₁ T₂, F (1 - conj ((2 : ℂ) + t * I)) = -conj (F ((2 : ℂ) + t * I))) :
+    RectangleIntegral F (-1 + T₁ * I) (2 + T₂ * I) = 2 * I * ((halfContour F T₁ T₂).im : ℂ) := by
+  have hre1 : (-1 + T₁ * I).re = -1 := by simp
+  have him1 : (-1 + T₁ * I).im = T₁ := by simp
+  have hre2 : (2 + T₂ * I : ℂ).re = 2 := by simp
+  have him2 : (2 + T₂ * I : ℂ).im = T₂ := by simp
+  simp only [RectangleIntegral, HIntegral, VIntegral, hre1, him1, hre2, him2, smul_eq_mul,
+    Complex.ofReal_neg, Complex.ofReal_one, Complex.ofReal_ofNat]
+  rw [horizontal_fold_of T₁ hc₁ hf₁, horizontal_fold_of T₂ hc₂ hf₂, vertical_fold_of hfv]
+  simp only [halfContour, Complex.add_im, Complex.sub_im, Complex.mul_I_im]
+  generalize (∫ σ in (1 / 2 : ℝ)..2, F (σ + T₁ * I)) = A₁
+  generalize (∫ σ in (1 / 2 : ℝ)..2, F (σ + T₂ * I)) = A₂
+  generalize (∫ t in T₁..T₂, F (2 + t * I)) = B
+  have e1 : 2 * I * (A₁.im : ℂ) - 2 * I * (A₂.im : ℂ) + I * B - I * -starRingEnd ℂ B
+      = 2 * I * (A₁.im : ℂ) - 2 * I * (A₂.im : ℂ) + I * (B + starRingEnd ℂ B) := by ring
+  rw [e1, Complex.add_conj]
+  push_cast
+  ring
+
+theorem natCast_eq_im_halfContour {N : ℕ}
+    (hN : RectangleIntegral' F (-1 + T₁ * I) (2 + T₂ * I) = (N : ℂ))
+    (hfold : RectangleIntegral F (-1 + T₁ * I) (2 + T₂ * I) = 2 * I * ((halfContour F T₁ T₂).im : ℂ)) :
+    (N : ℝ) = (1 / Real.pi) * (halfContour F T₁ T₂).im := by
+  have h := hN
+  change (1 / (2 * Real.pi * I)) • RectangleIntegral _ _ _ = _ at h
+  rw [hfold, smul_eq_mul] at h
+  have h' : ((N : ℝ) : ℂ) = (((1 / Real.pi) * (halfContour F T₁ T₂).im : ℝ) : ℂ) := by
+    push_cast; rw [← h]; field_simp
+  exact_mod_cast h'
+
+end GenericFold
 
 section ConjSymmetry
 
@@ -105,99 +181,69 @@ lemma continuousAt_logDeriv_completedZeta {s : ℂ} (him : 1 ≤ s.im) (hgood : 
     hgood s (completedRiemannZeta_eq_zero_iff.mp h) rfl
   exact hΛ.deriv.continuousAt.div hΛ.continuousAt hne
 
+private lemma continuous_logDeriv_completedZeta_horizontal {T : ℝ} (hT : 1 ≤ T)
+    (hgood : GoodHeight T) :
+    Continuous fun σ : ℝ => logDeriv completedRiemannZeta (σ + T * I) :=
+  continuous_iff_continuousAt.mpr fun σ =>
+    ContinuousAt.comp (f := fun σ : ℝ => (σ : ℂ) + T * I)
+      (continuousAt_logDeriv_completedZeta (s := σ + T * I) (by simpa using hT)
+        (by simpa using hgood)) (by fun_prop)
+
+private lemma fold_logDeriv_completedZeta_horizontal {T : ℝ} (hT : 1 ≤ T) (hgood : GoodHeight T) :
+    ∀ x ∈ uIcc (1 / 2 : ℝ) 2,
+      logDeriv completedRiemannZeta (1 - conj ((x : ℂ) + T * I))
+        = -conj (logDeriv completedRiemannZeta ((x : ℂ) + T * I)) := by
+  intro x hx
+  rw [uIcc_of_le (by norm_num)] at hx
+  have hxpos : 0 < x := by linarith [hx.1]
+  obtain ⟨hs1, hζ⟩ := path_point_facts (s := x + T * I) (by simpa using hxpos)
+    (by simpa using hT) (by simpa using hgood)
+  exact logDeriv_completedZeta_one_sub_conj (s := x + T * I) (by simpa using hxpos) hs1 hζ
+
+private lemma fold_logDeriv_completedZeta_vertical {T₁ T₂ : ℝ} (_h1 : 1 ≤ T₁) (_h12 : T₁ ≤ T₂) :
+    ∀ t ∈ uIcc T₁ T₂,
+      logDeriv completedRiemannZeta (1 - conj ((2 : ℂ) + t * I))
+        = -conj (logDeriv completedRiemannZeta ((2 : ℂ) + t * I)) := by
+  intro t _ht
+  have hs1 : (2 : ℂ) + t * I ≠ 1 := by
+    intro hh; have := congrArg Complex.re hh; simp at this
+  exact logDeriv_completedZeta_one_sub_conj (s := 2 + t * I) (by simp) hs1
+    (riemannZeta_ne_zero_of_one_le_re (by simp))
+
 /-- Horizontal fold at a good height T ≥ 1:  ∫_{−1}^{2} F(σ+iT)dσ = 2i·Im ∫_{1/2}^{2} F(σ+iT)dσ. -/
 lemma horizontal_fold {T : ℝ} (hT : 1 ≤ T) (hgood : GoodHeight T) :
     ∫ σ in (-1 : ℝ)..2, logDeriv completedRiemannZeta (σ + T * I)
-      = 2 * I * ((∫ σ in (1 / 2 : ℝ)..2, logDeriv completedRiemannZeta (σ + T * I)).im : ℂ) := by
-  set F := logDeriv completedRiemannZeta with hF
-  have hcont : Continuous fun σ : ℝ => F (σ + T * I) := by
-    refine continuous_iff_continuousAt.mpr fun σ => ?_
-    have h := continuousAt_logDeriv_completedZeta (s := σ + T * I) (by simpa using hT)
-      (by simpa using hgood)
-    exact ContinuousAt.comp (f := fun σ : ℝ => (σ : ℂ) + T * I) h (by fun_prop)
-  have hsplit := intervalIntegral.integral_add_adjacent_intervals
-    (hcont.intervalIntegrable (μ := volume) (-1) (1 / 2))
-    (hcont.intervalIntegrable (μ := volume) (1 / 2) 2)
-  rw [← hsplit]
-  set A := ∫ σ in (1 / 2 : ℝ)..2, F (σ + T * I) with hA
-  -- the left piece is −conj A
-  have hleft : ∫ σ in (-1 : ℝ)..(1 / 2), F (σ + T * I) = -starRingEnd ℂ A := by
-    have hsub := intervalIntegral.integral_comp_sub_left (f := fun x : ℝ => F (x + T * I))
-      (a := (1 / 2 : ℝ)) (b := 2) (1 : ℝ)
-    norm_num at hsub
-    -- hsub : ∫ x in 1/2..2, F (↑(1 - x) + T I) = ∫ x in -1..1/2, F (x + T I)   (up to cast shape)
-    rw [← hsub, hA, ← intervalIntegral_conj, ← intervalIntegral.integral_neg]
-    apply intervalIntegral.integral_congr
-    intro x hx
-    rw [uIcc_of_le (by norm_num)] at hx
-    have hxpos : 0 < x := by linarith [hx.1]
-    obtain ⟨hs1, hζ⟩ := path_point_facts (s := x + T * I) (by simpa using hxpos)
-      (by simpa using hT) (by simpa using hgood)
-    have key := logDeriv_completedZeta_one_sub_conj (s := x + T * I) (by simpa using hxpos) hs1 hζ
-    have e : (1 : ℂ) - starRingEnd ℂ (x + T * I) = 1 - (x : ℂ) + T * I := by
-      simp [Complex.ext_iff]
-    simp only [hF] at key ⊢
-    rw [← e, key]
-  rw [hleft, neg_add_eq_sub, Complex.sub_conj]
-  push_cast
-  ring
+      = 2 * I * ((∫ σ in (1 / 2 : ℝ)..2, logDeriv completedRiemannZeta (σ + T * I)).im : ℂ) :=
+  horizontal_fold_of T (continuous_logDeriv_completedZeta_horizontal hT hgood)
+    (fold_logDeriv_completedZeta_horizontal hT hgood)
 
 /-- Vertical fold:  ∫_{T₁}^{T₂} F(−1+it)dt = −conj ∫_{T₁}^{T₂} F(2+it)dt  (1 ≤ T₁ ≤ T₂). -/
 lemma vertical_fold {T₁ T₂ : ℝ} (h1 : 1 ≤ T₁) (h12 : T₁ ≤ T₂) :
     ∫ t in T₁..T₂, logDeriv completedRiemannZeta (-1 + t * I)
-      = -starRingEnd ℂ (∫ t in T₁..T₂, logDeriv completedRiemannZeta (2 + t * I)) := by
-  rw [← intervalIntegral_conj, ← intervalIntegral.integral_neg]
-  apply intervalIntegral.integral_congr
-  intro t ht
-  rw [uIcc_of_le h12] at ht
-  have ht1 : 1 ≤ t := le_trans h1 ht.1
-  have hs1 : (2 : ℂ) + t * I ≠ 1 := by
-    intro hh; have := congrArg Complex.re hh; simp at this
-  have hζ : riemannZeta (2 + t * I) ≠ 0 := riemannZeta_ne_zero_of_one_le_re (by simp)
-  have key := logDeriv_completedZeta_one_sub_conj (s := 2 + t * I) (by simp) hs1 hζ
-  have e : (1 : ℂ) - starRingEnd ℂ (2 + t * I) = -1 + t * I := by
-    simp [Complex.ext_iff]; norm_num
-  show logDeriv completedRiemannZeta (-1 + t * I)
-    = -starRingEnd ℂ (logDeriv completedRiemannZeta (2 + t * I))
-  rw [← e, key]
+      = -starRingEnd ℂ (∫ t in T₁..T₂, logDeriv completedRiemannZeta (2 + t * I)) :=
+  vertical_fold_of (fold_logDeriv_completedZeta_vertical h1 h12)
 
 /-- **The fold.** For good heights 1 ≤ T₁ < T₂:
 ∮_{∂([−1,2]×[T₁,T₂])} Λ'/Λ = 2i · Im(halfContour (Λ'/Λ) T₁ T₂). -/
 theorem rectangleIntegral_logDeriv_completedZeta_eq_halfContour {T₁ T₂ : ℝ} (h1 : 1 ≤ T₁)
     (h12 : T₁ < T₂) (hg1 : GoodHeight T₁) (hg2 : GoodHeight T₂) :
     RectangleIntegral (logDeriv completedRiemannZeta) (-1 + T₁ * I) (2 + T₂ * I)
-      = 2 * I * ((halfContour (logDeriv completedRiemannZeta) T₁ T₂).im : ℂ) := by
-  have hre1 : (-1 + T₁ * I).re = -1 := by simp
-  have him1 : (-1 + T₁ * I).im = T₁ := by simp
-  have hre2 : (2 + T₂ * I : ℂ).re = 2 := by simp
-  have him2 : (2 + T₂ * I : ℂ).im = T₂ := by simp
-  simp only [RectangleIntegral, HIntegral, VIntegral, hre1, him1, hre2, him2, smul_eq_mul,
-    Complex.ofReal_neg, Complex.ofReal_one, Complex.ofReal_ofNat]
-  rw [horizontal_fold h1 hg1, horizontal_fold (by linarith) hg2, vertical_fold h1 h12.le]
-  simp only [halfContour, Complex.add_im, Complex.sub_im, Complex.mul_I_im]
-  generalize (∫ σ in (1 / 2 : ℝ)..2, logDeriv completedRiemannZeta (σ + T₁ * I)) = A₁
-  generalize (∫ σ in (1 / 2 : ℝ)..2, logDeriv completedRiemannZeta (σ + T₂ * I)) = A₂
-  generalize (∫ t in T₁..T₂, logDeriv completedRiemannZeta (2 + t * I)) = B
-  have e1 : 2 * I * (A₁.im : ℂ) - 2 * I * (A₂.im : ℂ) + I * B - I * -starRingEnd ℂ B
-      = 2 * I * (A₁.im : ℂ) - 2 * I * (A₂.im : ℂ) + I * (B + starRingEnd ℂ B) := by ring
-  rw [e1, Complex.add_conj]
-  push_cast
-  ring
+      = 2 * I * ((halfContour (logDeriv completedRiemannZeta) T₁ T₂).im : ℂ) :=
+  rectangleIntegral_eq_halfContour_of_fold
+    (continuous_logDeriv_completedZeta_horizontal h1 hg1)
+    (continuous_logDeriv_completedZeta_horizontal (by linarith) hg2)
+    (fold_logDeriv_completedZeta_horizontal h1 hg1)
+    (fold_logDeriv_completedZeta_horizontal (by linarith) hg2)
+    (fold_logDeriv_completedZeta_vertical h1 h12.le)
 
 /-- **N(T₁,T₂) = (1/π)·Im ∫_L Λ'/Λ** for good heights 1 ≤ T₁ < T₂ (this is MainTerm.lean's
 N_eq_halfContour_completedZeta). -/
 theorem Ncount_eq_im_halfContour {T₁ T₂ : ℝ} (h1 : 1 ≤ T₁) (h12 : T₁ < T₂)
     (hg1 : GoodHeight T₁) (hg2 : GoodHeight T₂) :
     (Ncount T₁ T₂ : ℝ)
-      = (1 / Real.pi) * (halfContour (logDeriv completedRiemannZeta) T₁ T₂).im := by
-  have h := rectangleIntegral'_logDeriv_completedZeta_eq_Ncount (by linarith) h12.le hg1 hg2
-  change (1 / (2 * Real.pi * I)) • RectangleIntegral _ _ _ = _ at h
-  rw [rectangleIntegral_logDeriv_completedZeta_eq_halfContour h1 h12 hg1 hg2, smul_eq_mul] at h
-  have h' : ((Ncount T₁ T₂ : ℝ) : ℂ)
-      = (((1 / Real.pi) * (halfContour (logDeriv completedRiemannZeta) T₁ T₂).im : ℝ) : ℂ) := by
-    push_cast
-    rw [← h]
-    field_simp
-  exact_mod_cast h'
+      = (1 / Real.pi) * (halfContour (logDeriv completedRiemannZeta) T₁ T₂).im :=
+  natCast_eq_im_halfContour
+    (rectangleIntegral'_logDeriv_completedZeta_eq_Ncount (by linarith) h12.le hg1 hg2)
+    (rectangleIntegral_logDeriv_completedZeta_eq_halfContour h1 h12 hg1 hg2)
 
 end Zeta23.RvM

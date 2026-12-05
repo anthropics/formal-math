@@ -18,7 +18,6 @@ Sub-file map (umbrella = Zeta23/Taper.lean):
   Zeta23/Taper.lean — umbrella + the consumer-facing `Params` layer
 -/
 import Mathlib.Analysis.SpecialFunctions.SmoothTransition
-import Zeta23.Defs
 import Zeta23.Poisson.PaperFT
 
 open Complex MeasureTheory Real Set Filter Topology
@@ -56,13 +55,6 @@ noncomputable def cRho (ϱ : ℝ → ℝ) : ℝ :=
   4 * (⨆ x : ℝ, |deriv ϱ x|) + 4 * ∫ x : ℝ, |deriv (deriv ϱ) x|
 
 theorem cRho_eq (ϱ : ℝ → ℝ) : cRho ϱ = 4 * supDeriv ϱ + 4 * l1Deriv2 ϱ := rfl
-
-/-- A concrete admissible profile, witnessing that `TaperProfile` is inhabited: Mathlib's
-`Real.smoothTransition` (C^∞, monotone, `0` on `(−∞,0]`, `1` on `[1,∞)`).  Not used by the
-paper, which fixes an arbitrary ϱ.  (A polynomial C³ smoothstep `x⁴(35 − 84x + 70x² − 20x³)`
-would make the constants `‖ϱ'‖_∞ = 35/16`, `‖ϱ''‖₁ = 35/8` numeric; nothing downstream needs
-numeric values, so the library function is used.) -/
-noncomputable def smoothstep (x : ℝ) : ℝ := Real.smoothTransition x
 
 /-! ### The taper φ [eq:phidef], a, b [eq:abdef], Φ, g, A_φ [eq:PhigA], ψ [eq:psidef] -/
 
@@ -176,7 +168,6 @@ theorem phi_integrable (hϱ : TaperProfile ϱ) (hw : 0 < w) (hwL : 2 * w ≤ L) 
   (phi_continuous hϱ hw hwL).integrable_of_hasCompactSupport (phi_hasCompactSupport hϱ hw)
 
 end Basic
-
 
 /-- `C₁ := ‖φ''‖₁` [prop:tail]. -/
 noncomputable def C1 (ϱ : ℝ → ℝ) (L w : ℝ) : ℝ := ∫ u, |deriv (deriv (phi ϱ L w)) u|

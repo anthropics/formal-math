@@ -33,6 +33,7 @@ A consumer needing ONE (C, T₁) for several items should use §C + the §D–§
 The line is Re s = 5/4, written `(5/4 : ℂ) + t * I`.
 -/
 import Zeta23.XiPrime.ExplicitFormula
+import Zeta23.Taper.Strip
 import Zeta23.Hypotheses.GzGp
 
 open scoped BigOperators ComplexConjugate
@@ -52,102 +53,6 @@ open Zeta23.WeilEF (Hfn)
 namespace TestWeight
 
 /-! ## §A. Generic real analysis: the Cauchy convolution lemma (W5) -/
-
-/-- the Cauchy kernel 1/(1+(t−a)²) is integrable. -/
-theorem integrable_inv_one_add_sq_sub (a : ℝ) :
-    Integrable (fun t : ℝ => 1 / (1 + (t - a) ^ 2)) := by
-  have h := integrable_inv_one_add_sq.comp_sub_right a
-  refine h.congr (Eventually.of_forall fun t => ?_)
-  simp [one_div]
-
-theorem integral_inv_one_add_sq_sub (a : ℝ) : ∫ t : ℝ, 1 / (1 + (t - a) ^ 2) = Real.pi := by
-  have h := integral_sub_right_eq_self (μ := (volume : Measure ℝ)) (fun u : ℝ => (1 + u ^ 2)⁻¹) a
-  simp only [one_div]
-  rw [h]
-  exact integral_univ_inv_one_add_sq
-
-/-- pointwise: 1/((1+(t−a)²)(1+(t−b)²)) ≤ 4/(4+(a−b)²) · (1/(1+(t−a)²) + 1/(1+(t−b)²)). -/
-theorem cauchyConv_pointwise (a b t : ℝ) :
-    1 / ((1 + (t - a) ^ 2) * (1 + (t - b) ^ 2))
-      ≤ 4 / (4 + (a - b) ^ 2) * (1 / (1 + (t - a) ^ 2) + 1 / (1 + (t - b) ^ 2)) := by
-  have hp : 0 < 1 + (t - a) ^ 2 := by positivity
-  have hq : 0 < 1 + (t - b) ^ 2 := by positivity
-  have hD : 0 < 4 + (a - b) ^ 2 := by positivity
-  rw [div_add_div _ _ hp.ne' hq.ne', div_mul_div_comm, div_le_div_iff₀ (by positivity) (by positivity)]
-  have key : 4 + (a - b) ^ 2 ≤ 4 * ((1 + (t - b) ^ 2) + (1 + (t - a) ^ 2)) := by
-    nlinarith [sq_nonneg ((t - a) + (t - b)), sq_nonneg (t - a), sq_nonneg (t - b)]
-  calc 1 * ((4 + (a - b) ^ 2) * ((1 + (t - a) ^ 2) * (1 + (t - b) ^ 2)))
-      = (4 + (a - b) ^ 2) * ((1 + (t - a) ^ 2) * (1 + (t - b) ^ 2)) := by ring
-    _ ≤ 4 * ((1 + (t - b) ^ 2) + (1 + (t - a) ^ 2)) * ((1 + (t - a) ^ 2) * (1 + (t - b) ^ 2)) := by
-        gcongr
-    _ = 4 * (1 * (1 + (t - b) ^ 2) + (1 + (t - a) ^ 2) * 1) * ((1 + (t - a) ^ 2) * (1 + (t - b) ^ 2)) := by
-        ring
-
-/-- (W5a) integrability of the product of two Cauchy kernels. -/
-theorem cauchyConv_integrable (a b : ℝ) :
-    Integrable (fun t : ℝ => 1 / ((1 + (t - a) ^ 2) * (1 + (t - b) ^ 2))) := by
-  refine (integrable_inv_one_add_sq_sub a).mono'
-    (continuous_const.div (by fun_prop) fun t => by positivity).aestronglyMeasurable
-    (Eventually.of_forall fun t => ?_)
-  have hp : 0 < 1 + (t - a) ^ 2 := by positivity
-  have hq : 1 ≤ 1 + (t - b) ^ 2 := by nlinarith [sq_nonneg (t - b)]
-  rw [Real.norm_eq_abs, abs_of_nonneg (by positivity), one_div_le_one_div (by positivity) hp]
-  nlinarith
-
-/-- (W5b) ∫ dt/((1+(t−a)²)(1+(t−b)²)) ≤ 32π/(4+(a−b)²)  (we even get 8π). -/
-theorem cauchyConv_integral_le (a b : ℝ) :
-    ∫ t : ℝ, 1 / ((1 + (t - a) ^ 2) * (1 + (t - b) ^ 2)) ≤ 32 * Real.pi / (4 + (a - b) ^ 2) := by
-  have hD : 0 < 4 + (a - b) ^ 2 := by positivity
-  have hmaj : Integrable (fun t : ℝ =>
-      4 / (4 + (a - b) ^ 2) * (1 / (1 + (t - a) ^ 2) + 1 / (1 + (t - b) ^ 2))) :=
-    ((integrable_inv_one_add_sq_sub a).add (integrable_inv_one_add_sq_sub b)).const_mul _
-  calc ∫ t : ℝ, 1 / ((1 + (t - a) ^ 2) * (1 + (t - b) ^ 2))
-      ≤ ∫ t : ℝ, 4 / (4 + (a - b) ^ 2) * (1 / (1 + (t - a) ^ 2) + 1 / (1 + (t - b) ^ 2)) :=
-        integral_mono_of_nonneg (Eventually.of_forall fun t => by positivity) hmaj
-          (Eventually.of_forall fun t => cauchyConv_pointwise a b t)
-    _ = 4 / (4 + (a - b) ^ 2) * (Real.pi + Real.pi) := by
-        rw [integral_const_mul, integral_add (integrable_inv_one_add_sq_sub a)
-          (integrable_inv_one_add_sq_sub b), integral_inv_one_add_sq_sub, integral_inv_one_add_sq_sub]
-    _ = 8 * Real.pi / (4 + (a - b) ^ 2) := by ring
-    _ ≤ 32 * Real.pi / (4 + (a - b) ^ 2) := by
-        gcongr; linarith [Real.pi_pos]
-
-/-- **(W5)** the Cauchy convolution lemma, packaged (integrability and bound together). -/
-theorem cauchyConv (a b : ℝ) :
-    Integrable (fun t : ℝ => 1 / ((1 + (t - a) ^ 2) * (1 + (t - b) ^ 2))) ∧
-    ∫ t : ℝ, 1 / ((1 + (t - a) ^ 2) * (1 + (t - b) ^ 2)) ≤ 32 * Real.pi / (4 + (a - b) ^ 2) :=
-  ⟨cauchyConv_integrable a b, cauchyConv_integral_le a b⟩
-
-/-- the same bound with the friendlier denominator 1 + (a−b)². -/
-theorem cauchyConv_integral_le' (a b : ℝ) :
-    ∫ t : ℝ, 1 / ((1 + (t - a) ^ 2) * (1 + (t - b) ^ 2)) ≤ 32 * Real.pi / (1 + (a - b) ^ 2) := by
-  refine (cauchyConv_integral_le a b).trans ?_
-  gcongr
-  norm_num
-
-theorem measurableSet_far (a R : ℝ) : MeasurableSet {t : ℝ | R ≤ |t - a|} :=
-  (isClosed_le continuous_const (by fun_prop)).measurableSet
-
-/-- **(W5, far region)**: for R > 0,  ∫_{|t−a| ≥ R} dt/((1+(t−a)²)(1+(t−b)²)) ≤ π/R². -/
-theorem cauchyConv_far (a b : ℝ) {R : ℝ} (hR : 0 < R) :
-    ∫ t in {t : ℝ | R ≤ |t - a|}, 1 / ((1 + (t - a) ^ 2) * (1 + (t - b) ^ 2))
-      ≤ Real.pi / R ^ 2 := by
-  have hg : Integrable (fun t : ℝ => 1 / R ^ 2 * (1 / (1 + (t - b) ^ 2))) :=
-    (integrable_inv_one_add_sq_sub b).const_mul _
-  calc ∫ t in {t : ℝ | R ≤ |t - a|}, 1 / ((1 + (t - a) ^ 2) * (1 + (t - b) ^ 2))
-      ≤ ∫ t in {t : ℝ | R ≤ |t - a|}, 1 / R ^ 2 * (1 / (1 + (t - b) ^ 2)) := by
-        refine setIntegral_mono_on (cauchyConv_integrable a b).integrableOn hg.integrableOn
-          (measurableSet_far a R) fun t ht => ?_
-        have ht : R ≤ |t - a| := ht
-        have hq : 0 < 1 + (t - b) ^ 2 := by positivity
-        have hRa : R ^ 2 ≤ 1 + (t - a) ^ 2 := by
-          rw [← sq_abs (t - a)]; nlinarith [abs_nonneg (t - a)]
-        rw [one_div_mul_one_div, one_div_le_one_div (by positivity) (by positivity)]
-        exact mul_le_mul_of_nonneg_right hRa hq.le
-    _ ≤ ∫ t : ℝ, 1 / R ^ 2 * (1 / (1 + (t - b) ^ 2)) :=
-        setIntegral_le_integral hg (Eventually.of_forall fun t => by positivity)
-    _ = Real.pi / R ^ 2 := by
-        rw [integral_const_mul, integral_inv_one_add_sq_sub]; ring
 
 /-! ## §B. paperFT helpers -/
 
@@ -202,11 +107,6 @@ theorem Hfn_five_four (k : ℝ → ℂ) (t : ℝ) :
   congr 1
   rw [div_eq_iff Complex.I_ne_zero]
   linear_combination (3 / 4 : ℂ) * Complex.I_sq
-
-/-- bridge for consumers who spell the line point with a real 5/4: `((5/4:ℝ):ℂ) + t*I`. -/
-theorem Hfn_five_four_ofReal (k : ℝ → ℂ) (t : ℝ) :
-    Hfn k (((5 / 4 : ℝ) : ℂ) + t * I) = Hfn k ((5 / 4 : ℂ) + t * I) := by
-  push_cast; rfl
 
 /-- the mirrored weight on the line: H_{k∘neg}(5/4 + it) = h_k(−t + 3i/4). -/
 theorem Hfn_five_four_neg (k : ℝ → ℂ) (t : ℝ) :
@@ -316,26 +216,19 @@ theorem integral_norm_phiC_le (h : WindowAt P T C) : ∫ u, ‖(P.phi T u : ℂ)
         ring
 
 theorem deriv_phiC (h : WindowAt P T C) :
-    deriv (fun u => (P.phi T u : ℂ)) = fun u => ((deriv (P.phi T) u : ℝ) : ℂ) := by
-  funext u
-  exact ((h.contDiff.differentiable (by norm_num) u).hasDerivAt.ofReal_comp).deriv
+    deriv (fun u => (P.phi T u : ℂ)) = fun u => ((deriv (P.phi T) u : ℝ) : ℂ) :=
+  Taper.deriv_ofReal_comp (h.contDiff.differentiable (by norm_num))
 
 theorem deriv2_phiC (h : WindowAt P T C) :
     deriv (deriv (fun u => (P.phi T u : ℂ))) = fun u => ((deriv (deriv (P.phi T)) u : ℝ) : ℂ) := by
   rw [h.deriv_phiC]
-  funext u
-  have hd : Differentiable ℝ (deriv (P.phi T)) :=
-    (h.contDiff.deriv' (n := 2)).differentiable (by norm_num)
-  exact ((hd u).hasDerivAt.ofReal_comp).deriv
+  exact Taper.deriv_ofReal_comp ((h.contDiff.deriv' (n := 2)).differentiable (by norm_num))
 
 theorem deriv3_phiC (h : WindowAt P T C) :
     deriv (deriv (deriv (fun u => (P.phi T u : ℂ))))
       = fun u => ((deriv (deriv (deriv (P.phi T))) u : ℝ) : ℂ) := by
   rw [h.deriv2_phiC]
-  funext u
-  have hd : Differentiable ℝ (deriv (deriv (P.phi T))) :=
-    ((h.contDiff.deriv' (n := 2)).deriv' (n := 1)).differentiable (by norm_num)
-  exact ((hd u).hasDerivAt.ofReal_comp).deriv
+  exact Taper.deriv_ofReal_comp (((h.contDiff.deriv' (n := 2)).deriv' (n := 1)).differentiable (by norm_num))
 
 theorem integral_norm_deriv_phiC_le (h : WindowAt P T C) :
     ∫ u, ‖deriv (fun u => (P.phi T u : ℂ)) u‖ ≤ C := by
@@ -426,18 +319,11 @@ theorem mfactor_moment_le (h : WindowAt P T C) (x : ℝ) :
   have := h.abs_re_mul_norm_phiHat_le (-(x : ℂ) + 3 / 4 * I)
   rwa [mline_re, mline_im, neg_sq, abs_neg] at this
 
-/-- the factor on the real line (no exponential): ‖φ̂(x)‖ ≤ (1+C) L/(1+x²). -/
-theorem rfactor_le (h : WindowAt P T C) (x : ℝ) :
-    ‖P.phiHat T x‖ ≤ (1 + C) * P.L T / (1 + x ^ 2) := by
-  have := h.norm_phiHat_le (x : ℂ)
-  simpa only [Complex.ofReal_re, Complex.ofReal_im, abs_zero, zero_mul, Real.exp_zero, mul_one] using this
-
 end WindowAt
 
 end TestWeight
 
 /-! ## §E. The Weil test function k = f_k ⋆ f̃_l and its transform -/
-
 
 namespace TestWeight
 namespace WindowAt
@@ -469,12 +355,6 @@ theorem kfun_hasCompactSupport (h : WindowAt P T C) (k l : ℤ) : HasCompactSupp
 theorem kfun_tsupport (h : WindowAt P T C) (k l : ℤ) :
     tsupport (kfun P T k l) ⊆ Icc (-P.L T) (P.L T) :=
   EF.tsupport_weilTest_subset (h.fk_tsupport k) (h.fk_tsupport l)
-
-theorem kfun_continuous (h : WindowAt P T C) (k l : ℤ) : Continuous (kfun P T k l) :=
-  (h.kfun_contDiff k l).continuous
-
-theorem kfun_integrable (h : WindowAt P T C) (k l : ℤ) : Integrable (kfun P T k l) :=
-  (h.kfun_continuous k l).integrable_of_hasCompactSupport (h.kfun_hasCompactSupport k l)
 
 /-- (W0, mirrored) u ↦ k(−u) ∈ C². -/
 theorem kfun_neg_contDiff (h : WindowAt P T C) (k l : ℤ) :
@@ -523,470 +403,88 @@ theorem Hfn_kfun_neg (h : WindowAt P T C) (k l : ℤ) (t : ℝ) :
 
 /-! ## §F. (W1)–(W3): pointwise bounds on the line Re s = 5/4 -/
 
+private lemma norm_prod_bound (h : WindowAt P T C) {f : ℝ → ℂ} {x y : ℝ}
+    (hf : ∀ u, ‖f u‖ ≤ (1 + C) * Real.exp (3 / 4 * (P.L T / 2)) * P.L T / (1 + u ^ 2)) :
+    ‖f x * f y‖ ≤ (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 /
+        ((1 + x ^ 2) * (1 + y ^ 2)) := by
+  have hC := h.C_nonneg
+  have hL := h.L_pos
+  rw [norm_mul]
+  calc ‖f x‖ * ‖f y‖
+      ≤ ((1 + C) * Real.exp (3 / 4 * (P.L T / 2)) * P.L T / (1 + x ^ 2))
+        * ((1 + C) * Real.exp (3 / 4 * (P.L T / 2)) * P.L T / (1 + y ^ 2)) :=
+        mul_le_mul (hf x) (hf y) (norm_nonneg _) (by positivity)
+    _ = (1 + C) ^ 2 * (Real.exp (3 / 4 * (P.L T / 2)) * Real.exp (3 / 4 * (P.L T / 2))) * P.L T ^ 2 /
+          ((1 + x ^ 2) * (1 + y ^ 2)) := by
+        rw [div_mul_div_comm]; ring
+    _ = _ := by rw [exp_mul_exp_eq_X_rpow]
+
+private lemma moment_norm_prod_bound (h : WindowAt P T C) {f : ℝ → ℂ} {x y : ℝ}
+    (hf : ∀ u, ‖f u‖ ≤ (1 + C) * Real.exp (3 / 4 * (P.L T / 2)) * P.L T / (1 + u ^ 2))
+    (hf' : ∀ u, |u| * ‖f u‖ ≤ 2 * C * Real.exp (3 / 4 * (P.L T / 2)) / (1 + u ^ 2)) :
+    (|x| + |y|) * ‖f x * f y‖ ≤ 4 * C * (1 + C) * P.X T ^ (3 / 4 : ℝ) * P.L T /
+        ((1 + x ^ 2) * (1 + y ^ 2)) := by
+  have hC := h.C_nonneg
+  have hL := h.L_pos
+  rw [norm_mul, ← exp_mul_exp_eq_X_rpow]
+  set e := Real.exp (3 / 4 * (P.L T / 2))
+  have hp : 0 < 1 + x ^ 2 := by positivity
+  have hq : 0 < 1 + y ^ 2 := by positivity
+  calc (|x| + |y|) * (‖f x‖ * ‖f y‖)
+      = (|x| * ‖f x‖) * ‖f y‖ + ‖f x‖ * (|y| * ‖f y‖) := by ring
+    _ ≤ (2 * C * e / (1 + x ^ 2)) * ((1 + C) * e * P.L T / (1 + y ^ 2))
+        + ((1 + C) * e * P.L T / (1 + x ^ 2)) * (2 * C * e / (1 + y ^ 2)) :=
+        add_le_add (mul_le_mul (hf' x) (hf y) (by positivity) (by positivity))
+          (mul_le_mul (hf x) (hf' y) (by positivity) (by positivity))
+    _ = 4 * C * (1 + C) * (e * e) * P.L T / ((1 + x ^ 2) * (1 + y ^ 2)) := by
+        field_simp
+        ring
+
+private lemma moment_norm_kfun_signed (h : WindowAt P T C) (neg : Bool) (k l : ℤ) (t : ℝ) :
+    let s : ℝ := if neg then 1 else -1
+    let kf := if neg then fun u => kfun P T k l (-u) else kfun P T k l
+    (|t + s * P.tau T k| + |t + s * P.tau T l|) * ‖Hfn kf ((5 / 4 : ℂ) + t * I)‖
+      ≤ 4 * C * (1 + C) * P.X T ^ (3 / 4 : ℝ) * P.L T /
+          ((1 + (t + s * P.tau T k) ^ 2) * (1 + (t + s * P.tau T l) ^ 2)) := by
+  cases neg
+  · simpa [sub_eq_add_neg] using
+      h.Hfn_kfun k l t ▸ h.moment_norm_prod_bound h.factor_le h.factor_moment_le
+  · simpa using
+      h.Hfn_kfun_neg k l t ▸ h.moment_norm_prod_bound h.mfactor_le h.mfactor_moment_le
+
 /-- **(W1)** ‖H(5/4+it)‖ ≤ (1+C)² X^{3/4} L² / ((1+(t−τ_k)²)(1+(t−τ_l)²)). -/
 theorem norm_Hfn_kfun_le (h : WindowAt P T C) (k l : ℤ) (t : ℝ) :
     ‖Hfn (kfun P T k l) ((5 / 4 : ℂ) + t * I)‖
       ≤ (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 /
-          ((1 + (t - P.tau T k) ^ 2) * (1 + (t - P.tau T l) ^ 2)) := by
-  have hC := h.C_nonneg
-  have hL := h.L_pos
-  rw [h.Hfn_kfun, norm_mul]
-  calc ‖P.phiHat T (((t - P.tau T k : ℝ) : ℂ) - 3 / 4 * I)‖
-        * ‖P.phiHat T (((t - P.tau T l : ℝ) : ℂ) - 3 / 4 * I)‖
-      ≤ ((1 + C) * Real.exp (3 / 4 * (P.L T / 2)) * P.L T / (1 + (t - P.tau T k) ^ 2))
-        * ((1 + C) * Real.exp (3 / 4 * (P.L T / 2)) * P.L T / (1 + (t - P.tau T l) ^ 2)) :=
-        mul_le_mul (h.factor_le _) (h.factor_le _) (norm_nonneg _) (by positivity)
-    _ = (1 + C) ^ 2 * (Real.exp (3 / 4 * (P.L T / 2)) * Real.exp (3 / 4 * (P.L T / 2))) * P.L T ^ 2 /
-          ((1 + (t - P.tau T k) ^ 2) * (1 + (t - P.tau T l) ^ 2)) := by
-        rw [div_mul_div_comm]; ring
-    _ = _ := by rw [exp_mul_exp_eq_X_rpow]
+          ((1 + (t - P.tau T k) ^ 2) * (1 + (t - P.tau T l) ^ 2)) :=
+  h.Hfn_kfun k l t ▸ h.norm_prod_bound h.factor_le
 
 /-- **(W2)** (|t−τ_k| + |t−τ_l|) ‖H(5/4+it)‖ ≤ 4C(1+C) X^{3/4} L / ((1+(t−τ_k)²)(1+(t−τ_l)²)). -/
 theorem moment_norm_Hfn_kfun_le (h : WindowAt P T C) (k l : ℤ) (t : ℝ) :
     (|t - P.tau T k| + |t - P.tau T l|) * ‖Hfn (kfun P T k l) ((5 / 4 : ℂ) + t * I)‖
       ≤ 4 * C * (1 + C) * P.X T ^ (3 / 4 : ℝ) * P.L T /
           ((1 + (t - P.tau T k) ^ 2) * (1 + (t - P.tau T l) ^ 2)) := by
-  have hC := h.C_nonneg
-  have hL := h.L_pos
-  rw [h.Hfn_kfun, norm_mul, ← exp_mul_exp_eq_X_rpow]
-  set A := ‖P.phiHat T (((t - P.tau T k : ℝ) : ℂ) - 3 / 4 * I)‖
-  set B := ‖P.phiHat T (((t - P.tau T l : ℝ) : ℂ) - 3 / 4 * I)‖
-  set e := Real.exp (3 / 4 * (P.L T / 2))
-  have hA := h.factor_le (t - P.tau T k)
-  have hA' := h.factor_moment_le (t - P.tau T k)
-  have hB := h.factor_le (t - P.tau T l)
-  have hB' := h.factor_moment_le (t - P.tau T l)
-  have hp : 0 < 1 + (t - P.tau T k) ^ 2 := by positivity
-  have hq : 0 < 1 + (t - P.tau T l) ^ 2 := by positivity
-  calc (|t - P.tau T k| + |t - P.tau T l|) * (A * B)
-      = (|t - P.tau T k| * A) * B + A * (|t - P.tau T l| * B) := by ring
-    _ ≤ (2 * C * e / (1 + (t - P.tau T k) ^ 2)) * ((1 + C) * e * P.L T / (1 + (t - P.tau T l) ^ 2))
-        + ((1 + C) * e * P.L T / (1 + (t - P.tau T k) ^ 2)) * (2 * C * e / (1 + (t - P.tau T l) ^ 2)) :=
-        add_le_add (mul_le_mul hA' hB (by positivity) (by positivity))
-          (mul_le_mul hA hB' (by positivity) (by positivity))
-    _ = 4 * C * (1 + C) * (e * e) * P.L T / ((1 + (t - P.tau T k) ^ 2) * (1 + (t - P.tau T l) ^ 2)) := by
-        field_simp
-        ring
+  simpa [sub_eq_add_neg] using h.moment_norm_kfun_signed false k l t
 
 /-- **(W3, size)** the mirrored weight: ‖H_{k∘neg}(5/4+it)‖ ≤ (1+C)² X^{3/4} L² / ((1+(t+τ_k)²)(1+(t+τ_l)²)). -/
 theorem norm_Hfn_kfun_neg_le (h : WindowAt P T C) (k l : ℤ) (t : ℝ) :
     ‖Hfn (fun u => kfun P T k l (-u)) ((5 / 4 : ℂ) + t * I)‖
       ≤ (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 /
-          ((1 + (t + P.tau T k) ^ 2) * (1 + (t + P.tau T l) ^ 2)) := by
-  have hC := h.C_nonneg
-  have hL := h.L_pos
-  rw [h.Hfn_kfun_neg, norm_mul]
-  calc ‖P.phiHat T (-((t + P.tau T k : ℝ) : ℂ) + 3 / 4 * I)‖
-        * ‖P.phiHat T (-((t + P.tau T l : ℝ) : ℂ) + 3 / 4 * I)‖
-      ≤ ((1 + C) * Real.exp (3 / 4 * (P.L T / 2)) * P.L T / (1 + (t + P.tau T k) ^ 2))
-        * ((1 + C) * Real.exp (3 / 4 * (P.L T / 2)) * P.L T / (1 + (t + P.tau T l) ^ 2)) :=
-        mul_le_mul (h.mfactor_le _) (h.mfactor_le _) (norm_nonneg _) (by positivity)
-    _ = (1 + C) ^ 2 * (Real.exp (3 / 4 * (P.L T / 2)) * Real.exp (3 / 4 * (P.L T / 2))) * P.L T ^ 2 /
-          ((1 + (t + P.tau T k) ^ 2) * (1 + (t + P.tau T l) ^ 2)) := by
-        rw [div_mul_div_comm]; ring
-    _ = _ := by rw [exp_mul_exp_eq_X_rpow]
+          ((1 + (t + P.tau T k) ^ 2) * (1 + (t + P.tau T l) ^ 2)) :=
+  h.Hfn_kfun_neg k l t ▸ h.norm_prod_bound h.mfactor_le
 
 /-- **(W3, first moment)** (|t+τ_k| + |t+τ_l|) ‖H_{k∘neg}(5/4+it)‖ ≤ 4C(1+C) X^{3/4} L / (…). -/
 theorem moment_norm_Hfn_kfun_neg_le (h : WindowAt P T C) (k l : ℤ) (t : ℝ) :
     (|t + P.tau T k| + |t + P.tau T l|) * ‖Hfn (fun u => kfun P T k l (-u)) ((5 / 4 : ℂ) + t * I)‖
       ≤ 4 * C * (1 + C) * P.X T ^ (3 / 4 : ℝ) * P.L T /
           ((1 + (t + P.tau T k) ^ 2) * (1 + (t + P.tau T l) ^ 2)) := by
-  have hC := h.C_nonneg
-  have hL := h.L_pos
-  rw [h.Hfn_kfun_neg, norm_mul, ← exp_mul_exp_eq_X_rpow]
-  set A := ‖P.phiHat T (-((t + P.tau T k : ℝ) : ℂ) + 3 / 4 * I)‖
-  set B := ‖P.phiHat T (-((t + P.tau T l : ℝ) : ℂ) + 3 / 4 * I)‖
-  set e := Real.exp (3 / 4 * (P.L T / 2))
-  have hA := h.mfactor_le (t + P.tau T k)
-  have hA' := h.mfactor_moment_le (t + P.tau T k)
-  have hB := h.mfactor_le (t + P.tau T l)
-  have hB' := h.mfactor_moment_le (t + P.tau T l)
-  have hp : 0 < 1 + (t + P.tau T k) ^ 2 := by positivity
-  have hq : 0 < 1 + (t + P.tau T l) ^ 2 := by positivity
-  calc (|t + P.tau T k| + |t + P.tau T l|) * (A * B)
-      = (|t + P.tau T k| * A) * B + A * (|t + P.tau T l| * B) := by ring
-    _ ≤ (2 * C * e / (1 + (t + P.tau T k) ^ 2)) * ((1 + C) * e * P.L T / (1 + (t + P.tau T l) ^ 2))
-        + ((1 + C) * e * P.L T / (1 + (t + P.tau T k) ^ 2)) * (2 * C * e / (1 + (t + P.tau T l) ^ 2)) :=
-        add_le_add (mul_le_mul hA' hB (by positivity) (by positivity))
-          (mul_le_mul hA hB' (by positivity) (by positivity))
-    _ = 4 * C * (1 + C) * (e * e) * P.L T / ((1 + (t + P.tau T k) ^ 2) * (1 + (t + P.tau T l) ^ 2)) := by
-        field_simp
-        ring
+  simpa using h.moment_norm_kfun_signed true k l t
 
 /-! ## §G. (W4): the transform on the real line -/
 
-/-- **(W4)** on ℝ the transform is the real number φ̂_ℝ(τ−τ_k) φ̂_ℝ(τ−τ_l). -/
-theorem paperFT_kfun_ofReal (h : WindowAt P T C) (k l : ℤ) (τ : ℝ) :
-    paperFT (kfun P T k l) τ
-      = ((P.phiHatR T (τ - P.tau T k) * P.phiHatR T (τ - P.tau T l) : ℝ) : ℂ) := by
-  rw [h.paperFT_kfun, ← Complex.ofReal_sub, ← Complex.ofReal_sub, GzGp.phiHat_ofReal,
-    GzGp.phiHat_ofReal, Complex.ofReal_mul]
-
-theorem norm_paperFT_kfun_ofReal_le (h : WindowAt P T C) (k l : ℤ) (τ : ℝ) :
-    ‖paperFT (kfun P T k l) τ‖
-      ≤ (1 + C) ^ 2 * P.L T ^ 2 / ((1 + (τ - P.tau T k) ^ 2) * (1 + (τ - P.tau T l) ^ 2)) := by
-  have hC := h.C_nonneg
-  have hL := h.L_pos
-  rw [h.paperFT_kfun, norm_mul, ← Complex.ofReal_sub, ← Complex.ofReal_sub]
-  calc ‖P.phiHat T ((τ - P.tau T k : ℝ) : ℂ)‖ * ‖P.phiHat T ((τ - P.tau T l : ℝ) : ℂ)‖
-      ≤ ((1 + C) * P.L T / (1 + (τ - P.tau T k) ^ 2)) * ((1 + C) * P.L T / (1 + (τ - P.tau T l) ^ 2)) :=
-        mul_le_mul (h.rfactor_le _) (h.rfactor_le _) (norm_nonneg _) (by positivity)
-    _ = _ := by rw [div_mul_div_comm]; ring
-
-theorem continuous_paperFT_kfun_ofReal (h : WindowAt P T C) (k l : ℤ) :
-    Continuous (fun τ : ℝ => paperFT (kfun P T k l) τ) :=
-  (WeilEF.differentiable_paperFT (h.kfun_continuous k l) (h.kfun_hasCompactSupport k l)).continuous.comp
-    Complex.continuous_ofReal
-
-/-- **(W4)** h_k is integrable on ℝ. -/
-theorem integrable_paperFT_kfun_ofReal (h : WindowAt P T C) (k l : ℤ) :
-    Integrable (fun τ : ℝ => paperFT (kfun P T k l) τ) := by
-  refine ((cauchyConv_integrable (P.tau T k) (P.tau T l)).const_mul ((1 + C) ^ 2 * P.L T ^ 2)).mono'
-    (h.continuous_paperFT_kfun_ofReal k l).aestronglyMeasurable (Eventually.of_forall fun τ => ?_)
-  rw [mul_one_div]
-  exact h.norm_paperFT_kfun_ofReal_le k l τ
-
-/-- **(W4)** ∫‖h_k‖ ≤ 32π (1+C)² L² / (1 + (τ_k − τ_l)²). -/
-theorem integral_norm_paperFT_kfun_ofReal_le (h : WindowAt P T C) (k l : ℤ) :
-    ∫ τ : ℝ, ‖paperFT (kfun P T k l) τ‖
-      ≤ 32 * Real.pi * (1 + C) ^ 2 * P.L T ^ 2 / (1 + (P.tau T k - P.tau T l) ^ 2) := by
-  have hC := h.C_nonneg
-  have hL := h.L_pos
-  calc ∫ τ : ℝ, ‖paperFT (kfun P T k l) τ‖
-      ≤ ∫ τ : ℝ, (1 + C) ^ 2 * P.L T ^ 2 * (1 / ((1 + (τ - P.tau T k) ^ 2) * (1 + (τ - P.tau T l) ^ 2))) :=
-        integral_mono_of_nonneg (Eventually.of_forall fun _ => norm_nonneg _)
-          ((cauchyConv_integrable _ _).const_mul _)
-          (Eventually.of_forall fun τ => by
-            beta_reduce; rw [mul_one_div]; exact h.norm_paperFT_kfun_ofReal_le k l τ)
-    _ = (1 + C) ^ 2 * P.L T ^ 2 * ∫ τ : ℝ, 1 / ((1 + (τ - P.tau T k) ^ 2) * (1 + (τ - P.tau T l) ^ 2)) :=
-        integral_const_mul _ _
-    _ ≤ (1 + C) ^ 2 * P.L T ^ 2 * (32 * Real.pi / (1 + (P.tau T k - P.tau T l) ^ 2)) :=
-        mul_le_mul_of_nonneg_left (cauchyConv_integral_le' _ _) (by positivity)
-    _ = _ := by ring
-
 /-! ## §H. (W6): integrated consequences on the line Re s = 5/4 -/
 
-theorem continuous_Hfn_kfun (h : WindowAt P T C) (k l : ℤ) :
-    Continuous (fun t : ℝ => Hfn (kfun P T k l) ((5 / 4 : ℂ) + t * I)) := by
-  have hc := (WeilEF.differentiable_paperFT (h.kfun_continuous k l) (h.kfun_hasCompactSupport k l)).continuous
-  unfold Hfn
-  exact hc.comp (by fun_prop)
-
-theorem continuous_Hfn_kfun_neg (h : WindowAt P T C) (k l : ℤ) :
-    Continuous (fun t : ℝ => Hfn (fun u => kfun P T k l (-u)) ((5 / 4 : ℂ) + t * I)) := by
-  have hc := (WeilEF.differentiable_paperFT ((h.kfun_neg_contDiff k l).continuous)
-    (h.kfun_neg_hasCompactSupport k l)).continuous
-  unfold Hfn
-  exact hc.comp (by fun_prop)
-
-/-- (W6) t ↦ H(5/4+it) is integrable. -/
-theorem integrable_Hfn_kfun (h : WindowAt P T C) (k l : ℤ) :
-    Integrable (fun t : ℝ => Hfn (kfun P T k l) ((5 / 4 : ℂ) + t * I)) := by
-  refine ((cauchyConv_integrable (P.tau T k) (P.tau T l)).const_mul
-      ((1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2)).mono'
-    (h.continuous_Hfn_kfun k l).aestronglyMeasurable (Eventually.of_forall fun t => ?_)
-  rw [mul_one_div]
-  exact h.norm_Hfn_kfun_le k l t
-
-theorem integrable_Hfn_kfun_neg (h : WindowAt P T C) (k l : ℤ) :
-    Integrable (fun t : ℝ => Hfn (fun u => kfun P T k l (-u)) ((5 / 4 : ℂ) + t * I)) := by
-  refine ((cauchyConv_integrable (-P.tau T k) (-P.tau T l)).const_mul
-      ((1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2)).mono'
-    (h.continuous_Hfn_kfun_neg k l).aestronglyMeasurable (Eventually.of_forall fun t => ?_)
-  rw [mul_one_div, sub_neg_eq_add, sub_neg_eq_add]
-  exact h.norm_Hfn_kfun_neg_le k l t
-
-/-- **(W6a)** ∫‖H(5/4+it)‖dt ≤ 32π(1+C)² X^{3/4} L² / (1+(τ_k−τ_l)²). -/
-theorem integral_norm_Hfn_kfun_le (h : WindowAt P T C) (k l : ℤ) :
-    ∫ t : ℝ, ‖Hfn (kfun P T k l) ((5 / 4 : ℂ) + t * I)‖
-      ≤ 32 * Real.pi * (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 / (1 + (P.tau T k - P.tau T l) ^ 2) := by
-  have hC := h.C_nonneg
-  have hL := h.L_pos
-  have hX := h.X_pos
-  calc ∫ t : ℝ, ‖Hfn (kfun P T k l) ((5 / 4 : ℂ) + t * I)‖
-      ≤ ∫ t : ℝ, (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2
-          * (1 / ((1 + (t - P.tau T k) ^ 2) * (1 + (t - P.tau T l) ^ 2))) :=
-        integral_mono_of_nonneg (Eventually.of_forall fun _ => norm_nonneg _)
-          ((cauchyConv_integrable _ _).const_mul _)
-          (Eventually.of_forall fun t => by beta_reduce; rw [mul_one_div]; exact h.norm_Hfn_kfun_le k l t)
-    _ = (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2
-          * ∫ t : ℝ, 1 / ((1 + (t - P.tau T k) ^ 2) * (1 + (t - P.tau T l) ^ 2)) :=
-        integral_const_mul _ _
-    _ ≤ (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 * (32 * Real.pi / (1 + (P.tau T k - P.tau T l) ^ 2)) :=
-        mul_le_mul_of_nonneg_left (cauchyConv_integral_le' _ _) (by positivity)
-    _ = _ := by ring
-
-/-- **(W6a, mirrored)** ∫‖H_{k∘neg}(5/4+it)‖dt ≤ 32π(1+C)² X^{3/4} L² / (1+(τ_k−τ_l)²). -/
-theorem integral_norm_Hfn_kfun_neg_le (h : WindowAt P T C) (k l : ℤ) :
-    ∫ t : ℝ, ‖Hfn (fun u => kfun P T k l (-u)) ((5 / 4 : ℂ) + t * I)‖
-      ≤ 32 * Real.pi * (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 / (1 + (P.tau T k - P.tau T l) ^ 2) := by
-  have hC := h.C_nonneg
-  have hL := h.L_pos
-  have hX := h.X_pos
-  calc ∫ t : ℝ, ‖Hfn (fun u => kfun P T k l (-u)) ((5 / 4 : ℂ) + t * I)‖
-      ≤ ∫ t : ℝ, (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2
-          * (1 / ((1 + (t - -P.tau T k) ^ 2) * (1 + (t - -P.tau T l) ^ 2))) :=
-        integral_mono_of_nonneg (Eventually.of_forall fun _ => norm_nonneg _)
-          ((cauchyConv_integrable _ _).const_mul _)
-          (Eventually.of_forall fun t => by
-            beta_reduce; rw [mul_one_div, sub_neg_eq_add, sub_neg_eq_add]; exact h.norm_Hfn_kfun_neg_le k l t)
-    _ = (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2
-          * ∫ t : ℝ, 1 / ((1 + (t - -P.tau T k) ^ 2) * (1 + (t - -P.tau T l) ^ 2)) :=
-        integral_const_mul _ _
-    _ ≤ (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2
-          * (32 * Real.pi / (1 + (-P.tau T k - -P.tau T l) ^ 2)) :=
-        mul_le_mul_of_nonneg_left (cauchyConv_integral_le' _ _) (by positivity)
-    _ = _ := by ring
-
-theorem abs_sub_tauStar_le (P : Params) (T : ℝ) (k l : ℤ) (t : ℝ) :
-    |t - P.tauStar T k l| ≤ (|t - P.tau T k| + |t - P.tau T l|) / 2 := by
-  have : t - P.tauStar T k l = ((t - P.tau T k) + (t - P.tau T l)) / 2 := by
-    unfold Params.tauStar; ring
-  rw [this, abs_div, abs_two]
-  gcongr
-  exact abs_add_le _ _
-
-theorem abs_add_tauStar_le (P : Params) (T : ℝ) (k l : ℤ) (t : ℝ) :
-    |t + P.tauStar T k l| ≤ (|t + P.tau T k| + |t + P.tau T l|) / 2 := by
-  have : t + P.tauStar T k l = ((t + P.tau T k) + (t + P.tau T l)) / 2 := by
-    unfold Params.tauStar; ring
-  rw [this, abs_div, abs_two]
-  gcongr
-  exact abs_add_le _ _
-
-/-- **(W6b, pointwise)** (1+|t−τ⋆|)‖H(5/4+it)‖ ≤ (1+C)(1+3C) X^{3/4} L² / ((1+(t−τ_k)²)(1+(t−τ_l)²)). -/
-theorem weighted_norm_Hfn_kfun_le (h : WindowAt P T C) (k l : ℤ) (t : ℝ) :
-    (1 + |t - P.tauStar T k l|) * ‖Hfn (kfun P T k l) ((5 / 4 : ℂ) + t * I)‖
-      ≤ (1 + C) * (1 + 3 * C) * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 /
-          ((1 + (t - P.tau T k) ^ 2) * (1 + (t - P.tau T l) ^ 2)) := by
-  have hC := h.C_nonneg
-  have hL := h.one_le_L
-  have hX := h.X_pos
-  have hXr : 0 ≤ P.X T ^ (3 / 4 : ℝ) := Real.rpow_nonneg hX.le _
-  have h1 := h.norm_Hfn_kfun_le k l t
-  have h2 := h.moment_norm_Hfn_kfun_le k l t
-  have hts := abs_sub_tauStar_le P T k l t
-  set D := (1 + (t - P.tau T k) ^ 2) * (1 + (t - P.tau T l) ^ 2)
-  have hD : 0 < D := by positivity
-  set N := ‖Hfn (kfun P T k l) ((5 / 4 : ℂ) + t * I)‖
-  have hN : 0 ≤ N := norm_nonneg _
-  calc (1 + |t - P.tauStar T k l|) * N
-      ≤ N + (1 / 2) * ((|t - P.tau T k| + |t - P.tau T l|) * N) := by nlinarith
-    _ ≤ (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 / D
-        + (1 / 2) * (4 * C * (1 + C) * P.X T ^ (3 / 4 : ℝ) * P.L T / D) := by gcongr
-    _ = ((1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 + 2 * C * (1 + C) * P.X T ^ (3 / 4 : ℝ) * P.L T) / D := by
-        ring
-    _ ≤ ((1 + C) * (1 + 3 * C) * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2) / D := by
-        gcongr
-        nlinarith [mul_nonneg (mul_nonneg (mul_nonneg hC (by linarith : (0:ℝ) ≤ 1 + C)) hXr)
-          (mul_nonneg (by linarith : (0:ℝ) ≤ P.L T) (sub_nonneg.mpr hL))]
-
-/-- **(W6b, pointwise, mirrored)** (1+|t+τ⋆|)‖H_{k∘neg}(5/4+it)‖ ≤ (1+C)(1+3C) X^{3/4} L² / (…). -/
-theorem weighted_norm_Hfn_kfun_neg_le (h : WindowAt P T C) (k l : ℤ) (t : ℝ) :
-    (1 + |t + P.tauStar T k l|) * ‖Hfn (fun u => kfun P T k l (-u)) ((5 / 4 : ℂ) + t * I)‖
-      ≤ (1 + C) * (1 + 3 * C) * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 /
-          ((1 + (t + P.tau T k) ^ 2) * (1 + (t + P.tau T l) ^ 2)) := by
-  have hC := h.C_nonneg
-  have hL := h.one_le_L
-  have hX := h.X_pos
-  have hXr : 0 ≤ P.X T ^ (3 / 4 : ℝ) := Real.rpow_nonneg hX.le _
-  have h1 := h.norm_Hfn_kfun_neg_le k l t
-  have h2 := h.moment_norm_Hfn_kfun_neg_le k l t
-  have hts := abs_add_tauStar_le P T k l t
-  set D := (1 + (t + P.tau T k) ^ 2) * (1 + (t + P.tau T l) ^ 2)
-  have hD : 0 < D := by positivity
-  set N := ‖Hfn (fun u => kfun P T k l (-u)) ((5 / 4 : ℂ) + t * I)‖
-  have hN : 0 ≤ N := norm_nonneg _
-  calc (1 + |t + P.tauStar T k l|) * N
-      ≤ N + (1 / 2) * ((|t + P.tau T k| + |t + P.tau T l|) * N) := by nlinarith
-    _ ≤ (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 / D
-        + (1 / 2) * (4 * C * (1 + C) * P.X T ^ (3 / 4 : ℝ) * P.L T / D) := by gcongr
-    _ = ((1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 + 2 * C * (1 + C) * P.X T ^ (3 / 4 : ℝ) * P.L T) / D := by
-        ring
-    _ ≤ ((1 + C) * (1 + 3 * C) * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2) / D := by
-        gcongr
-        nlinarith [mul_nonneg (mul_nonneg (mul_nonneg hC (by linarith : (0:ℝ) ≤ 1 + C)) hXr)
-          (mul_nonneg (by linarith : (0:ℝ) ≤ P.L T) (sub_nonneg.mpr hL))]
-
-theorem integrable_weighted_norm_Hfn_kfun (h : WindowAt P T C) (k l : ℤ) :
-    Integrable (fun t : ℝ => (1 + |t - P.tauStar T k l|) * ‖Hfn (kfun P T k l) ((5 / 4 : ℂ) + t * I)‖) := by
-  refine ((cauchyConv_integrable (P.tau T k) (P.tau T l)).const_mul
-      ((1 + C) * (1 + 3 * C) * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2)).mono'
-    (((continuous_const.add (by fun_prop)).mul (h.continuous_Hfn_kfun k l).norm).aestronglyMeasurable)
-    (Eventually.of_forall fun t => ?_)
-  rw [Real.norm_eq_abs, abs_of_nonneg (by positivity), mul_one_div]
-  exact h.weighted_norm_Hfn_kfun_le k l t
-
-theorem integrable_weighted_norm_Hfn_kfun_neg (h : WindowAt P T C) (k l : ℤ) :
-    Integrable (fun t : ℝ =>
-      (1 + |t + P.tauStar T k l|) * ‖Hfn (fun u => kfun P T k l (-u)) ((5 / 4 : ℂ) + t * I)‖) := by
-  refine ((cauchyConv_integrable (-P.tau T k) (-P.tau T l)).const_mul
-      ((1 + C) * (1 + 3 * C) * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2)).mono'
-    (((continuous_const.add (by fun_prop)).mul (h.continuous_Hfn_kfun_neg k l).norm).aestronglyMeasurable)
-    (Eventually.of_forall fun t => ?_)
-  rw [Real.norm_eq_abs, abs_of_nonneg (by positivity), mul_one_div, sub_neg_eq_add, sub_neg_eq_add]
-  exact h.weighted_norm_Hfn_kfun_neg_le k l t
-
-/-- **(W6b)** ∫(1+|t−τ⋆|)‖H(5/4+it)‖dt ≤ 32π(1+C)(1+3C) X^{3/4} L² / (1+(τ_k−τ_l)²). -/
-theorem integral_weighted_norm_Hfn_kfun_le (h : WindowAt P T C) (k l : ℤ) :
-    ∫ t : ℝ, (1 + |t - P.tauStar T k l|) * ‖Hfn (kfun P T k l) ((5 / 4 : ℂ) + t * I)‖
-      ≤ 32 * Real.pi * ((1 + C) * (1 + 3 * C)) * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2
-          / (1 + (P.tau T k - P.tau T l) ^ 2) := by
-  have hC := h.C_nonneg
-  have hL := h.L_pos
-  have hX := h.X_pos
-  calc ∫ t : ℝ, (1 + |t - P.tauStar T k l|) * ‖Hfn (kfun P T k l) ((5 / 4 : ℂ) + t * I)‖
-      ≤ ∫ t : ℝ, (1 + C) * (1 + 3 * C) * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2
-          * (1 / ((1 + (t - P.tau T k) ^ 2) * (1 + (t - P.tau T l) ^ 2))) :=
-        integral_mono_of_nonneg (Eventually.of_forall fun _ => by positivity)
-          ((cauchyConv_integrable _ _).const_mul _)
-          (Eventually.of_forall fun t => by beta_reduce; rw [mul_one_div]; exact h.weighted_norm_Hfn_kfun_le k l t)
-    _ = (1 + C) * (1 + 3 * C) * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2
-          * ∫ t : ℝ, 1 / ((1 + (t - P.tau T k) ^ 2) * (1 + (t - P.tau T l) ^ 2)) :=
-        integral_const_mul _ _
-    _ ≤ (1 + C) * (1 + 3 * C) * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2
-          * (32 * Real.pi / (1 + (P.tau T k - P.tau T l) ^ 2)) :=
-        mul_le_mul_of_nonneg_left (cauchyConv_integral_le' _ _) (by positivity)
-    _ = _ := by ring
-
-/-- **(W6b, mirrored)** ∫(1+|t+τ⋆|)‖H_{k∘neg}(5/4+it)‖dt ≤ 32π(1+C)(1+3C) X^{3/4} L² / (1+(τ_k−τ_l)²). -/
-theorem integral_weighted_norm_Hfn_kfun_neg_le (h : WindowAt P T C) (k l : ℤ) :
-    ∫ t : ℝ, (1 + |t + P.tauStar T k l|) * ‖Hfn (fun u => kfun P T k l (-u)) ((5 / 4 : ℂ) + t * I)‖
-      ≤ 32 * Real.pi * ((1 + C) * (1 + 3 * C)) * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2
-          / (1 + (P.tau T k - P.tau T l) ^ 2) := by
-  have hC := h.C_nonneg
-  have hL := h.L_pos
-  have hX := h.X_pos
-  calc ∫ t : ℝ, (1 + |t + P.tauStar T k l|) * ‖Hfn (fun u => kfun P T k l (-u)) ((5 / 4 : ℂ) + t * I)‖
-      ≤ ∫ t : ℝ, (1 + C) * (1 + 3 * C) * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2
-          * (1 / ((1 + (t - -P.tau T k) ^ 2) * (1 + (t - -P.tau T l) ^ 2))) :=
-        integral_mono_of_nonneg (Eventually.of_forall fun _ => by positivity)
-          ((cauchyConv_integrable _ _).const_mul _)
-          (Eventually.of_forall fun t => by
-            beta_reduce; rw [mul_one_div, sub_neg_eq_add, sub_neg_eq_add]
-            exact h.weighted_norm_Hfn_kfun_neg_le k l t)
-    _ = (1 + C) * (1 + 3 * C) * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2
-          * ∫ t : ℝ, 1 / ((1 + (t - -P.tau T k) ^ 2) * (1 + (t - -P.tau T l) ^ 2)) :=
-        integral_const_mul _ _
-    _ ≤ (1 + C) * (1 + 3 * C) * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2
-          * (32 * Real.pi / (1 + (-P.tau T k - -P.tau T l) ^ 2)) :=
-        mul_le_mul_of_nonneg_left (cauchyConv_integral_le' _ _) (by positivity)
-    _ = _ := by ring
-
 /-! ### far region: |t − τ⋆| ≥ 3τ⋆/4  (τ⋆ = (τ_k+τ_l)/2, T ≤ τ_k, τ_l ≤ 2T) -/
-
-/-- for 0 ≤ k < d:  T ≤ τ_k ≤ 2T  (τ_k = T + k·2π/L, d = ⌊LT/2π⌋). -/
-theorem tau_mem_Icc (h : WindowAt P T C) (k : Fin (P.d T)) :
-    T ≤ P.tau T (k : ℤ) ∧ P.tau T (k : ℤ) ≤ 2 * T := by
-  have hL := h.L_pos
-  have hT := h.T_pos
-  have hh : 0 < P.hgrid T := by unfold Params.hgrid; positivity
-  have hk0 : (0 : ℝ) ≤ ((k : ℤ) : ℝ) := by exact_mod_cast (Int.natCast_nonneg _)
-  have hkd : ((k : ℤ) : ℝ) ≤ (P.d T : ℝ) := by
-    have : ((k : ℕ) : ℝ) ≤ (P.d T : ℝ) := by exact_mod_cast k.2.le
-    exact_mod_cast this
-  have hd : (P.d T : ℝ) ≤ P.L T * T / (2 * Real.pi) := by
-    unfold Params.d; exact Nat.floor_le (by positivity)
-  constructor
-  · show T ≤ T + ((k : ℤ) : ℝ) * P.hgrid T
-    nlinarith
-  · show T + ((k : ℤ) : ℝ) * P.hgrid T ≤ 2 * T
-    have : ((k : ℤ) : ℝ) * P.hgrid T ≤ (P.L T * T / (2 * Real.pi)) * P.hgrid T :=
-      mul_le_mul_of_nonneg_right (hkd.trans hd) hh.le
-    have hgrid : (P.L T * T / (2 * Real.pi)) * P.hgrid T = T := by
-      unfold Params.hgrid; field_simp
-    linarith
-
-theorem far_subset {τk τl T : ℝ} (hk1 : T ≤ τk) (hk2 : τk ≤ 2 * T) (hl1 : T ≤ τl) (hl2 : τl ≤ 2 * T) :
-    {t : ℝ | 3 * ((τk + τl) / 2) / 4 ≤ |t - (τk + τl) / 2|} ⊆ {t : ℝ | T / 4 ≤ |t - τk|} := by
-  intro t ht
-  simp only [mem_setOf_eq] at ht ⊢
-  have h1 : |t - (τk + τl) / 2| ≤ |t - τk| + |τk - (τk + τl) / 2| := abs_sub_le _ _ _
-  have h2 : |τk - (τk + τl) / 2| ≤ T / 2 := by
-    rw [abs_le]; constructor <;> linarith
-  linarith
-
-theorem far_subset_neg {τk τl T : ℝ} (hk1 : T ≤ τk) (hk2 : τk ≤ 2 * T) (hl1 : T ≤ τl) (hl2 : τl ≤ 2 * T) :
-    {t : ℝ | 3 * ((τk + τl) / 2) / 4 ≤ |t + (τk + τl) / 2|} ⊆ {t : ℝ | T / 4 ≤ |t - -τk|} := by
-  intro t ht
-  simp only [mem_setOf_eq] at ht ⊢
-  have h1 : |t - -((τk + τl) / 2)| ≤ |t - -τk| + |-τk - -((τk + τl) / 2)| := abs_sub_le _ _ _
-  have h2 : |-τk - -((τk + τl) / 2)| ≤ T / 2 := by
-    rw [abs_le]; constructor <;> linarith
-  rw [sub_neg_eq_add] at h1
-  linarith
-
-/-- **(W6c)** far from the bump:  ∫_{|t−τ⋆| ≥ 3τ⋆/4} ‖H(5/4+it)‖ dt ≤ 16π (1+C)² X^{3/4} L² / T²,
-for T ≤ τ_k, τ_l ≤ 2T (tau_mem_Icc). -/
-theorem setIntegral_far_norm_Hfn_kfun_le (h : WindowAt P T C) {k l : ℤ}
-    (hk1 : T ≤ P.tau T k) (hk2 : P.tau T k ≤ 2 * T) (hl1 : T ≤ P.tau T l) (hl2 : P.tau T l ≤ 2 * T) :
-    ∫ t in {t : ℝ | 3 * P.tauStar T k l / 4 ≤ |t - P.tauStar T k l|},
-        ‖Hfn (kfun P T k l) ((5 / 4 : ℂ) + t * I)‖
-      ≤ 16 * Real.pi * (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 / T ^ 2 := by
-  have hC := h.C_nonneg
-  have hL := h.L_pos
-  have hX := h.X_pos
-  have hT := h.T_pos
-  set K := (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 with hK
-  have hK0 : 0 ≤ K := by positivity
-  have hsub := far_subset hk1 hk2 hl1 hl2
-  have hg : Integrable (fun t : ℝ => K * (1 / ((1 + (t - P.tau T k) ^ 2) * (1 + (t - P.tau T l) ^ 2)))) :=
-    (cauchyConv_integrable _ _).const_mul K
-  calc ∫ t in {t : ℝ | 3 * P.tauStar T k l / 4 ≤ |t - P.tauStar T k l|},
-          ‖Hfn (kfun P T k l) ((5 / 4 : ℂ) + t * I)‖
-      ≤ ∫ t in {t : ℝ | 3 * P.tauStar T k l / 4 ≤ |t - P.tauStar T k l|},
-          K * (1 / ((1 + (t - P.tau T k) ^ 2) * (1 + (t - P.tau T l) ^ 2))) :=
-        setIntegral_mono_on (h.integrable_Hfn_kfun k l).norm.integrableOn hg.integrableOn
-          (measurableSet_far _ _) (fun t _ => by rw [mul_one_div]; exact h.norm_Hfn_kfun_le k l t)
-    _ ≤ ∫ t in {t : ℝ | T / 4 ≤ |t - P.tau T k|},
-          K * (1 / ((1 + (t - P.tau T k) ^ 2) * (1 + (t - P.tau T l) ^ 2))) :=
-        setIntegral_mono_set hg.integrableOn
-          (Eventually.of_forall fun t => by simp only [Pi.zero_apply]; positivity)
-          (HasSubset.Subset.eventuallyLE (by unfold Params.tauStar; exact hsub))
-    _ = K * ∫ t in {t : ℝ | T / 4 ≤ |t - P.tau T k|},
-          1 / ((1 + (t - P.tau T k) ^ 2) * (1 + (t - P.tau T l) ^ 2)) := integral_const_mul _ _
-    _ ≤ K * (Real.pi / (T / 4) ^ 2) :=
-        mul_le_mul_of_nonneg_left (cauchyConv_far _ _ (by positivity)) hK0
-    _ = 16 * Real.pi * (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 / T ^ 2 := by
-        rw [hK]; field_simp; ring
-
-/-- **(W6c, mirrored)** ∫_{|t+τ⋆| ≥ 3τ⋆/4} ‖H_{k∘neg}(5/4+it)‖ dt ≤ 16π (1+C)² X^{3/4} L² / T². -/
-theorem setIntegral_far_norm_Hfn_kfun_neg_le (h : WindowAt P T C) {k l : ℤ}
-    (hk1 : T ≤ P.tau T k) (hk2 : P.tau T k ≤ 2 * T) (hl1 : T ≤ P.tau T l) (hl2 : P.tau T l ≤ 2 * T) :
-    ∫ t in {t : ℝ | 3 * P.tauStar T k l / 4 ≤ |t + P.tauStar T k l|},
-        ‖Hfn (fun u => kfun P T k l (-u)) ((5 / 4 : ℂ) + t * I)‖
-      ≤ 16 * Real.pi * (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 / T ^ 2 := by
-  have hC := h.C_nonneg
-  have hL := h.L_pos
-  have hX := h.X_pos
-  have hT := h.T_pos
-  set K := (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 with hK
-  have hK0 : 0 ≤ K := by positivity
-  have hsub := far_subset_neg hk1 hk2 hl1 hl2
-  have hg : Integrable (fun t : ℝ =>
-      K * (1 / ((1 + (t - -P.tau T k) ^ 2) * (1 + (t - -P.tau T l) ^ 2)))) :=
-    (cauchyConv_integrable _ _).const_mul K
-  calc ∫ t in {t : ℝ | 3 * P.tauStar T k l / 4 ≤ |t + P.tauStar T k l|},
-          ‖Hfn (fun u => kfun P T k l (-u)) ((5 / 4 : ℂ) + t * I)‖
-      ≤ ∫ t in {t : ℝ | 3 * P.tauStar T k l / 4 ≤ |t + P.tauStar T k l|},
-          K * (1 / ((1 + (t - -P.tau T k) ^ 2) * (1 + (t - -P.tau T l) ^ 2))) := by
-        refine setIntegral_mono_on (h.integrable_Hfn_kfun_neg k l).norm.integrableOn hg.integrableOn
-          ?_ (fun t _ => by
-            rw [mul_one_div, sub_neg_eq_add, sub_neg_eq_add]; exact h.norm_Hfn_kfun_neg_le k l t)
-        have := measurableSet_far (-P.tauStar T k l) (3 * P.tauStar T k l / 4)
-        simp only [sub_neg_eq_add] at this
-        exact this
-    _ ≤ ∫ t in {t : ℝ | T / 4 ≤ |t - -P.tau T k|},
-          K * (1 / ((1 + (t - -P.tau T k) ^ 2) * (1 + (t - -P.tau T l) ^ 2))) :=
-        setIntegral_mono_set hg.integrableOn
-          (Eventually.of_forall fun t => by simp only [Pi.zero_apply]; positivity)
-          (HasSubset.Subset.eventuallyLE (by unfold Params.tauStar; exact hsub))
-    _ = K * ∫ t in {t : ℝ | T / 4 ≤ |t - -P.tau T k|},
-          1 / ((1 + (t - -P.tau T k) ^ 2) * (1 + (t - -P.tau T l) ^ 2)) := integral_const_mul _ _
-    _ ≤ K * (Real.pi / (T / 4) ^ 2) :=
-        mul_le_mul_of_nonneg_left (cauchyConv_far _ _ (by positivity)) hK0
-    _ = 16 * Real.pi * (1 + C) ^ 2 * P.X T ^ (3 / 4 : ℝ) * P.L T ^ 2 / T ^ 2 := by
-        rw [hK]; field_simp; ring
 
 end WindowAt
 end TestWeight
@@ -1014,13 +512,6 @@ theorem testWeight_regular (hPf : FamilyHyps Pf) :
   exact ⟨⟨h.L_pos, h.one_le_L⟩, fun k l =>
     ⟨⟨h.kfun_contDiff k l, h.kfun_hasCompactSupport k l, h.kfun_tsupport k l⟩,
      ⟨h.kfun_neg_contDiff k l, h.kfun_neg_hasCompactSupport k l, h.kfun_neg_tsupport k l⟩⟩⟩
-
-/-- **[XF′ Lemma 3.1]** for the family: h_k(z) = φ̂(z−τ_k) φ̂(z−τ_l), all complex z, eventually in T. -/
-theorem testWeight_paperFT (hPf : FamilyHyps Pf) :
-    ∃ T₁ : ℝ, ∀ T : ℝ, T₁ ≤ T → ∀ (k l : ℤ) (z : ℂ),
-      paperFT (kfun (Pf T) T k l) z = (Pf T).phiHat T (z - (Pf T).tau T k) * (Pf T).phiHat T (z - (Pf T).tau T l) := by
-  obtain ⟨C, T₁, -, hW⟩ := hPf.windowAt
-  exact ⟨T₁, fun T hT k l z => (hW T hT).paperFT_kfun k l z⟩
 
 /-- **(W1)** size on the line Re s = 5/4. -/
 theorem testWeight_norm_le (hPf : FamilyHyps Pf) :
@@ -1066,69 +557,6 @@ theorem testWeight_neg_norm_le (hPf : FamilyHyps Pf) :
     apply mul_le_mul_of_nonneg_right _ hL.le
     apply mul_le_mul_of_nonneg_right _ hXr
     nlinarith [sq_nonneg (1 + C)]
-
-/-- **(W4)** on the real line: real-valued product formula, integrable, ∫‖·‖ ≤ C L²/(1+(τ_k−τ_l)²). -/
-theorem testWeight_real_line (hPf : FamilyHyps Pf) :
-    ∃ C T₁ : ℝ, 0 < C ∧ ∀ T : ℝ, T₁ ≤ T → ∀ k l : ℤ,
-      (∀ τ : ℝ, paperFT (kfun (Pf T) T k l) τ
-          = (((Pf T).phiHatR T (τ - (Pf T).tau T k) * (Pf T).phiHatR T (τ - (Pf T).tau T l) : ℝ) : ℂ)) ∧
-      Integrable (fun τ : ℝ => paperFT (kfun (Pf T) T k l) τ) ∧
-      ∫ τ : ℝ, ‖paperFT (kfun (Pf T) T k l) τ‖
-          ≤ C * (Pf T).L T ^ 2 / (1 + ((Pf T).tau T k - (Pf T).tau T l) ^ 2) := by
-  obtain ⟨C, T₁, hC, hW⟩ := hPf.windowAt
-  exact ⟨32 * Real.pi * (1 + C) ^ 2, T₁, by positivity, fun T hT k l =>
-    ⟨(hW T hT).paperFT_kfun_ofReal k l, (hW T hT).integrable_paperFT_kfun_ofReal k l,
-      (hW T hT).integral_norm_paperFT_kfun_ofReal_le k l⟩⟩
-
-/-- **(W6)** for the family: integrability, ∫‖H‖, ∫(1+|t−τ⋆|)‖H‖ ≤ C X^{3/4}L²/(1+Δ²), and the far tail
-≤ C X^{3/4} L²/T² (for T ≤ τ_k, τ_l ≤ 2T); plus the same four for the mirrored weight around −τ⋆. -/
-theorem testWeight_integrals (hPf : FamilyHyps Pf) :
-    ∃ C T₁ : ℝ, 0 < C ∧ ∀ T : ℝ, T₁ ≤ T → ∀ k l : ℤ,
-      Integrable (fun t : ℝ => Hfn (kfun (Pf T) T k l) ((5 / 4 : ℂ) + t * I)) ∧
-      Integrable (fun t : ℝ => Hfn (fun u => kfun (Pf T) T k l (-u)) ((5 / 4 : ℂ) + t * I)) ∧
-      ∫ t : ℝ, ‖Hfn (kfun (Pf T) T k l) ((5 / 4 : ℂ) + t * I)‖
-          ≤ C * (Pf T).X T ^ (3 / 4 : ℝ) * (Pf T).L T ^ 2 / (1 + ((Pf T).tau T k - (Pf T).tau T l) ^ 2) ∧
-      ∫ t : ℝ, ‖Hfn (fun u => kfun (Pf T) T k l (-u)) ((5 / 4 : ℂ) + t * I)‖
-          ≤ C * (Pf T).X T ^ (3 / 4 : ℝ) * (Pf T).L T ^ 2 / (1 + ((Pf T).tau T k - (Pf T).tau T l) ^ 2) ∧
-      ∫ t : ℝ, (1 + |t - (Pf T).tauStar T k l|) * ‖Hfn (kfun (Pf T) T k l) ((5 / 4 : ℂ) + t * I)‖
-          ≤ C * (Pf T).X T ^ (3 / 4 : ℝ) * (Pf T).L T ^ 2 / (1 + ((Pf T).tau T k - (Pf T).tau T l) ^ 2) ∧
-      ∫ t : ℝ, (1 + |t + (Pf T).tauStar T k l|)
-            * ‖Hfn (fun u => kfun (Pf T) T k l (-u)) ((5 / 4 : ℂ) + t * I)‖
-          ≤ C * (Pf T).X T ^ (3 / 4 : ℝ) * (Pf T).L T ^ 2 / (1 + ((Pf T).tau T k - (Pf T).tau T l) ^ 2) ∧
-      (T ≤ (Pf T).tau T k → (Pf T).tau T k ≤ 2 * T → T ≤ (Pf T).tau T l → (Pf T).tau T l ≤ 2 * T →
-        ∫ t in {t : ℝ | 3 * (Pf T).tauStar T k l / 4 ≤ |t - (Pf T).tauStar T k l|},
-            ‖Hfn (kfun (Pf T) T k l) ((5 / 4 : ℂ) + t * I)‖
-          ≤ C * (Pf T).X T ^ (3 / 4 : ℝ) * (Pf T).L T ^ 2 / T ^ 2 ∧
-        ∫ t in {t : ℝ | 3 * (Pf T).tauStar T k l / 4 ≤ |t + (Pf T).tauStar T k l|},
-            ‖Hfn (fun u => kfun (Pf T) T k l (-u)) ((5 / 4 : ℂ) + t * I)‖
-          ≤ C * (Pf T).X T ^ (3 / 4 : ℝ) * (Pf T).L T ^ 2 / T ^ 2) := by
-  obtain ⟨C, T₁, hC, hW⟩ := hPf.windowAt
-  -- one constant dominating 32π(1+C)², 32π(1+C)(1+3C), 16π(1+C)²:
-  refine ⟨32 * Real.pi * ((1 + C) * (1 + 3 * C)), T₁, by positivity, fun T hT k l => ?_⟩
-  have h := hW T hT
-  have hX := h.X_pos
-  have hL := h.L_pos
-  have hT0 := h.T_pos
-  have hXr : 0 ≤ (Pf T).X T ^ (3 / 4 : ℝ) := Real.rpow_nonneg hX.le _
-  have hcc : (1 + C) ^ 2 ≤ (1 + C) * (1 + 3 * C) := by nlinarith
-  have hc1 : 32 * Real.pi * (1 + C) ^ 2 ≤ 32 * Real.pi * ((1 + C) * (1 + 3 * C)) :=
-    mul_le_mul_of_nonneg_left hcc (by positivity)
-  have hc2 : 16 * Real.pi * (1 + C) ^ 2 ≤ 32 * Real.pi * ((1 + C) * (1 + 3 * C)) := by
-    nlinarith [mul_nonneg Real.pi_pos.le (sq_nonneg (1 + C))]
-  refine ⟨h.integrable_Hfn_kfun k l, h.integrable_Hfn_kfun_neg k l, ?_, ?_,
-    h.integral_weighted_norm_Hfn_kfun_le k l, h.integral_weighted_norm_Hfn_kfun_neg_le k l,
-    fun hk1 hk2 hl1 hl2 => ⟨?_, ?_⟩⟩
-  · exact (h.integral_norm_Hfn_kfun_le k l).trans (by gcongr)
-  · exact (h.integral_norm_Hfn_kfun_neg_le k l).trans (by gcongr)
-  · exact (h.setIntegral_far_norm_Hfn_kfun_le hk1 hk2 hl1 hl2).trans (by gcongr)
-  · exact (h.setIntegral_far_norm_Hfn_kfun_neg_le hk1 hk2 hl1 hl2).trans (by gcongr)
-
-/-- (W6, indices) for a Fin d index the hypothesis T ≤ τ_k ≤ 2T of the far-tail bound holds eventually. -/
-theorem testWeight_tau_mem_Icc (hPf : FamilyHyps Pf) :
-    ∃ T₁ : ℝ, ∀ T : ℝ, T₁ ≤ T → ∀ k : Fin ((Pf T).d T),
-      T ≤ (Pf T).tau T (k : ℤ) ∧ (Pf T).tau T (k : ℤ) ≤ 2 * T := by
-  obtain ⟨C, T₁, -, hW⟩ := hPf.windowAt
-  exact ⟨T₁, fun T hT k => (hW T hT).tau_mem_Icc k⟩
 
 end Family
 

@@ -10,7 +10,6 @@ rational τ = tn/td, d₁ = dn/dd, by pure integer arithmetic; the soundness the
 hypothesis EnclOK (that the true S lies in the enclosures) into the hypotheses of ceiling_nearCUE.
 -/
 import Zeta23.PairCeiling.NearCUE
-import Zeta23.PairCeiling.NumericCert
 
 open scoped BigOperators
 open MeasureTheory Set Finset

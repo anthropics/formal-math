@@ -14,6 +14,7 @@ each lemma carries the minimal hypothesis it needs.
 import Mathlib
 import Zeta23.Taper.Norms
 import Zeta23.Taper.Strip
+import Zeta23.Taper.PsiC
 
 open Complex MeasureTheory Real Set Filter Topology
 open scoped FourierTransform
@@ -386,152 +387,27 @@ theorem abs_PhiR_le_psi (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 2 * w ≤ 
     (abs_PhiR_mul_abs_le hϱ (by linarith) hwL) (abs_PhiR_mul_sq_le hϱ hw hwL) r
 
 theorem psi_nonneg (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 2 * w ≤ L) (r : ℝ) :
-    0 ≤ psi ϱ L w r := by
-  have hL : 0 ≤ L := by linarith
-  have hc : 0 ≤ cRho ϱ := le_trans (by norm_num) (four_le_cRho hϱ)
-  unfold psi
-  split_ifs with hr
-  · exact hL
-  · exact le_min hL (le_min (by positivity) (by positivity))
+    0 ≤ psi ϱ L w r := PsiC.psi_nonneg (four_le_cRho hϱ) hw hwL r
 
-theorem psi_even (r : ℝ) : psi ϱ L w (-r) = psi ϱ L w r := by
-  simp [psi]
+theorem psi_even (r : ℝ) : psi ϱ L w (-r) = psi ϱ L w r := PsiC.psi_even r
 
-theorem psi_le_L (_hϱ : TaperProfile ϱ) (_hw : 1 ≤ w) (_hwL : 2 * w ≤ L) (r : ℝ) :
-    psi ϱ L w r ≤ L := by
-  unfold psi
-  split_ifs with hr
-  · exact le_rfl
-  · exact min_le_left _ _
+theorem psi_le_L (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 2 * w ≤ L) (r : ℝ) :
+    psi ϱ L w r ≤ L := PsiC.psi_le_L (four_le_cRho hϱ) hw hwL r
 
-theorem psi_mul_abs_le (_hϱ : TaperProfile ϱ) (_hw : 1 ≤ w) (_hwL : 2 * w ≤ L) (r : ℝ) :
-    psi ϱ L w r * |r| ≤ 2 := by
-  unfold psi
-  split_ifs with hr
-  · simp [hr]
-  · have hra : 0 < |r| := abs_pos.mpr hr
-    rw [← le_div_iff₀ hra]
-    exact (min_le_right _ _).trans (min_le_left _ _)
+theorem psi_mul_abs_le (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 2 * w ≤ L) (r : ℝ) :
+    psi ϱ L w r * |r| ≤ 2 := PsiC.psi_mul_abs_le (four_le_cRho hϱ) hw hwL r
 
-theorem psi_mul_sq_le (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (_hwL : 2 * w ≤ L) (r : ℝ) :
-    psi ϱ L w r * r ^ 2 ≤ cRho ϱ / w := by
-  have hw0 : 0 < w := by linarith
-  have hc : 0 ≤ cRho ϱ := le_trans (by norm_num) (four_le_cRho hϱ)
-  unfold psi
-  split_ifs with hr
-  · simp [hr]; positivity
-  · have hr2 : 0 < r ^ 2 := by positivity
-    rw [← le_div_iff₀ hr2, div_div, mul_comm]
-    exact (min_le_right _ _).trans (min_le_right _ _)
+theorem psi_mul_sq_le (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 2 * w ≤ L) (r : ℝ) :
+    psi ϱ L w r * r ^ 2 ≤ cRho ϱ / w := PsiC.psi_mul_sq_le (four_le_cRho hϱ) hw hwL r
 
-/-! #### Measurability / integrability of ψ -/
+theorem psi_abs (r : ℝ) : psi ϱ L w |r| = psi ϱ L w r := PsiC.psi_abs r
 
-theorem psi_abs (r : ℝ) : psi ϱ L w |r| = psi ϱ L w r := by
-  unfold psi
-  simp only [abs_eq_zero, abs_abs, sq_abs]
+theorem psi_measurable : Measurable (psi ϱ L w) := PsiC.psi_measurable
 
-theorem psi_measurable : Measurable (psi ϱ L w) := by
-  have h1 : Measurable (fun r : ℝ => min L (min (2 / |r|) (cRho ϱ / (w * r ^ 2)))) :=
-    measurable_const.min ((measurable_const.div continuous_abs.measurable).min
-      (measurable_const.div (measurable_const.mul (measurable_id.pow_const 2))))
-  have : psi ϱ L w = Set.piecewise {(0:ℝ)} (fun _ => L) (fun r => min L (min (2 / |r|) (cRho ϱ / (w * r ^ 2)))) := by
-    funext r
-    unfold psi
-    by_cases hr : r = 0
-    · rw [if_pos hr, Set.piecewise_eq_of_mem _ _ _ (by simp [hr])]
-    · rw [if_neg hr, Set.piecewise_eq_of_notMem _ _ _ (by simp [hr])]
-  rw [this]
-  exact Measurable.piecewise (measurableSet_singleton 0) measurable_const h1
-
-/-- For r > 0: ψ(r) ≤ (c_ϱ/w) · r^{−2} (rpow form). -/
 theorem psi_le_rpow_neg_two (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 2 * w ≤ L) {r : ℝ}
-    (hr : 0 < r) : psi ϱ L w r ≤ cRho ϱ / w * r ^ (-2:ℝ) := by
-  have h := psi_mul_sq_le hϱ hw hwL r
-  rw [Real.rpow_neg hr.le, show (2:ℝ) = ((2:ℕ):ℝ) by norm_num, Real.rpow_natCast,
-    ← div_eq_mul_inv, le_div_iff₀ (by positivity)]
-  exact h
+    (hr : 0 < r) : psi ϱ L w r ≤ cRho ϱ / w * r ^ (-2:ℝ) :=
+  PsiC.psi_le_rpow_neg_two (four_le_cRho hϱ) hw hwL hr
 
-/-- The common integrable plateau majorant: `a` on [−1,1] and `b·|r|⁻²` outside (ψ: a = L, b = c_ϱ/w;
-r²-moments: a = 4, b = C²).  ∫ = 2a + 2b. -/
-private noncomputable def plateauMaj (a b : ℝ) (r : ℝ) : ℝ :=
-  (Icc (-1:ℝ) 1).indicator (fun _ => a) r
-    + b * ((Ioi (1:ℝ)).indicator (fun x => x ^ (-2:ℝ)) r + (Ioi (1:ℝ)).indicator (fun x => x ^ (-2:ℝ)) (-r))
-
-private theorem tail_indicator_integrable :
-    Integrable ((Ioi (1:ℝ)).indicator (fun x : ℝ => x ^ (-2:ℝ))) :=
-  (integrableOn_Ioi_rpow_of_lt (by norm_num) one_pos).integrable_indicator measurableSet_Ioi
-
-private theorem plateauMaj_integrable (a b : ℝ) : Integrable (plateauMaj a b) :=
-  ((integrable_indicator_iff measurableSet_Icc).mpr (integrableOn_const (by simp))).add
-    ((tail_indicator_integrable.add tail_indicator_integrable.comp_neg).const_mul _)
-
-private theorem integral_plateauMaj (a b : ℝ) : ∫ r, plateauMaj a b r = 2 * a + 2 * b := by
-  have h1 : Integrable ((Icc (-1:ℝ) 1).indicator (fun _ => a)) :=
-    (integrable_indicator_iff measurableSet_Icc).mpr (integrableOn_const (by simp))
-  have h2 := tail_indicator_integrable
-  have h3 : Integrable (fun r => (Ioi (1:ℝ)).indicator (fun x : ℝ => x ^ (-2:ℝ)) (-r)) := h2.comp_neg
-  have e1 : ∫ r, (Icc (-1:ℝ) 1).indicator (fun _ => a) r = 2 * a := by
-    rw [integral_indicator measurableSet_Icc, setIntegral_const, measureReal_def,
-      Real.volume_Icc, ENNReal.toReal_ofReal (by norm_num), smul_eq_mul]
-    norm_num
-  have e2 : ∫ r, (Ioi (1:ℝ)).indicator (fun x : ℝ => x ^ (-2:ℝ)) r = 1 := by
-    rw [integral_indicator measurableSet_Ioi, integral_Ioi_rpow_of_lt (by norm_num) one_pos]
-    norm_num
-  have e3 : ∫ r, (Ioi (1:ℝ)).indicator (fun x : ℝ => x ^ (-2:ℝ)) (-r) = 1 := by
-    rw [MeasureTheory.integral_neg_eq_self ((Ioi (1:ℝ)).indicator (fun x : ℝ => x ^ (-2:ℝ))) volume]
-    exact e2
-  have h23 : Integrable (fun r => (Ioi (1:ℝ)).indicator (fun x : ℝ => x ^ (-2:ℝ)) r
-      + (Ioi (1:ℝ)).indicator (fun x : ℝ => x ^ (-2:ℝ)) (-r)) := h2.add h3
-  unfold plateauMaj
-  calc ∫ r, ((Icc (-1:ℝ) 1).indicator (fun _ => a) r
-        + b * ((Ioi (1:ℝ)).indicator (fun x : ℝ => x ^ (-2:ℝ)) r
-          + (Ioi (1:ℝ)).indicator (fun x : ℝ => x ^ (-2:ℝ)) (-r)))
-      = (∫ r, (Icc (-1:ℝ) 1).indicator (fun _ => a) r)
-        + ∫ r, b * ((Ioi (1:ℝ)).indicator (fun x : ℝ => x ^ (-2:ℝ)) r
-          + (Ioi (1:ℝ)).indicator (fun x : ℝ => x ^ (-2:ℝ)) (-r)) :=
-        integral_add h1 (h23.const_mul _)
-    _ = 2 * a + b * ((∫ r, (Ioi (1:ℝ)).indicator (fun x : ℝ => x ^ (-2:ℝ)) r)
-          + ∫ r, (Ioi (1:ℝ)).indicator (fun x : ℝ => x ^ (-2:ℝ)) (-r)) := by
-        rw [e1, integral_const_mul]
-        congr 2
-        exact integral_add h2 h3
-    _ = 2 * a + 2 * b := by rw [e2, e3]; ring
-
-/-- The integrable majorant of ψ: L on [−1,1] and (c_ϱ/w)|r|⁻² outside. -/
-private noncomputable abbrev psiMaj (ϱ : ℝ → ℝ) (L w : ℝ) : ℝ → ℝ := plateauMaj L (cRho ϱ / w)
-
-private theorem psiMaj_integrable : Integrable (psiMaj ϱ L w) := plateauMaj_integrable _ _
-
-private theorem psi_le_psiMaj (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 2 * w ≤ L) (r : ℝ) :
-    psi ϱ L w r ≤ psiMaj ϱ L w r := by
-  have hw0 : 0 < w := by linarith
-  have hc : 0 ≤ cRho ϱ := le_trans (by norm_num) (four_le_cRho hϱ)
-  have hind : ∀ s : ℝ, 0 ≤ (Ioi (1:ℝ)).indicator (fun x : ℝ => x ^ (-2:ℝ)) s := fun s =>
-    Set.indicator_nonneg (fun x hx => Real.rpow_nonneg (le_trans zero_le_one (le_of_lt hx)) _) _
-  unfold psiMaj plateauMaj
-  by_cases h : r ∈ Icc (-1:ℝ) 1
-  · rw [Set.indicator_of_mem h]
-    have := psi_le_L hϱ hw hwL r
-    nlinarith [hind r, hind (-r), div_nonneg hc hw0.le]
-  · rw [Set.indicator_of_notMem h, zero_add]
-    rw [mem_Icc, not_and_or, not_le, not_le] at h
-    rcases h with h | h
-    · -- r < -1
-      have hr : 0 < -r := by linarith
-      rw [Set.indicator_of_notMem (show r ∉ Ioi (1:ℝ) by simp; linarith),
-        Set.indicator_of_mem (show -r ∈ Ioi (1:ℝ) by simp; linarith), zero_add]
-      have := psi_le_rpow_neg_two hϱ hw hwL hr
-      rw [← psi_abs, abs_of_neg (by linarith)]
-      exact this
-    · -- 1 < r
-      have hr : 0 < r := by linarith
-      rw [Set.indicator_of_mem (show r ∈ Ioi (1:ℝ) from h),
-        Set.indicator_of_notMem (show -r ∉ Ioi (1:ℝ) by simp; linarith), add_zero]
-      exact psi_le_rpow_neg_two hϱ hw hwL hr
-
-/-- φ̂_ℝ is continuous (paperFT of an integrable function, at real arguments; dominated
-convergence with the bound ‖φ‖). Auxiliary version for this file; Zeta23/Taper/Fourier.lean
-(downstream) carries phiHatR_continuous. -/
 theorem continuous_paperFT_ofReal {f : ℝ → ℂ} (hf : Integrable f) :
     Continuous (fun r : ℝ => paperFT f r) := by
   unfold paperFT
@@ -539,15 +415,12 @@ theorem continuous_paperFT_ofReal {f : ℝ → ℂ} (hf : Integrable f) :
     hf.norm ?_
   · exact hf.aestronglyMeasurable.mul (Continuous.aestronglyMeasurable (by fun_prop))
   · refine Eventually.of_forall fun u => ?_
-    rw [norm_mul, norm_cexp_I_mul]
-    simp
+    rw [norm_mul, norm_cexp_I_mul]; simp
   · exact Eventually.of_forall fun u => by fun_prop
 
 theorem continuous_phiHatR_aux (hϱ : TaperProfile ϱ) (hw : 0 < w) (hwL : 2 * w ≤ L) :
-    Continuous (phiHatR ϱ L w) := by
-  unfold phiHatR phiHat
-  exact Complex.continuous_re.comp
-    (continuous_paperFT_ofReal (phi_integrable hϱ hw hwL).ofReal)
+    Continuous (phiHatR ϱ L w) :=
+  Complex.continuous_re.comp (continuous_paperFT_ofReal (phi_integrable hϱ hw hwL).ofReal)
 
 theorem continuous_PhiR_aux (hϱ : TaperProfile ϱ) (hw : 0 < w) (hwL : 2 * w ≤ L) :
     Continuous (PhiR ϱ L w) := by
@@ -556,407 +429,44 @@ theorem continuous_PhiR_aux (hϱ : TaperProfile ϱ) (hw : 0 < w) (hwL : 2 * w �
   exact (phiSqC_contDiff hϱ hw hwL).continuous.integrable_of_hasCompactSupport
     (hasCompactSupport_of_support_subset_abs (phiSqC_support hϱ hw))
 
-/-! ### [eq:psiints].  We record upper bounds — every downstream citation of [eq:psiints] in §5 is
-"≪ log L" or "≤ 8L".  (Paper: "a direct computation (split at |r| = 2/L and |r| = c_ϱ/2w; note
-c_ϱ L/4w ≥ 1 by [eq:wrange]) gives Ψ₀ = 4 + 2 log(c_ϱ L/4w), ∫ψ²|r| = 8 + 8 log(c_ϱ L/4w),
-∫ψ² ≤ 8L".) -/
-
-/-- Constants for [eq:psiints]: A := 2/L ≤ B := c_ϱ/(2w) ("note c_ϱ L/4w ≥ 1 by
-[eq:wrange]"), B/A = c_ϱ L/(4w). -/
-private theorem psiints_consts (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 8 * w ≤ L) :
-    0 < 2 / L ∧ 0 < cRho ϱ / (2 * w) ∧ 2 / L ≤ cRho ϱ / (2 * w) ∧
-    (cRho ϱ / (2 * w)) / (2 / L) = cRho ϱ * L / (4 * w) := by
-  have hc := four_le_cRho hϱ
-  have hL : 0 < L := by linarith
-  have hw0 : 0 < w := by linarith
-  refine ⟨by positivity, by positivity, ?_, ?_⟩
-  · rw [div_le_div_iff₀ hL (by positivity)]; nlinarith
-  · field_simp; ring
-
-/-- On (0, ∞), ψ is dominated by the three-piece majorant L·1_{(0,A]} + (2/r)·1_{(A,B]} +
-(c_ϱ/w) r⁻²·1_{(B,∞)} (in fact with equality; ≤ is all we use). -/
-private theorem indicator_psi_le (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 8 * w ≤ L) (r : ℝ) :
-    (Ioi (0:ℝ)).indicator (psi ϱ L w) r
-      ≤ (Ioc 0 (2 / L)).indicator (fun _ => L) r
-        + (Ioc (2 / L) (cRho ϱ / (2 * w))).indicator (fun x => 2 * x⁻¹) r
-        + (Ioi (cRho ϱ / (2 * w))).indicator (fun x => cRho ϱ / w * x ^ (-2:ℝ)) r := by
-  obtain ⟨hA, hB, hAB, -⟩ := psiints_consts hϱ hw hwL
-  have hwL' : 2 * w ≤ L := by linarith
-  by_cases hr : r ∈ Ioi (0:ℝ)
-  · have hr0 : 0 < r := hr
-    rw [indicator_of_mem hr]
-    by_cases h1 : r ≤ 2 / L
-    · rw [indicator_of_mem (show r ∈ Ioc 0 (2 / L) from ⟨hr0, h1⟩),
-        indicator_of_notMem (show r ∉ Ioc (2 / L) (cRho ϱ / (2 * w)) from
-          fun h => not_lt.mpr h1 h.1),
-        indicator_of_notMem (show r ∉ Ioi (cRho ϱ / (2 * w)) from
-          fun h => not_lt.mpr (h1.trans hAB) h), add_zero, add_zero]
-      exact psi_le_L hϱ hw hwL' r
-    · rw [not_le] at h1
-      by_cases h2 : r ≤ cRho ϱ / (2 * w)
-      · rw [indicator_of_notMem (show r ∉ Ioc 0 (2 / L) from fun h => not_le.mpr h1 h.2),
-          indicator_of_mem (show r ∈ Ioc (2 / L) (cRho ϱ / (2 * w)) from ⟨h1, h2⟩),
-          indicator_of_notMem (show r ∉ Ioi (cRho ϱ / (2 * w)) from fun h => not_lt.mpr h2 h),
-          zero_add, add_zero]
-        have := psi_mul_abs_le hϱ hw hwL' r
-        rw [abs_of_pos hr0] at this
-        rw [← div_eq_mul_inv, le_div_iff₀ hr0]
-        exact this
-      · rw [not_le] at h2
-        rw [indicator_of_notMem (show r ∉ Ioc 0 (2 / L) from fun h => not_le.mpr h1 h.2),
-          indicator_of_notMem (show r ∉ Ioc (2 / L) (cRho ϱ / (2 * w)) from
-            fun h => not_le.mpr h2 h.2),
-          indicator_of_mem (show r ∈ Ioi (cRho ϱ / (2 * w)) from h2), zero_add, zero_add]
-        exact psi_le_rpow_neg_two hϱ hw hwL' hr0
-  · rw [indicator_of_notMem hr]
-    have hr0 : r ≤ 0 := not_lt.mp hr
-    rw [indicator_of_notMem (show r ∉ Ioc 0 (2 / L) from fun h => hr h.1),
-      indicator_of_notMem (show r ∉ Ioc (2 / L) (cRho ϱ / (2 * w)) from
-        fun h => hr (lt_trans hA h.1)),
-      indicator_of_notMem (show r ∉ Ioi (cRho ϱ / (2 * w)) from fun h => hr (lt_trans hB h)),
-      add_zero, add_zero]
-
-/-- [eq:psiints]: Ψ₀ := ∫₀^∞ ψ(r) dr ≤ 4 + 2 log(c_ϱ L/(4w)) (paper: "="). -/
 theorem integral_psi_Ioi_le (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 8 * w ≤ L) :
-    ∫ r in Ioi 0, psi ϱ L w r ≤ 4 + 2 * Real.log (cRho ϱ * L / (4 * w)) := by
-  obtain ⟨hA, hB, hAB, hBA⟩ := psiints_consts hϱ hw hwL
-  have hwL' : 2 * w ≤ L := by linarith
-  have hL : 0 < L := by linarith
-  have hw0 : 0 < w := by linarith
-  have hc0 : 0 < cRho ϱ := lt_of_lt_of_le (by norm_num) (four_le_cRho hϱ)
-  set A := 2 / L with hAdef
-  set B := cRho ϱ / (2 * w) with hBdef
-  -- integrability of the three pieces
-  have i1 : IntegrableOn (fun _ : ℝ => L) (Ioc 0 A) := integrableOn_const (by simp)
-  have i2 : IntegrableOn (fun x : ℝ => 2 * x⁻¹) (Ioc A B) := by
-    refine (ContinuousOn.integrableOn_Icc ?_).mono_set Ioc_subset_Icc_self
-    exact continuousOn_const.mul
-      ((continuousOn_inv₀).mono fun x hx => ne_of_gt (lt_of_lt_of_le hA hx.1))
-  have i3 : IntegrableOn (fun x : ℝ => cRho ϱ / w * x ^ (-2:ℝ)) (Ioi B) :=
-    (integrableOn_Ioi_rpow_of_lt (by norm_num) hB).const_mul _
-  have I1 := i1.integrable_indicator measurableSet_Ioc
-  have I2 := i2.integrable_indicator measurableSet_Ioc
-  have I3 := i3.integrable_indicator measurableSet_Ioi
-  -- the three integrals
-  have e1 : ∫ r, (Ioc 0 A).indicator (fun _ => L) r = 2 := by
-    rw [integral_indicator measurableSet_Ioc, setIntegral_const, measureReal_def,
-      Real.volume_Ioc, ENNReal.toReal_ofReal (by linarith), smul_eq_mul, sub_zero, hAdef]
-    field_simp
-  have e2 : ∫ r, (Ioc A B).indicator (fun x => 2 * x⁻¹) r = 2 * Real.log (B / A) := by
-    rw [integral_indicator measurableSet_Ioc, ← intervalIntegral.integral_of_le hAB,
-      intervalIntegral.integral_const_mul, integral_inv]
-    exact fun h => by
-      have := (Set.mem_uIcc.mp h); rcases this with h | h <;> linarith [h.1, h.2]
-  have e3 : ∫ r, (Ioi B).indicator (fun x => cRho ϱ / w * x ^ (-2:ℝ)) r = 2 := by
-    rw [integral_indicator measurableSet_Ioi, integral_const_mul,
-      integral_Ioi_rpow_of_lt (by norm_num) hB]
-    norm_num
-    rw [Real.rpow_neg_one, hBdef]
-    field_simp
-  have I12 : Integrable (fun r => (Ioc 0 A).indicator (fun _ => L) r
-      + (Ioc A B).indicator (fun x => 2 * x⁻¹) r) := I1.add I2
-  calc ∫ r in Ioi 0, psi ϱ L w r
-      = ∫ r, (Ioi (0:ℝ)).indicator (psi ϱ L w) r := (integral_indicator measurableSet_Ioi).symm
-    _ ≤ ∫ r, ((Ioc 0 A).indicator (fun _ => L) r
-          + (Ioc A B).indicator (fun x => 2 * x⁻¹) r
-          + (Ioi B).indicator (fun x => cRho ϱ / w * x ^ (-2:ℝ)) r) := by
-        refine integral_mono_of_nonneg (Eventually.of_forall fun r => ?_) ((I1.add I2).add I3)
-          (Eventually.of_forall fun r => indicator_psi_le hϱ hw hwL r)
-        exact Set.indicator_nonneg (fun x _ => psi_nonneg hϱ hw hwL' x) _
-    _ = (∫ r, ((Ioc 0 A).indicator (fun _ => L) r + (Ioc A B).indicator (fun x => 2 * x⁻¹) r))
-          + ∫ r, (Ioi B).indicator (fun x => cRho ϱ / w * x ^ (-2:ℝ)) r := integral_add I12 I3
-    _ = ((∫ r, (Ioc 0 A).indicator (fun _ => L) r) + ∫ r, (Ioc A B).indicator (fun x => 2 * x⁻¹) r)
-          + ∫ r, (Ioi B).indicator (fun x => cRho ϱ / w * x ^ (-2:ℝ)) r := by
-        rw [integral_add I1 I2]
-    _ = 2 + 2 * Real.log (B / A) + 2 := by rw [e1, e2, e3]
-    _ = 4 + 2 * Real.log (cRho ϱ * L / (4 * w)) := by rw [hBA]; ring
+    ∫ r in Ioi (0:ℝ), psi ϱ L w r ≤ 4 + 2 * Real.log (cRho ϱ * L / (4 * w)) :=
+  PsiC.integral_psi_Ioi_le (four_le_cRho hϱ) hw hwL
 
-/-- [eq:psiints]: ∫_ℝ ψ(r)²|r| dr ≤ 8 + 8 log(c_ϱ L/(4w)) (paper: "="): split (0,2/L],
-(2/L, c/2w], (c/2w, ∞): ∫₀^∞ ψ² r ≤ L²(2/L)²/2 + 4 log(cL/4w) + (c/w)²/(2(c/2w)²) = 2 + 4 log + 2. -/
 theorem integral_psi_sq_mul_abs_le (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 8 * w ≤ L) :
-    ∫ r, psi ϱ L w r ^ 2 * |r| ≤ 8 + 8 * Real.log (cRho ϱ * L / (4 * w)) := by
-  obtain ⟨hA, hB, hAB, hBA⟩ := psiints_consts hϱ hw hwL
-  have hwL' : 2 * w ≤ L := by linarith
-  have hL : 0 < L := by linarith
-  have hw0 : 0 < w := by linarith
-  have hc0 : 0 < cRho ϱ := lt_of_lt_of_le (by norm_num) (four_le_cRho hϱ)
-  set A := 2 / L with hAdef
-  set B := cRho ϱ / (2 * w) with hBdef
-  have hred : ∫ r, psi ϱ L w r ^ 2 * |r| = 2 * ∫ r in Ioi 0, psi ϱ L w r ^ 2 * r := by
-    have h := integral_comp_abs (f := fun x => psi ϱ L w x ^ 2 * x)
-    simp only [psi_abs] at h
-    exact h
-  rw [hred]
-  -- majorant pieces
-  have i1 : IntegrableOn (fun x : ℝ => L ^ 2 * x) (Ioc 0 A) := by
-    refine (ContinuousOn.integrableOn_Icc ?_).mono_set Ioc_subset_Icc_self
-    exact (continuousOn_const.mul continuousOn_id)
-  have i2 : IntegrableOn (fun x : ℝ => 4 * x⁻¹) (Ioc A B) := by
-    refine (ContinuousOn.integrableOn_Icc ?_).mono_set Ioc_subset_Icc_self
-    exact continuousOn_const.mul
-      ((continuousOn_inv₀).mono fun x hx => ne_of_gt (lt_of_lt_of_le hA hx.1))
-  have i3 : IntegrableOn (fun x : ℝ => (cRho ϱ / w) ^ 2 * x ^ (-3:ℝ)) (Ioi B) :=
-    (integrableOn_Ioi_rpow_of_lt (by norm_num) hB).const_mul _
-  have I1 := i1.integrable_indicator measurableSet_Ioc
-  have I2 := i2.integrable_indicator measurableSet_Ioc
-  have I3 := i3.integrable_indicator measurableSet_Ioi
-  have I12 : Integrable (fun r => (Ioc 0 A).indicator (fun x : ℝ => L ^ 2 * x) r
-      + (Ioc A B).indicator (fun x : ℝ => 4 * x⁻¹) r) := I1.add I2
-  have I123 : Integrable (fun r => (Ioc 0 A).indicator (fun x : ℝ => L ^ 2 * x) r
-      + (Ioc A B).indicator (fun x : ℝ => 4 * x⁻¹) r
-      + (Ioi B).indicator (fun x : ℝ => (cRho ϱ / w) ^ 2 * x ^ (-3:ℝ)) r) := I12.add I3
-  have hpt : ∀ r, (Ioi (0:ℝ)).indicator (fun x => psi ϱ L w x ^ 2 * x) r
-      ≤ (Ioc 0 A).indicator (fun x : ℝ => L ^ 2 * x) r
-        + (Ioc A B).indicator (fun x : ℝ => 4 * x⁻¹) r
-        + (Ioi B).indicator (fun x : ℝ => (cRho ϱ / w) ^ 2 * x ^ (-3:ℝ)) r := by
-    intro r
-    have h0 := psi_nonneg hϱ hw hwL' r
-    by_cases hr : 0 < r
-    · rw [indicator_of_mem (show r ∈ Ioi (0:ℝ) from hr)]
-      by_cases h1 : r ≤ A
-      · rw [indicator_of_mem (show r ∈ Ioc 0 A from ⟨hr, h1⟩),
-          indicator_of_notMem (show r ∉ Ioc A B from fun h => not_lt.mpr h1 h.1),
-          indicator_of_notMem (show r ∉ Ioi B from fun h => not_lt.mpr (h1.trans hAB) h),
-          add_zero, add_zero]
-        exact mul_le_mul_of_nonneg_right (pow_le_pow_left₀ h0 (psi_le_L hϱ hw hwL' r) 2) hr.le
-      · have h1' : A < r := not_le.mp h1
-        by_cases h2 : r ≤ B
-        · rw [indicator_of_notMem (show r ∉ Ioc 0 A from fun h => h1 h.2),
-            indicator_of_mem (show r ∈ Ioc A B from ⟨h1', h2⟩),
-            indicator_of_notMem (show r ∉ Ioi B from fun h => not_lt.mpr h2 h), zero_add, add_zero]
-          have h := psi_mul_abs_le hϱ hw hwL' r
-          rw [abs_of_pos hr] at h
-          -- ψ² r = (ψ r)·ψ ≤ 2 ψ ≤ 2 · (2/r)
-          have h3 : psi ϱ L w r ≤ 2 * r⁻¹ := by
-            rw [← div_eq_mul_inv, le_div_iff₀ hr]; exact h
-          calc psi ϱ L w r ^ 2 * r = (psi ϱ L w r * r) * psi ϱ L w r := by ring
-            _ ≤ 2 * (2 * r⁻¹) := mul_le_mul h h3 h0 (by norm_num)
-            _ = 4 * r⁻¹ := by ring
-        · have h2' : B < r := not_le.mp h2
-          rw [indicator_of_notMem (show r ∉ Ioc 0 A from fun h => h1 h.2),
-            indicator_of_notMem (show r ∉ Ioc A B from fun h => h2 h.2),
-            indicator_of_mem (show r ∈ Ioi B from h2'), zero_add, zero_add]
-          have h := psi_le_rpow_neg_two hϱ hw hwL' hr
-          have hcw : 0 ≤ cRho ϱ / w * r ^ (-2:ℝ) := by positivity
-          calc psi ϱ L w r ^ 2 * r ≤ (cRho ϱ / w * r ^ (-2:ℝ)) ^ 2 * r := by
-                exact mul_le_mul_of_nonneg_right (pow_le_pow_left₀ h0 h 2) hr.le
-            _ = (cRho ϱ / w) ^ 2 * r ^ (-3:ℝ) := by
-                have hr' : r ≠ 0 := hr.ne'
-                rw [mul_pow, ← Real.rpow_natCast (r ^ (-2:ℝ)) 2, ← Real.rpow_mul hr.le]
-                norm_num
-                field_simp
-    · rw [indicator_of_notMem (show r ∉ Ioi (0:ℝ) from hr),
-        indicator_of_notMem (show r ∉ Ioc 0 A from fun h => hr h.1),
-        indicator_of_notMem (show r ∉ Ioc A B from fun h => hr (lt_trans hA h.1)),
-        indicator_of_notMem (show r ∉ Ioi B from fun h => hr (lt_trans hB h)), add_zero, add_zero]
-  -- the three integrals
-  have e1 : ∫ r, (Ioc 0 A).indicator (fun x : ℝ => L ^ 2 * x) r = 2 := by
-    rw [integral_indicator measurableSet_Ioc, ← intervalIntegral.integral_of_le hA.le,
-      intervalIntegral.integral_const_mul, integral_id, hAdef]
-    field_simp
-    ring
-  have e2 : ∫ r, (Ioc A B).indicator (fun x : ℝ => 4 * x⁻¹) r = 4 * Real.log (B / A) := by
-    rw [integral_indicator measurableSet_Ioc, ← intervalIntegral.integral_of_le hAB,
-      intervalIntegral.integral_const_mul, integral_inv]
-    exact fun h => by
-      have := (Set.mem_uIcc.mp h); rcases this with h | h <;> linarith [h.1, h.2]
-  have e3 : ∫ r, (Ioi B).indicator (fun x : ℝ => (cRho ϱ / w) ^ 2 * x ^ (-3:ℝ)) r = 2 := by
-    rw [integral_indicator measurableSet_Ioi, integral_const_mul,
-      integral_Ioi_rpow_of_lt (by norm_num) hB]
-    norm_num
-    rw [hBdef]
-    field_simp
-  calc 2 * ∫ r in Ioi 0, psi ϱ L w r ^ 2 * r
-      = 2 * ∫ r, (Ioi (0:ℝ)).indicator (fun x => psi ϱ L w x ^ 2 * x) r := by
-        rw [integral_indicator measurableSet_Ioi]
-    _ ≤ 2 * ∫ r, ((Ioc 0 A).indicator (fun x : ℝ => L ^ 2 * x) r
-          + (Ioc A B).indicator (fun x : ℝ => 4 * x⁻¹) r
-          + (Ioi B).indicator (fun x : ℝ => (cRho ϱ / w) ^ 2 * x ^ (-3:ℝ)) r) :=
-        mul_le_mul_of_nonneg_left (integral_mono_of_nonneg (Eventually.of_forall fun r =>
-            Set.indicator_nonneg (fun x hx => mul_nonneg (sq_nonneg _) (le_of_lt hx)) _) I123
-          (Eventually.of_forall hpt)) (by norm_num)
-    _ = 2 * (2 + 4 * Real.log (B / A) + 2) := by rw [integral_add I12 I3, integral_add I1 I2, e1, e2, e3]
-    _ = 8 + 8 * Real.log (cRho ϱ * L / (4 * w)) := by rw [hBA]; ring
+    ∫ r, psi ϱ L w r ^ 2 * |r| ≤ 8 + 8 * Real.log (cRho ϱ * L / (4 * w)) :=
+  PsiC.integral_psi_sq_mul_abs_le (four_le_cRho hϱ) hw hwL
 
-/-- [eq:psiints]: "∫_ℝ ψ² ≤ 8L". Uses only ψ ≤ min(L, 2/|r|):
-∫ = 2∫₀^∞ ≤ 2(∫₀^{2/L} L² + ∫_{2/L}^∞ 4r⁻²) = 2(2L+2L). -/
 theorem integral_psi_sq_le (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 8 * w ≤ L) :
-    ∫ r, psi ϱ L w r ^ 2 ≤ 8 * L := by
-  obtain ⟨hA, -, -, -⟩ := psiints_consts hϱ hw hwL
-  have hwL' : 2 * w ≤ L := by linarith
-  have hL : 0 < L := by linarith
-  set A := 2 / L with hAdef
-  have hred : ∫ r, psi ϱ L w r ^ 2 = 2 * ∫ r in Ioi 0, psi ϱ L w r ^ 2 := by
-    have h := integral_comp_abs (f := fun x => psi ϱ L w x ^ 2)
-    simp only [psi_abs] at h
-    exact h
-  rw [hred]
-  have i1 : IntegrableOn (fun _ : ℝ => L ^ 2) (Ioc 0 A) := integrableOn_const (by simp)
-  have i2 : IntegrableOn (fun x : ℝ => 4 * x ^ (-2:ℝ)) (Ioi A) :=
-    (integrableOn_Ioi_rpow_of_lt (by norm_num) hA).const_mul _
-  have I1 := i1.integrable_indicator measurableSet_Ioc
-  have I2 := i2.integrable_indicator measurableSet_Ioi
-  have I12 : Integrable (fun r => (Ioc 0 A).indicator (fun _ : ℝ => L ^ 2) r
-      + (Ioi A).indicator (fun x : ℝ => 4 * x ^ (-2:ℝ)) r) := I1.add I2
-  have hpt : ∀ r, (Ioi (0:ℝ)).indicator (fun x => psi ϱ L w x ^ 2) r
-      ≤ (Ioc 0 A).indicator (fun _ : ℝ => L ^ 2) r + (Ioi A).indicator (fun x : ℝ => 4 * x ^ (-2:ℝ)) r := by
-    intro r
-    have h0 := psi_nonneg hϱ hw hwL' r
-    by_cases hr : 0 < r
-    · rw [indicator_of_mem (show r ∈ Ioi (0:ℝ) from hr)]
-      by_cases h1 : r ≤ A
-      · rw [indicator_of_mem (show r ∈ Ioc 0 A from ⟨hr, h1⟩),
-          indicator_of_notMem (show r ∉ Ioi A from fun h => not_lt.mpr h1 h), add_zero]
-        exact pow_le_pow_left₀ h0 (psi_le_L hϱ hw hwL' r) 2
-      · have h1' : A < r := not_le.mp h1
-        rw [indicator_of_notMem (show r ∉ Ioc 0 A from fun h => h1 h.2),
-          indicator_of_mem (show r ∈ Ioi A from h1'), zero_add]
-        have h := psi_mul_abs_le hϱ hw hwL' r
-        rw [abs_of_pos hr] at h
-        have h2 : psi ϱ L w r ≤ 2 * r⁻¹ := by
-          rw [← div_eq_mul_inv, le_div_iff₀ hr]; exact h
-        calc psi ϱ L w r ^ 2 ≤ (2 * r⁻¹) ^ 2 := pow_le_pow_left₀ h0 h2 2
-          _ = 4 * r ^ (-2:ℝ) := by
-              rw [Real.rpow_neg hr.le, Real.rpow_two]; ring
-    · rw [indicator_of_notMem (show r ∉ Ioi (0:ℝ) from hr),
-        indicator_of_notMem (show r ∉ Ioc 0 A from fun h => hr h.1),
-        indicator_of_notMem (show r ∉ Ioi A from fun h => hr (lt_trans hA h)), add_zero]
-  have e1 : ∫ r, (Ioc 0 A).indicator (fun _ : ℝ => L ^ 2) r = 2 * L := by
-    rw [integral_indicator measurableSet_Ioc, setIntegral_const, measureReal_def, Real.volume_Ioc,
-      ENNReal.toReal_ofReal (by linarith), smul_eq_mul, sub_zero, hAdef]
-    field_simp
-  have e2 : ∫ r, (Ioi A).indicator (fun x : ℝ => 4 * x ^ (-2:ℝ)) r = 2 * L := by
-    rw [integral_indicator measurableSet_Ioi, integral_const_mul,
-      integral_Ioi_rpow_of_lt (by norm_num) hA]
-    norm_num
-    rw [Real.rpow_neg_one, hAdef]
-    field_simp
-    ring
-  calc 2 * ∫ r in Ioi 0, psi ϱ L w r ^ 2
-      = 2 * ∫ r, (Ioi (0:ℝ)).indicator (fun x => psi ϱ L w x ^ 2) r := by
-        rw [integral_indicator measurableSet_Ioi]
-    _ ≤ 2 * ∫ r, ((Ioc 0 A).indicator (fun _ : ℝ => L ^ 2) r
-          + (Ioi A).indicator (fun x : ℝ => 4 * x ^ (-2:ℝ)) r) :=
-        mul_le_mul_of_nonneg_left (integral_mono_of_nonneg
-          (Eventually.of_forall fun r => Set.indicator_nonneg (fun x _ => sq_nonneg _) _) I12
-          (Eventually.of_forall hpt)) (by norm_num)
-    _ = 2 * (2 * L + 2 * L) := by rw [integral_add I1 I2, e1, e2]
-    _ = 8 * L := by ring
+    ∫ r, psi ϱ L w r ^ 2 ≤ 8 * L :=
+  PsiC.integral_psi_sq_le (four_le_cRho hϱ) hw hwL
 
 theorem psi_integrable (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 8 * w ≤ L) :
-    Integrable (psi ϱ L w) := by
-  have hwL' : 2 * w ≤ L := by linarith
-  refine (psiMaj_integrable (ϱ := ϱ) (L := L) (w := w)).mono'
-    psi_measurable.aestronglyMeasurable (Eventually.of_forall fun r => ?_)
-  rw [Real.norm_of_nonneg (psi_nonneg hϱ hw hwL' r)]
-  exact psi_le_psiMaj hϱ hw hwL' r
+    Integrable (psi ϱ L w) := PsiC.psi_integrable (four_le_cRho hϱ) hw hwL
 
 theorem psi_sq_integrable (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 8 * w ≤ L) :
-    Integrable (fun r => psi ϱ L w r ^ 2) := by
-  have hwL' : 2 * w ≤ L := by linarith
-  refine ((psi_integrable hϱ hw hwL).const_mul L).mono'
-    (psi_measurable.pow_const 2).aestronglyMeasurable (Eventually.of_forall fun r => ?_)
-  have h0 := psi_nonneg hϱ hw hwL' r
-  have h1 := psi_le_L hϱ hw hwL' r
-  rw [Real.norm_of_nonneg (sq_nonneg _)]
-  nlinarith
+    Integrable (fun r => psi ϱ L w r ^ 2) := PsiC.psi_sq_integrable (four_le_cRho hϱ) hw hwL
 
 theorem psi_sq_mul_abs_integrable (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 8 * w ≤ L) :
     Integrable (fun r => psi ϱ L w r ^ 2 * |r|) := by
-  have hwL' : 2 * w ≤ L := by linarith
-  refine ((psi_integrable hϱ hw hwL).const_mul 2).mono'
-    ((psi_measurable.pow_const 2).mul continuous_abs.measurable).aestronglyMeasurable
+  have h1 : Integrable (fun r => 2 * psi ϱ L w r) := (psi_integrable hϱ hw hwL).const_mul 2
+  refine h1.mono' ((psi_measurable.pow_const 2).mul continuous_abs.measurable).aestronglyMeasurable
     (Eventually.of_forall fun r => ?_)
-  have h0 := psi_nonneg hϱ hw hwL' r
-  have h1 := psi_mul_abs_le hϱ hw hwL' r
+  have hp := psi_nonneg hϱ hw (by linarith) r
   rw [Real.norm_of_nonneg (by positivity)]
-  nlinarith
-
-/-! #### Generic moment bounds from |F| ≤ ψ-type information -/
-
-/-- If |F| ≤ ψ pointwise then ∫ F²|r| ≤ ∫ ψ²|r| ≤ 8 + 8 log(c_ϱ L/4w). -/
-private theorem integral_sq_mul_abs_le_of_le_psi (hϱ : TaperProfile ϱ) (hw : 1 ≤ w)
-    (hwL : 8 * w ≤ L) {F : ℝ → ℝ} (hF : ∀ r, |F r| ≤ psi ϱ L w r) :
-    ∫ r, F r ^ 2 * |r| ≤ 8 + 8 * Real.log (cRho ϱ * L / (4 * w)) := by
-  refine le_trans (integral_mono_of_nonneg (Eventually.of_forall fun r => by positivity)
-    (psi_sq_mul_abs_integrable hϱ hw hwL) (Eventually.of_forall fun r => ?_))
-    (integral_psi_sq_mul_abs_le hϱ hw hwL)
-  have h : F r ^ 2 ≤ psi ϱ L w r ^ 2 := by
-    rw [← sq_abs (F r)]
-    exact pow_le_pow_left₀ (abs_nonneg _) (hF r) 2
-  exact mul_le_mul_of_nonneg_right h (abs_nonneg r)
-
-/-- The integrable majorant for the r²-moments: 4 on [−1,1] and C²|r|⁻² outside. -/
-private noncomputable abbrev momMaj (C : ℝ) : ℝ → ℝ := plateauMaj 4 (C ^ 2)
-
-private theorem momMaj_integrable (C : ℝ) : Integrable (momMaj C) := plateauMaj_integrable _ _
-
-private theorem integral_momMaj (C : ℝ) : ∫ r, momMaj C r = 8 + 2 * C ^ 2 := by
-  rw [integral_plateauMaj]; ring
-
-/-- Pointwise: |F(r)|·|r| ≤ 2 and |F(r)|·r² ≤ C give F(r)² r² ≤ momMaj C r. -/
-private theorem sq_mul_sq_le_momMaj {F : ℝ → ℝ} {C : ℝ} (_hC : 0 ≤ C)
-    (h1 : ∀ r, |F r| * |r| ≤ 2) (h2 : ∀ r, |F r| * r ^ 2 ≤ C) (r : ℝ) :
-    F r ^ 2 * r ^ 2 ≤ momMaj C r := by
-  have hind : ∀ s : ℝ, 0 ≤ (Ioi (1:ℝ)).indicator (fun x : ℝ => x ^ (-2:ℝ)) s := fun s =>
-    Set.indicator_nonneg (fun x hx => Real.rpow_nonneg (le_trans zero_le_one (le_of_lt hx)) _) _
-  have hsq : ∀ s : ℝ, 1 < s → F r ^ 2 * s ^ 2 * s ^ 2 ≤ C ^ 2 → F r ^ 2 * s ^ 2 ≤ C ^ 2 * s ^ (-2:ℝ) := by
-    intro s hs h
-    have hs0 : 0 < s := by linarith
-    rw [Real.rpow_neg hs0.le, show (2:ℝ) = ((2:ℕ):ℝ) by norm_num, Real.rpow_natCast,
-      ← div_eq_mul_inv, le_div_iff₀ (by positivity)]
-    exact h
-  unfold momMaj plateauMaj
-  by_cases h : r ∈ Icc (-1:ℝ) 1
-  · rw [Set.indicator_of_mem h]
-    have hb : F r ^ 2 * r ^ 2 ≤ 4 := by
-      have := h1 r
-      have h0 : 0 ≤ |F r| * |r| := by positivity
-      calc F r ^ 2 * r ^ 2 = (|F r| * |r|) ^ 2 := by rw [mul_pow, sq_abs, sq_abs]
-        _ ≤ 2 ^ 2 := pow_le_pow_left₀ h0 this 2
-        _ = 4 := by norm_num
-    nlinarith [hind r, hind (-r), sq_nonneg C]
-  · rw [Set.indicator_of_notMem h, zero_add]
-    rw [mem_Icc, not_and_or, not_le, not_le] at h
-    have hFsq : F r ^ 2 * r ^ 2 * r ^ 2 ≤ C ^ 2 := by
-      have := h2 r
-      have h0 : 0 ≤ |F r| * r ^ 2 := by positivity
-      calc F r ^ 2 * r ^ 2 * r ^ 2 = (|F r| * r ^ 2) ^ 2 := by rw [mul_pow, sq_abs]; ring
-        _ ≤ C ^ 2 := pow_le_pow_left₀ h0 this 2
-    rcases h with h | h
-    · -- r < -1
-      rw [Set.indicator_of_notMem (show r ∉ Ioi (1:ℝ) by simp; linarith),
-        Set.indicator_of_mem (show -r ∈ Ioi (1:ℝ) by simp; linarith), zero_add]
-      have := hsq (-r) (by linarith) (by simpa using hFsq)
-      simpa using this
-    · -- 1 < r
-      rw [Set.indicator_of_mem (show r ∈ Ioi (1:ℝ) from h),
-        Set.indicator_of_notMem (show -r ∉ Ioi (1:ℝ) by simp; linarith), add_zero]
-      exact hsq r h hFsq
-
-private theorem integrable_sq_mul_sq_of_bounds {F : ℝ → ℝ} {C : ℝ} (hFc : Continuous F)
-    (hC : 0 ≤ C) (h1 : ∀ r, |F r| * |r| ≤ 2) (h2 : ∀ r, |F r| * r ^ 2 ≤ C) :
-    Integrable (fun r => F r ^ 2 * r ^ 2) := by
-  refine (momMaj_integrable C).mono' (by fun_prop) (Eventually.of_forall fun r => ?_)
-  rw [Real.norm_of_nonneg (by positivity)]
-  exact sq_mul_sq_le_momMaj hC h1 h2 r
-
-private theorem integral_sq_mul_sq_le_of_bounds {F : ℝ → ℝ} {C : ℝ}
-    (hC : 0 ≤ C) (h1 : ∀ r, |F r| * |r| ≤ 2) (h2 : ∀ r, |F r| * r ^ 2 ≤ C) :
-    ∫ r, F r ^ 2 * r ^ 2 ≤ 8 + 2 * C ^ 2 := by
-  rw [← integral_momMaj C]
-  exact integral_mono_of_nonneg (Eventually.of_forall fun r => by positivity)
-    (momMaj_integrable C) (Eventually.of_forall fun r => sq_mul_sq_le_momMaj hC h1 h2 r)
+  calc psi ϱ L w r ^ 2 * |r| = psi ϱ L w r * (psi ϱ L w r * |r|) := by ring
+    _ ≤ psi ϱ L w r * 2 := mul_le_mul_of_nonneg_left (psi_mul_abs_le hϱ hw (by linarith) r) hp
+    _ = 2 * psi ϱ L w r := by ring
 
 /-- Consequence packaged for [prop:trace]/[prop:mumu]: ∫ φ̂(r)² |r| dr ≤ 8 + 8 log(c_ϱ L/4w). -/
 theorem integral_phiHatR_sq_mul_abs_le (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 8 * w ≤ L) :
     ∫ r, phiHatR ϱ L w r ^ 2 * |r| ≤ 8 + 8 * Real.log (cRho ϱ * L / (4 * w)) :=
-  integral_sq_mul_abs_le_of_le_psi hϱ hw hwL
+  PsiC.integral_sq_mul_abs_le_of_le_psi (four_le_cRho hϱ) hw hwL
     (fun r => abs_phiHatR_le_psi hϱ hw (by linarith) r)
 
 theorem integral_PhiR_sq_mul_abs_le (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 8 * w ≤ L) :
     ∫ x, PhiR ϱ L w x ^ 2 * |x| ≤ 8 + 8 * Real.log (cRho ϱ * L / (4 * w)) :=
-  integral_sq_mul_abs_le_of_le_psi hϱ hw hwL
+  PsiC.integral_sq_mul_abs_le_of_le_psi (four_le_cRho hϱ) hw hwL
     (fun r => abs_PhiR_le_psi hϱ hw (by linarith) r)
 
 /-- Used for [prop:trace] (μ/Π tails): `φ̂(r)² r²` is integrable … -/
@@ -964,7 +474,7 @@ theorem integrable_phiHatR_sq_mul_sq (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL
     Integrable (fun r => phiHatR ϱ L w r ^ 2 * r ^ 2) := by
   have hw0 : 0 < w := by linarith
   have hwL' : 2 * w ≤ L := by linarith
-  exact integrable_sq_mul_sq_of_bounds (continuous_phiHatR_aux hϱ hw0 hwL')
+  exact PsiC.integrable_sq_mul_sq_of_bounds (continuous_phiHatR_aux hϱ hw0 hwL')
     (div_nonneg (le_trans (by norm_num) (four_le_cRho hϱ)) hw0.le)
     (abs_phiHatR_mul_abs_le hϱ hw0 hwL') (abs_phiHatR_mul_sq_le hϱ hw hwL')
 
@@ -974,7 +484,7 @@ theorem integral_phiHatR_sq_mul_sq_le (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hw
     ∫ r, phiHatR ϱ L w r ^ 2 * r ^ 2 ≤ 8 + 2 * (cRho ϱ / w) ^ 2 := by
   have hw0 : 0 < w := by linarith
   have hwL' : 2 * w ≤ L := by linarith
-  exact integral_sq_mul_sq_le_of_bounds
+  exact PsiC.integral_sq_mul_sq_le_of_bounds
     (div_nonneg (le_trans (by norm_num) (four_le_cRho hϱ)) hw0.le)
     (abs_phiHatR_mul_abs_le hϱ hw0 hwL') (abs_phiHatR_mul_sq_le hϱ hw hwL')
 
@@ -983,7 +493,7 @@ theorem integrable_PhiR_sq_mul_sq (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL : 
     Integrable (fun x => PhiR ϱ L w x ^ 2 * x ^ 2) := by
   have hw0 : 0 < w := by linarith
   have hwL' : 2 * w ≤ L := by linarith
-  exact integrable_sq_mul_sq_of_bounds (continuous_PhiR_aux hϱ hw0 hwL')
+  exact PsiC.integrable_sq_mul_sq_of_bounds (continuous_PhiR_aux hϱ hw0 hwL')
     (div_nonneg (le_trans (by norm_num) (four_le_cRho hϱ)) hw0.le)
     (abs_PhiR_mul_abs_le hϱ hw0 hwL') (abs_PhiR_mul_sq_le hϱ hw hwL')
 
@@ -992,7 +502,7 @@ theorem integral_PhiR_sq_mul_sq_le (hϱ : TaperProfile ϱ) (hw : 1 ≤ w) (hwL :
     ∫ x, PhiR ϱ L w x ^ 2 * x ^ 2 ≤ 8 + 2 * (cRho ϱ / w) ^ 2 := by
   have hw0 : 0 < w := by linarith
   have hwL' : 2 * w ≤ L := by linarith
-  exact integral_sq_mul_sq_le_of_bounds
+  exact PsiC.integral_sq_mul_sq_le_of_bounds
     (div_nonneg (le_trans (by norm_num) (four_le_cRho hϱ)) hw0.le)
     (abs_PhiR_mul_abs_le hϱ hw0 hwL') (abs_PhiR_mul_sq_le hϱ hw hwL')
 

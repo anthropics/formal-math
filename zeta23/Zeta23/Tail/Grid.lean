@@ -25,51 +25,10 @@ open Finset Real
 namespace Zeta23
 namespace Tail
 
-/-- Telescoping replacement for ∫ x⁻⁴: for a > 0, h > 0, h·(a+h)⁻⁴ ≤ (a⁻³ − (a+h)⁻³)/3. -/
-lemma inv_pow_four_step {a h : ℝ} (ha : 0 < a) (hh : 0 < h) :
-    h * ((a + h) ^ 4)⁻¹ ≤ ((a ^ 3)⁻¹ - ((a + h) ^ 3)⁻¹) / 3 := by
-  have hah : 0 < a + h := by linarith
-  rw [← sub_nonneg]
-  have key : ((a ^ 3)⁻¹ - ((a + h) ^ 3)⁻¹) / 3 - h * ((a + h) ^ 4)⁻¹
-      = (6 * a ^ 2 * h ^ 2 + 4 * a * h ^ 3 + h ^ 4) / (3 * a ^ 3 * (a + h) ^ 4) := by
-    field_simp
-    ring
-  rw [key]
-  positivity
-
-/-- Telescoped form: ∑_{k ≤ d} (D + k h)⁻⁴ ≤ D⁻⁴ + (D⁻³ − (D + d h)⁻³)/(3h). -/
-lemma sum_inv_pow_four_le_telescope {D h : ℝ} (hD : 0 < D) (hh : 0 < h) (d : ℕ) :
-    ∑ k ∈ range (d + 1), ((D + k * h) ^ 4)⁻¹
-      ≤ (D ^ 4)⁻¹ + ((D ^ 3)⁻¹ - ((D + d * h) ^ 3)⁻¹) / (3 * h) := by
-  induction d with
-  | zero => simp
-  | succ d ih =>
-    rw [sum_range_succ]
-    have hstep := inv_pow_four_step (a := D + d * h) (h := h) (by positivity) hh
-    have hstep' : ((D + ((d + 1 : ℕ) : ℝ) * h) ^ 4)⁻¹
-        ≤ (((D + d * h) ^ 3)⁻¹ - ((D + ((d + 1 : ℕ) : ℝ) * h) ^ 3)⁻¹) / (3 * h) := by
-      have e : D + ((d + 1 : ℕ) : ℝ) * h = D + d * h + h := by push_cast; ring
-      rw [e, le_div_iff₀ (by positivity)]
-      calc ((D + d * h + h) ^ 4)⁻¹ * (3 * h) = 3 * (h * ((D + d * h + h) ^ 4)⁻¹) := by ring
-        _ ≤ 3 * ((((D + d * h) ^ 3)⁻¹ - ((D + d * h + h) ^ 3)⁻¹) / 3) :=
-          mul_le_mul_of_nonneg_left hstep (by norm_num)
-        _ = _ := by ring
-    calc _ ≤ (D ^ 4)⁻¹ + ((D ^ 3)⁻¹ - ((D + d * h) ^ 3)⁻¹) / (3 * h)
-            + (((D + d * h) ^ 3)⁻¹ - ((D + ((d + 1 : ℕ) : ℝ) * h) ^ 3)⁻¹) / (3 * h) :=
-          add_le_add ih hstep'
-      _ = _ := by ring
-
-/-- ∑_{k<d} (D + k h)⁻⁴ ≤ D⁻⁴ + D⁻³/(3h) for D, h > 0 (any d). -/
+/-- ∑_{k<d} (D + k h)⁻⁴ ≤ D⁻⁴ + D⁻³/(3h) for D, h > 0 (any d), via `Tail.sum_inv_affine_pow_le`. -/
 lemma sum_inv_pow_four_le {D h : ℝ} (hD : 0 < D) (hh : 0 < h) (d : ℕ) :
     ∑ k ∈ range d, ((D + k * h) ^ 4)⁻¹ ≤ (D ^ 4)⁻¹ + (D ^ 3)⁻¹ / (3 * h) := by
-  cases d with
-  | zero => simp only [range_zero, sum_empty]; positivity
-  | succ d =>
-    refine (sum_inv_pow_four_le_telescope hD hh d).trans ?_
-    have : 0 ≤ ((D + d * h) ^ 3)⁻¹ / (3 * h) := by positivity
-    calc (D ^ 4)⁻¹ + ((D ^ 3)⁻¹ - ((D + d * h) ^ 3)⁻¹) / (3 * h)
-        = (D ^ 4)⁻¹ + (D ^ 3)⁻¹ / (3 * h) - ((D + d * h) ^ 3)⁻¹ / (3 * h) := by ring
-      _ ≤ _ := by linarith
+  simpa using sum_inv_affine_pow_le (p := 3) (by norm_num) hD hh d
 
 /-- From D⁻⁴ + D⁻³/(3h), h = 2π/L, to L·D⁻³ "(as D ≥ 1, L ≥ 2)". -/
 lemma grid_const_bound {D L : ℝ} (hD : 1 ≤ D) (hL : 2 ≤ L) :

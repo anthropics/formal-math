@@ -122,20 +122,22 @@ Source: Stirling for Γ'/Γ (e.g. [MV07, App. C]). This structure only STATES th
 proved in Zeta23/GammaFacts/Complete.lean (`gammaFacts : GammaFacts`, via the digamma series and a
 vertical-line Stirling estimate in Zeta23/GammaFacts/*). "increasing" is rendered as MonotoneOn on [0,∞)
 (nondecreasing), which is all prop:trace's Riemann-sum comparison uses. -/
-structure GammaFacts : Prop where
-  even : ∀ τ : ℝ, mu (-τ) = mu τ
-  smooth : ContDiff ℝ ∞ mu
-  monotoneOn : MonotoneOn mu (Ici 0)
-  mu_zero_le : ∀ τ : ℝ, mu 0 ≤ mu τ
-  neg_one_lt_mu_zero : -1 < mu 0
+structure GammaFactsFor (f : ℝ → ℝ) (logArg : ℝ → ℝ) (e1 : ℝ → ℝ) : Prop where
+  even : ∀ τ : ℝ, f (-τ) = f τ
+  smooth : ContDiff ℝ ∞ f
+  monotoneOn : MonotoneOn f (Ici 0)
+  mu_zero_le : ∀ τ : ℝ, f 0 ≤ f τ
+  neg_one_lt_mu_zero : -1 < f 0
   stirling : ∃ C : ℝ, ∀ τ : ℝ, 1 ≤ |τ| →
-    |mu τ - (1 / (2 * Real.pi)) * Real.log (|τ| / (2 * Real.pi))| ≤ C / τ ^ 2
-  deriv_bound : ∃ C : ℝ, ∀ τ : ℝ, 1 ≤ |τ| → |deriv mu τ| ≤ C / |τ|
+    |f τ - (1 / (2 * Real.pi)) * Real.log (logArg τ)| ≤ C / τ ^ 2
+  deriv_bound : ∃ C : ℝ, ∀ τ : ℝ, 1 ≤ |τ| → |deriv f τ| ≤ C / |τ|
   int_mu : ∃ C T₀ : ℝ, ∀ T : ℝ, T₀ ≤ T →
-    |(∫ τ in T..(2 * T), mu τ) - T * ell1 T / (2 * Real.pi)| ≤ C / T
+    |(∫ τ in T..(2 * T), f τ) - T * e1 T / (2 * Real.pi)| ≤ C / T
   int_mu_sq : ∃ C T₀ : ℝ, ∀ T : ℝ, T₀ ≤ T →
-    |(∫ τ in T..(2 * T), mu τ ^ 2) - T * ell1 T ^ 2 / (4 * Real.pi ^ 2)|
-      ≤ C * (T * ell1 T ^ 2 / (4 * Real.pi ^ 2)) / l T ^ 2
+    |(∫ τ in T..(2 * T), f τ ^ 2) - T * e1 T ^ 2 / (4 * Real.pi ^ 2)|
+      ≤ C * (T * e1 T ^ 2 / (4 * Real.pi ^ 2)) / l T ^ 2
+
+abbrev GammaFacts : Prop := GammaFactsFor mu (fun τ => |τ| / (2 * Real.pi)) ell1
 
 /-! ## The bundle -/
 

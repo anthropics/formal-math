@@ -80,10 +80,10 @@ lemma star_dotProduct_mulVec_eq {A : Matrix ι ι ℂ} (hA : A.IsHermitian) (x :
   have hsc : star x ᵥ* U = star c := by
     rw [hc_def, star_mulVec, show (star U)ᴴ = U from conjTranspose_conjTranspose U]
   conv_lhs => rw [← RHLinalg.specMap_id hA]
-  unfold RHLinalg.specMap
+  unfold RHLinalg.specMap Matrix.IsHermitian.cfc
   rw [conjStarAlgAut_apply, ← Matrix.mulVec_mulVec, ← Matrix.mulVec_mulVec,
     dotProduct_mulVec (star x) U, hsc, ← hc_def]
-  simp only [id, dotProduct, mulVec_diagonal, Pi.star_apply, Complex.star_def]
+  simp only [id, dotProduct, mulVec_diagonal, Function.comp_apply, Pi.star_apply, Complex.star_def]
   push_cast
   refine Finset.sum_congr rfl fun i _ => ?_
   rw [← Complex.conj_mul', mul_left_comm]

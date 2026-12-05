@@ -220,7 +220,7 @@ theorem sum_norm_eGen_sq_div_le (hre : ∀ T, (Lb T).re = l T / 2) {T : ℝ} (hT
       exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right hlogN hFm0) (pow_nonneg hx'0 _)
     calc ‖eGen Lb T r N‖ ^ 2 / N ≤ (x' ^ r * (u * Fmaj x' N)) ^ 2 / N :=
           div_le_div_of_nonneg_right hsq hN0.le
-      _ = x' ^ (2 * r) * u ^ 2 * (Fmaj x' N ^ 2 / N) := by rw [pow_mul]; ring
+      _ = x' ^ (2 * r) * u ^ 2 * (Fmaj x' N ^ 2 / N) := by rw [pow_mul]; ring_nf
   calc ∑ N ∈ Ioc 0 ⌊x⌋₊, ‖eGen Lb T r N‖ ^ 2 / N
       ≤ ∑ N ∈ Ioc 0 ⌊x⌋₊, x' ^ (2 * r) * u ^ 2 * (Fmaj x' N ^ 2 / N) := Finset.sum_le_sum hpt
     _ = x' ^ (2 * r) * u ^ 2 * ∑ N ∈ Ioc 0 ⌊x⌋₊, Fmaj x' N ^ 2 / N := by rw [Finset.mul_sum]

@@ -53,7 +53,6 @@ def weilTest (f g : ℝ → ℂ) : ℝ → ℂ := f ⋆[ContinuousLinearMap.mul 
 
 end EF
 
-
 namespace EF
 
 /-! ## The literature form [eq:EFstd] -/
@@ -63,32 +62,34 @@ namespace EF
 Γ'/Γ is spelled `Complex.digamma` (= logDeriv Gamma), identically to `Zeta23.mu` in Defs.lean. -/
 def gammaBracket (r : ℝ) : ℝ := (Complex.digamma (1 / 4 + I * r / 2)).re - Real.log π
 
+/-- Parameterised right-hand side of the literature explicit formula [IK04, Thm 5.12]:
+covers both ζ (`κ = 0, q = 1, c = 1, hasPoles = true`) and primitive χ mod q > 1
+(`hasPoles = false`). -/
+def literatureRHS_of (κ q : ℕ) (c : ℕ → ℂ) (hasPoles : Bool) (k : ℝ → ℂ) : ℂ :=
+  (if hasPoles then paperFT k (I / 2) + paperFT k (-I / 2) else 0)
+  - ∑' n : ℕ, ((ArithmeticFunction.vonMangoldt n / Real.sqrt n : ℝ) : ℂ)
+      * (c n * k (Real.log n) + conj (c n) * k (-Real.log n))
+  + (1 / (2 * π) : ℂ) * ∫ r : ℝ, paperFT k r
+      * (((Complex.digamma (1 / 4 + (κ : ℂ) / 2 + I * r / 2)).re + Real.log ((q : ℝ) / π) : ℝ) : ℂ)
+
 /-- Right-hand side of [eq:EFstd] (App. A, first display), VERBATIM:
 `h(i/2) + h(−i/2) − Σ_{n≥1} Λ(n) n^{-1/2} (k(log n) + k(−log n)) + (1/2π) ∫_ℝ h(r) [Re Γ'/Γ(1/4 + ir/2) − log π] dr`
-with `h := paperFT k`.  The n-sum is written over all `n : ℕ` (Λ(0) = Λ(1) = 0); for compactly supported k it
-has finite support. -/
+with `h := paperFT k`. -/
 def literatureRHS (k : ℝ → ℂ) : ℂ :=
   paperFT k (I / 2) + paperFT k (-I / 2)
   - ∑' n : ℕ, ((ArithmeticFunction.vonMangoldt n / Real.sqrt n : ℝ) : ℂ)
       * (k (Real.log n) + k (-Real.log n))
   + (1 / (2 * π) : ℂ) * ∫ r : ℝ, paperFT k r * (gammaBracket r : ℂ)
 
-/-- **H-EF, literature form** ([eq:EFstd]; [IK04, Thm 5.12] specialised to ζ / [Wei52] / [Bom00]):
-for every `k ∈ C_c²(ℝ)` with `h(z) := ∫ k(u)e^{izu}du`,
-`Σ_ρ m_ρ h(γ_ρ) = literatureRHS k`, the zero sum converging absolutely (paper: "here absolutely
-convergent since h(r) ≪_k (1+|r|)^{-2} on |Im r| ≤ 1/2").  It is a hypothesis
-(structure field in Hypotheses.lean), never a Lean axiom. -/
-def EF_lit (Z : ZeroConfig) : Prop :=
+/-- Generic literature-form explicit formula predicate for a zero configuration `Z` and
+right-hand side functional `rhs`. -/
+def EF_lit_of (rhs : (ℝ → ℂ) → ℂ) (Z : ZeroConfig) : Prop :=
   ∀ k : ℝ → ℂ, ContDiff ℝ 2 k → HasCompactSupport k →
     Summable (fun ρ : Z.carrier => (Z.mult ρ : ℂ) * paperFT k (gammaOf ρ)) ∧
-    ∑' ρ : Z.carrier, (Z.mult ρ : ℂ) * paperFT k (gammaOf ρ) = literatureRHS k
+    ∑' ρ : Z.carrier, (Z.mult ρ : ℂ) * paperFT k (gammaOf ρ) = rhs k
 
-/-- **H-EF, paper form** ([prop:EF], [eq:EF]): for `f, g ∈ C_c²(ℝ)` with supports in `[−L/2, L/2]`,
-`W(f,g) = ∫_ℝ h_f(τ) conj(h_g(τ)) ν_X(τ) dτ`, `X = e^L`. -/
-def EF_paper (Z : ZeroConfig) : Prop :=
-  ∀ (L : ℝ) (f g : ℝ → ℂ), 0 < L → ContDiff ℝ 2 f → ContDiff ℝ 2 g →
-    tsupport f ⊆ Icc (-(L / 2)) (L / 2) → tsupport g ⊆ Icc (-(L / 2)) (L / 2) →
-    Z.W f g = ∫ τ : ℝ, paperFT f τ * conj (paperFT g τ) * (nuX (Real.exp L) τ : ℂ)
+/-- **H-EF, literature form** ([eq:EFstd]; [IK04, Thm 5.12] specialised to ζ / [Wei52] / [Bom00]). -/
+def EF_lit (Z : ZeroConfig) : Prop := EF_lit_of literatureRHS Z
 
 /-! ## ℂ-specialised integral helpers
 
@@ -185,14 +186,12 @@ theorem paperFT_tilde (g : ℝ → ℂ) (z : ℂ) :
     Complex.ofReal_neg, neg_neg]
   ring_nf
 
-/-- App. A: `h_{f⋆g̃}(z) = h_f(z) · conj(h_g(conj z))` for all complex z. -/
-theorem paperFT_weilTest {f g : ℝ → ℂ} (hf : Continuous f) (hg : Continuous g)
+private lemma integrable_weilTest_kernel {f g : ℝ → ℂ} (hf : Continuous f) (hg : Continuous g)
     (hfs : HasCompactSupport f) (hgs : HasCompactSupport g) (z : ℂ) :
-    paperFT (weilTest f g) z = paperFT f z * conj (paperFT g (conj z)) := by
-  rw [← paperFT_tilde]
+    Integrable (Function.uncurry fun (x t : ℝ) => f t * tilde g (x - t) * cexp (I * z * x))
+      (volume.prod volume) := by
   have hgt : Continuous (tilde g) := continuous_tilde hg
   have hgts : HasCompactSupport (tilde g) := hasCompactSupport_tilde hgs
-  -- the integrand on ℝ × ℝ : (x,t) ↦ f(t) g̃(x−t) e^{izx}, continuous with compact support
   have hFc : Continuous (Function.uncurry fun (x t : ℝ) => f t * tilde g (x - t) * cexp (I * z * x)) := by
     change Continuous fun p : ℝ × ℝ => f p.2 * tilde g (p.1 - p.2) * cexp (I * z * p.1)
     fun_prop
@@ -208,18 +207,24 @@ theorem paperFT_weilTest {f g : ℝ → ℂ} (hf : Continuous f) (hg : Continuou
         rw [image_eq_zero_of_notMem_tsupport hx']; simp
       · rw [image_eq_zero_of_notMem_tsupport ht]; simp
     · rw [image_eq_zero_of_notMem_tsupport ht]; simp
-  have hFi : Integrable (Function.uncurry fun (x t : ℝ) => f t * tilde g (x - t) * cexp (I * z * x))
-      (volume.prod volume) := hFc.integrable_of_hasCompactSupport hFs
-  -- translation v = x − t in the inner integral
-  have hshift : ∀ t : ℝ, ∫ x : ℝ, tilde g (x - t) * cexp (I * z * x)
+  exact hFc.integrable_of_hasCompactSupport hFs
+
+private lemma integral_tilde_shift (g : ℝ → ℂ) (z : ℂ) (t : ℝ) :
+    ∫ x : ℝ, tilde g (x - t) * cexp (I * z * x)
       = cexp (I * z * t) * ∫ v : ℝ, tilde g v * cexp (I * z * v) := by
-    intro t
-    rw [← cintegral_const_mul,
-      ← integral_sub_right_eq_self (fun v : ℝ => cexp (I * z * t) * (tilde g v * cexp (I * z * v))) t]
-    congr 1; ext x
-    simp only [Complex.ofReal_sub]
-    rw [mul_left_comm, ← Complex.exp_add]
-    congr 2; ring
+  rw [← cintegral_const_mul,
+    ← integral_sub_right_eq_self (fun v : ℝ => cexp (I * z * t) * (tilde g v * cexp (I * z * v))) t]
+  congr 1; ext x
+  simp only [Complex.ofReal_sub]
+  rw [mul_left_comm, ← Complex.exp_add]
+  congr 2; ring
+
+/-- App. A: `h_{f⋆g̃}(z) = h_f(z) · conj(h_g(conj z))` for all complex z. -/
+theorem paperFT_weilTest {f g : ℝ → ℂ} (hf : Continuous f) (hg : Continuous g)
+    (hfs : HasCompactSupport f) (hgs : HasCompactSupport g) (z : ℂ) :
+    paperFT (weilTest f g) z = paperFT f z * conj (paperFT g (conj z)) := by
+  rw [← paperFT_tilde]
+  have hFi := integrable_weilTest_kernel hf hg hfs hgs z
   calc paperFT (weilTest f g) z
       = ∫ x : ℝ, (∫ t : ℝ, f t * tilde g (x - t)) * cexp (I * z * x) := by
         simp only [paperFT, weilTest, convolution_def, ContinuousLinearMap.mul_apply']
@@ -230,7 +235,7 @@ theorem paperFT_weilTest {f g : ℝ → ℂ} (hf : Continuous f) (hg : Continuou
         congr 1; ext t
         rw [show (fun x : ℝ => f t * tilde g (x - t) * cexp (I * z * x))
             = fun x => f t * (tilde g (x - t) * cexp (I * z * x)) from funext fun _ => mul_assoc _ _ _,
-          cintegral_const_mul, hshift t]
+          cintegral_const_mul, integral_tilde_shift g z t]
         ring
     _ = paperFT f z * paperFT (tilde g) z := by
         simp only [paperFT]; rw [← cintegral_mul_const]
@@ -292,45 +297,65 @@ theorem integrable_paperFT_mul_cos {k : ℝ → ℂ} (hFk : Integrable (𝓕 k))
   rw [Complex.norm_real, Real.norm_eq_abs]
   exact Real.abs_cos_le_one _
 
-/-- App. A, *prime term*, first step: `k(y) + k(−y) = (1/2π)∫ h(τ)(e^{−iτy}+e^{iτy})dτ = (1/π) ∫ h(τ) cos(τy) dτ`. -/
+/-- `h(r) sin(r y)` is integrable in r when h is. -/
+theorem integrable_paperFT_mul_sin {k : ℝ → ℂ} (hFk : Integrable (𝓕 k)) (y : ℝ) :
+    Integrable (fun r : ℝ => paperFT k r * (Real.sin (r * y) : ℂ)) := by
+  refine (integrable_paperFT_ofReal hFk).mul_bdd (c := 1) (by fun_prop) ?_
+  filter_upwards with r
+  rw [Complex.norm_real, Real.norm_eq_abs]
+  exact Real.abs_sin_le_one _
+
+/-- Twisted inversion pairing: `cc * k(y) + conj(cc) * k(-y) = (1/π) ∫ h(τ)(Re cc cos(τy) + Im cc sin(τy))`. -/
+theorem ck_add_conj_k_neg {k : ℝ → ℂ} (hk : Continuous k) (hki : Integrable k)
+    (hFk : Integrable (𝓕 k)) (cc : ℂ) (y : ℝ) :
+    cc * k y + conj cc * k (-y)
+      = (1 / π : ℂ) * ∫ τ : ℝ, paperFT k τ
+          * ((cc.re * Real.cos (τ * y) + cc.im * Real.sin (τ * y) : ℝ) : ℂ) := by
+  rw [paper_inversion hk hki hFk y, paper_inversion hk hki hFk (-y),
+    mul_left_comm cc, mul_left_comm (conj cc), ← mul_add,
+    ← cintegral_const_mul cc, ← cintegral_const_mul (conj cc),
+    ← integral_add ((integrable_paperFT_mul_cexp hFk y).const_mul cc)
+      ((integrable_paperFT_mul_cexp hFk (-y)).const_mul _)]
+  have hconj : conj cc = (cc.re : ℂ) - (cc.im : ℂ) * I := by apply Complex.ext <;> simp
+  have hcc : cc = (cc.re : ℂ) + (cc.im : ℂ) * I := (Complex.re_add_im cc).symm
+  have h2 : ∀ τ : ℝ, cc * (paperFT k τ * cexp (-I * τ * y))
+      + conj cc * (paperFT k τ * cexp (-I * τ * ↑(-y)))
+      = 2 * (paperFT k τ * ((cc.re * Real.cos (τ * y) + cc.im * Real.sin (τ * y) : ℝ) : ℂ)) := fun τ => by
+    have he1 : cexp (-I * τ * y) = Real.cos (τ * y) - Real.sin (τ * y) * I := by
+      rw [show (-I * τ * y : ℂ) = ((-(τ * y) : ℝ) : ℂ) * I by push_cast; ring, Complex.exp_mul_I]
+      push_cast; simp; ring
+    have he2 : cexp (-I * τ * ((-y : ℝ) : ℂ)) = Real.cos (τ * y) + Real.sin (τ * y) * I := by
+      rw [show (-I * τ * ((-y : ℝ) : ℂ) : ℂ) = (((τ * y) : ℝ) : ℂ) * I by push_cast; ring, Complex.exp_mul_I]
+      push_cast; ring
+    rw [he1, he2]; nth_rewrite 1 [hcc]; rw [hconj]; push_cast; ring_nf; rw [Complex.I_sq]; ring
+  simp_rw [h2]
+  rw [cintegral_const_mul, ← mul_assoc]
+  congr 1; field_simp
+
+/-- App. A, *prime term*, first step: `k(y) + k(−y) = (1/π) ∫ h(τ) cos(τy) dτ`. -/
 theorem k_add_k_neg {k : ℝ → ℂ} (hk : Continuous k) (hki : Integrable k)
     (hFk : Integrable (𝓕 k)) (y : ℝ) :
     k y + k (-y) = (1 / π : ℂ) * ∫ τ : ℝ, paperFT k τ * (Real.cos (τ * y) : ℂ) := by
-  rw [paper_inversion hk hki hFk y, paper_inversion hk hki hFk (-y), ← mul_add,
-    ← integral_add (integrable_paperFT_mul_cexp hFk y) (integrable_paperFT_mul_cexp hFk (-y))]
-  have h2 : ∀ τ : ℝ, paperFT k τ * cexp (-I * τ * y) + paperFT k τ * cexp (-I * τ * ↑(-y))
-      = 2 * (paperFT k τ * (Real.cos (τ * y) : ℂ)) := by
-    intro τ
-    rw [← mul_add, Complex.ofReal_cos, mul_left_comm, Complex.two_cos, add_comm]
-    congr 2
-    · congr 1; push_cast; ring
-    · congr 1; push_cast; ring
-  simp_rw [h2]
-  rw [cintegral_const_mul, ← mul_assoc]
-  congr 1
-  field_simp
+  simpa using ck_add_conj_k_neg hk hki hFk 1 y
 
-/-- App. A, *prime term*, support step: `k(±log n) = 0` for `n > X = e^L`; and the n = 0 term
-vanishes since Λ(0) = 0.  Hence the n-sum in [eq:EFstd] is the finite sum over `0 < n ≤ ⌊X⌋`. -/
+/-- Twisted support step: the summand vanishes for `n` outside `(0, ⌊e^L⌋]`. -/
+theorem prime_summand_twisted_eq_zero {c : ℕ → ℂ} {k : ℝ → ℂ} {L : ℝ}
+    (hks : tsupport k ⊆ Icc (-L) L) {n : ℕ} (hn : n ∉ Finset.Ioc 0 ⌊Real.exp L⌋₊) :
+    ((Λ n / Real.sqrt n : ℝ) : ℂ) * (c n * k (Real.log n) + conj (c n) * k (-Real.log n)) = 0 := by
+  rcases Nat.eq_zero_or_pos n with rfl | hpos
+  · simp
+  · have hn' : ⌊Real.exp L⌋₊ < n := by simp only [Finset.mem_Ioc, not_and, not_le] at hn; exact hn hpos
+    have hX : Real.exp L < n := (Nat.floor_lt (Real.exp_pos L).le).mp hn'
+    have hlog : L < Real.log n := by rw [← Real.log_exp L]; exact Real.log_lt_log (Real.exp_pos L) hX
+    have h1 : k (Real.log n) = 0 := image_eq_zero_of_notMem_tsupport fun hmem => by linarith [(hks hmem).2]
+    have h2 : k (-Real.log n) = 0 := image_eq_zero_of_notMem_tsupport fun hmem => by linarith [(hks hmem).1]
+    rw [h1, h2, mul_zero, mul_zero, add_zero, mul_zero]
+
+/-- App. A, *prime term*, support step: `k(±log n) = 0` for `n > X = e^L`. -/
 theorem prime_summand_eq_zero {k : ℝ → ℂ} {L : ℝ} (hks : tsupport k ⊆ Icc (-L) L)
     {n : ℕ} (hn : n ∉ Finset.Ioc 0 ⌊Real.exp L⌋₊) :
     ((Λ n / Real.sqrt n : ℝ) : ℂ) * (k (Real.log n) + k (-Real.log n)) = 0 := by
-  rcases Nat.eq_zero_or_pos n with rfl | hpos
-  · simp
-  · have hn' : ⌊Real.exp L⌋₊ < n := by
-      simp only [Finset.mem_Ioc, not_and, not_le] at hn
-      exact hn hpos
-    have hX : Real.exp L < n := (Nat.floor_lt (Real.exp_pos L).le).mp hn'
-    have hlog : L < Real.log n := by
-      rw [← Real.log_exp L]
-      exact Real.log_lt_log (Real.exp_pos L) hX
-    have h1 : k (Real.log n) = 0 := by
-      apply image_eq_zero_of_notMem_tsupport
-      intro hmem; have := (hks hmem).2; linarith
-    have h2 : k (-Real.log n) = 0 := by
-      apply image_eq_zero_of_notMem_tsupport
-      intro hmem; have := (hks hmem).1; linarith
-    rw [h1, h2, add_zero, mul_zero]
+  simpa using prime_summand_twisted_eq_zero (c := fun _ => 1) hks hn
 
 /-- *Prime term*: for k continuous with `supp k ⊆ [−L, L]` and h integrable on ℝ,
 `−Σ_{n≥1} Λ(n)n^{-1/2}(k(log n)+k(−log n)) = ∫ h P_X`, `X = e^L`
@@ -696,10 +721,37 @@ theorem literatureRHS_eq_integral_nu {k : ℝ → ℂ} {L : ℝ} (hL : 0 < L) (h
 
 /-! ## [prop:EF] from the literature form -/
 
-/-- **Main theorem.**  [eq:EFstd] (hypothesis `EF_lit`) ⟹ [eq:EF] for the pair (f,g):
-`W(f,g) = ∫ h_f(τ) conj(h_g(τ)) ν_X(τ) dτ`, `X = e^L`.
-Side hypotheses `hFk`, `hμ` are the two integrability facts App. A uses silently
-("all integrals absolutely convergent") for k = f ⋆ g̃; both follow from [eq:hfbound] and [eq:mufacts]. -/
+/-- **Generic `[prop:EF]` from a literature-form EF**: converts a single-function literature EF
+`Σ_ρ m_ρ h_k(γ_ρ) = rhs k` into the bilinear pair form `Z.W f g = ∫ h_f(τ) conj(h_g(τ)) nu(τ) dτ`
+for `k = weilTest f g`, given `rhs k = ∫ h_k nu` and `Integrable (h_k · nu)`. -/
+theorem prop_EF_of_lit_gen (Z : ZeroConfig) (rhs : (ℝ → ℂ) → ℂ) (nu : ℝ → ℝ)
+    (hEF : ∀ k : ℝ → ℂ, ContDiff ℝ 2 k → HasCompactSupport k →
+      Summable (fun ρ : Z.carrier => (Z.mult ρ : ℂ) * paperFT k (gammaOf ρ)) ∧
+      ∑' ρ : Z.carrier, (Z.mult ρ : ℂ) * paperFT k (gammaOf ρ) = rhs k)
+    {L : ℝ} {f g : ℝ → ℂ} (hf : ContDiff ℝ 2 f) (hg : ContDiff ℝ 2 g)
+    (hfs : tsupport f ⊆ Icc (-(L / 2)) (L / 2)) (hgs : tsupport g ⊆ Icc (-(L / 2)) (L / 2))
+    (hnuint : Integrable (fun τ : ℝ => paperFT (weilTest f g) τ * (nu τ : ℂ)))
+    (hrhs : rhs (weilTest f g) = ∫ τ : ℝ, paperFT (weilTest f g) τ * (nu τ : ℂ)) :
+    Summable (fun ρ : Z.carrier => Z.Wsummand f g ρ) ∧
+    Integrable (fun τ : ℝ => paperFT f τ * conj (paperFT g τ) * (nu τ : ℂ)) ∧
+    Z.W f g = ∫ τ : ℝ, paperFT f τ * conj (paperFT g τ) * (nu τ : ℂ) := by
+  have hfc : HasCompactSupport f := hasCompactSupport_of_tsupport_subset hfs
+  have hgc : HasCompactSupport g := hasCompactSupport_of_tsupport_subset hgs
+  obtain ⟨hsum, heq⟩ := hEF (weilTest f g) (weilTest_contDiff hf hg.continuous hfc)
+    (weilTest_hasCompactSupport hfc hgc)
+  have hfac : ∀ z : ℂ, paperFT (weilTest f g) z = paperFT f z * conj (paperFT g (conj z)) :=
+    paperFT_weilTest hf.continuous hg.continuous hfc hgc
+  have hterm : (fun ρ : Z.carrier => (Z.mult ρ : ℂ) * paperFT (weilTest f g) (gammaOf ρ))
+      = fun ρ : Z.carrier => Z.Wsummand f g ρ :=
+    funext fun ρ => by simp only [ZeroConfig.Wsummand, hfac, mul_assoc]
+  have hreal : (fun τ : ℝ => paperFT (weilTest f g) τ * (nu τ : ℂ))
+      = fun τ : ℝ => paperFT f τ * conj (paperFT g τ) * (nu τ : ℂ) :=
+    funext fun τ => by rw [hfac, Complex.conj_ofReal]
+  refine ⟨hterm ▸ hsum, hreal ▸ hnuint, ?_⟩
+  rw [hrhs, hreal] at heq
+  rw [← heq, ZeroConfig.W, ← hterm]
+
+/-- **Main theorem.**  [eq:EFstd] (hypothesis `EF_lit`) ⟹ [eq:EF] for the pair `(f, g)`. -/
 theorem prop_EF_of_lit (Z : ZeroConfig) (hEF : EF_lit Z) {L : ℝ} (hL : 0 < L) {f g : ℝ → ℂ}
     (hf : ContDiff ℝ 2 f) (hg : ContDiff ℝ 2 g)
     (hfs : tsupport f ⊆ Icc (-(L / 2)) (L / 2)) (hgs : tsupport g ⊆ Icc (-(L / 2)) (L / 2))
@@ -707,28 +759,12 @@ theorem prop_EF_of_lit (Z : ZeroConfig) (hEF : EF_lit Z) {L : ℝ} (hL : 0 < L) 
     (hμ : Integrable (fun τ : ℝ => paperFT (weilTest f g) τ * (mu τ : ℂ))) :
     Summable (fun ρ : Z.carrier => Z.Wsummand f g ρ) ∧
     Integrable (fun τ : ℝ => paperFT f τ * conj (paperFT g τ) * (nuX (Real.exp L) τ : ℂ)) ∧
-    Z.W f g = ∫ τ : ℝ, paperFT f τ * conj (paperFT g τ) * (nuX (Real.exp L) τ : ℂ) := by
-  have hfc : HasCompactSupport f :=
-    IsCompact.of_isClosed_subset isCompact_Icc (isClosed_tsupport f) hfs
-  have hgc : HasCompactSupport g :=
-    IsCompact.of_isClosed_subset isCompact_Icc (isClosed_tsupport g) hgs
-  have hkd : ContDiff ℝ 2 (weilTest f g) := weilTest_contDiff hf hg.continuous hfc
-  have hk : Continuous (weilTest f g) := hkd.continuous
-  have hks : tsupport (weilTest f g) ⊆ Icc (-L) L := tsupport_weilTest_subset hfs hgs
-  obtain ⟨hsum, heq⟩ := hEF (weilTest f g) hkd (weilTest_hasCompactSupport hfc hgc)
-  have hfac : ∀ z : ℂ, paperFT (weilTest f g) z = paperFT f z * conj (paperFT g (conj z)) :=
-    paperFT_weilTest hf.continuous hg.continuous hfc hgc
-  -- termwise: m_ρ h_k(γ_ρ) = m_ρ h_f(γ_ρ) conj(h_g(conj γ_ρ))
-  have hterm : (fun ρ : Z.carrier => (Z.mult ρ : ℂ) * paperFT (weilTest f g) (gammaOf ρ))
-      = fun ρ : Z.carrier => Z.Wsummand f g ρ := by
-    ext ρ; simp only [ZeroConfig.Wsummand, hfac, mul_assoc]
-  -- on the real line: h_k(τ) = h_f(τ) conj(h_g(τ))
-  have hreal : (fun τ : ℝ => paperFT (weilTest f g) τ * (nuX (Real.exp L) τ : ℂ))
-      = fun τ : ℝ => paperFT f τ * conj (paperFT g τ) * (nuX (Real.exp L) τ : ℂ) := by
-    ext τ; rw [hfac, Complex.conj_ofReal]
-  refine ⟨hterm ▸ hsum, hreal ▸ integrable_paperFT_mul_nuX hL hFk hμ, ?_⟩
-  rw [literatureRHS_eq_integral_nu hL hk hks hFk hμ, hreal] at heq
-  rw [← heq, ZeroConfig.W, ← hterm]
+    Z.W f g = ∫ τ : ℝ, paperFT f τ * conj (paperFT g τ) * (nuX (Real.exp L) τ : ℂ) :=
+  prop_EF_of_lit_gen Z literatureRHS (nuX (Real.exp L)) hEF hf hg hfs hgs
+    (integrable_paperFT_mul_nuX hL hFk hμ)
+    (literatureRHS_eq_integral_nu hL
+      (weilTest_contDiff hf hg.continuous (hasCompactSupport_of_tsupport_subset hfs)).continuous
+      (tsupport_weilTest_subset hfs hgs) hFk hμ)
 
 end EF
 end Zeta23

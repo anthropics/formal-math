@@ -338,7 +338,7 @@ lemma finite_SetOfZeros {f : ℂ → ℂ}
   obtain ⟨z, hz, hρz⟩ := Set.mem_iUnion₂.mp (hs hρball)
   refine Set.mem_biUnion hz ?_
   refine ⟨hρz, hsub1 hρball, ?_⟩
-  simp only [Set.mem_setOf_eq, not_not]
+  simp only [Set.mem_ofPred_eq, not_not]
   exact hρ.2
 
 /-- **Landau partial fraction on a general disk** (affine rescaling of the unit version):
@@ -434,7 +434,7 @@ theorem logDeriv_partial_fraction_disk {f : ℂ → ℂ} {s₀ : ℂ} {R B : ℝ
     rw [analyticOrderNatAt, analyticOrderNatAt, hsmul, hcomp]
   refine ⟨Zg.image φ, ?_, ?_, ?_⟩
   · ext ρ
-    simp only [Finset.coe_image, Set.mem_image, Finset.mem_coe, Set.mem_setOf_eq]
+    simp only [Finset.coe_image, Set.mem_image, Finset.mem_coe, Set.mem_ofPred_eq]
     constructor
     · rintro ⟨ρg, hρg, rfl⟩
       obtain ⟨h1, h2⟩ := (hZgmem ρg).mp hρg
@@ -505,6 +505,95 @@ theorem logDeriv_partial_fraction_disk {f : ℂ → ℂ} {s₀ : ℂ} {R B : ℝ
 
 end UnitDisk
 
+/-- Bundled two-line analyticity, lower bound on `Re s = 2`, and polynomial growth on the
+`(24/25)·(91/50)`-disk around `2 + i t` for `|t| ≥ t₀`, feeding Landau's partial fraction and
+good-heights factories uniformly for `ζ`, `L(s, χ)`, `ξ'/Γℝ`, and `hardyW`. -/
+structure TwoLineLandauData where
+  f : ℂ → ℂ
+  scale : ℝ
+  t₀ : ℝ
+  c₀ : ℝ
+  C₀ : ℝ
+  A : ℝ
+  hscale : 1 ≤ scale
+  hc₀ : 0 < c₀
+  hC₀ : 0 < C₀
+  hA : 0 ≤ A
+  hfa : ∀ t : ℝ, t₀ ≤ |t| → AnalyticOnNhd ℂ f (Metric.closedBall (2 + t * I) (91 / 50))
+  hlow : ∀ t : ℝ, t₀ ≤ |t| → c₀ ≤ ‖f (2 + t * I)‖
+  hgrow : ∀ t : ℝ, t₀ ≤ |t| → ∀ w ∈ Metric.closedBall (2 + t * I) (24 / 25 * (91 / 50)),
+    ‖f w‖ ≤ C₀ * (scale * (|t| + 3)) ^ A
+
+/-- **Generic two-line Landau partial fraction**: from `TwoLineLandauData`, for `|t| ≥ D.t₀`,
+`D.f (2 + i t) ≠ 0`, there is a finite set `Z` of zeros in the `(22/25)·(91/50)`-ball around
+`2 + i t` with total multiplicity and partial-fraction remainder on the `3/2`-ball both
+`≤ C · log (D.scale * (|t| + 3))`. -/
+theorem TwoLineLandauData.logDeriv_partial_fraction_of (D : TwoLineLandauData) :
+    ∃ C : ℝ, 0 < C ∧ ∀ t : ℝ, D.t₀ ≤ |t| →
+    D.f (2 + t * I) ≠ 0 ∧
+    ∃ Z : Finset ℂ,
+      ((Z : Set ℂ) = {ρ ∈ Metric.closedBall (2 + t * I) (22/25 * (91/50)) | D.f ρ = 0}) ∧
+      ((∑ ρ ∈ Z, (analyticOrderNatAt D.f ρ : ℝ)) ≤ C * Real.log (D.scale * (|t| + 3))) ∧
+      ∀ s ∈ Metric.closedBall (2 + t * I) (3/2), D.f s ≠ 0 →
+        ‖logDeriv D.f s - ∑ ρ ∈ Z, (analyticOrderNatAt D.f ρ : ℂ) / (s - ρ)‖
+          ≤ C * Real.log (D.scale * (|t| + 3)) := by
+  set M : ℝ := max (D.C₀ / D.c₀) 2 with hM
+  have hM2 : 2 ≤ M := le_max_right _ _
+  have hM_ratio : D.C₀ / D.c₀ ≤ M := le_max_left _ _
+  have hlogM : 0 < Real.log M := Real.log_pos (by linarith)
+  set C : ℝ := (44795000 * 50 / 91) * (Real.log M + D.A) with hC
+  have hCpos : 0 < C := by rw [hC]; have := D.hA; positivity
+  refine ⟨C, hCpos, fun t ht => ?_⟩
+  set s₀ : ℂ := 2 + t * I with hs₀
+  have hlow : D.c₀ ≤ ‖D.f s₀‖ := D.hlow t ht
+  have hne : D.f s₀ ≠ 0 := by intro h; rw [h, norm_zero] at hlow; linarith [D.hc₀]
+  have hqt3 : (3 : ℝ) ≤ D.scale * (|t| + 3) := by nlinarith [D.hscale, abs_nonneg t]
+  have hlog1 : (1 : ℝ) ≤ Real.log (D.scale * (|t| + 3)) := by
+    rw [Real.le_log_iff_exp_le (by linarith)]
+    linarith [Real.exp_one_lt_d9]
+  set B : ℝ := M * (D.scale * (|t| + 3)) ^ D.A with hB
+  have hpow1 : (1 : ℝ) ≤ (D.scale * (|t| + 3)) ^ D.A := Real.one_le_rpow (by linarith) D.hA
+  have hB2 : 2 ≤ B := by rw [hB]; nlinarith
+  have hfB : ∀ w ∈ Metric.closedBall s₀ (24/25 * (91/50)), ‖D.f w‖ ≤ B * ‖D.f s₀‖ := by
+    intro w hw
+    calc ‖D.f w‖ ≤ D.C₀ * (D.scale * (|t| + 3)) ^ D.A := D.hgrow t ht w hw
+      _ = (D.C₀ / D.c₀) * (D.scale * (|t| + 3)) ^ D.A * D.c₀ := by
+          have := D.hc₀.ne'; field_simp
+      _ ≤ M * (D.scale * (|t| + 3)) ^ D.A * ‖D.f s₀‖ := by
+          have h1 : (D.C₀ / D.c₀) * (D.scale * (|t| + 3)) ^ D.A ≤ B := by
+            rw [hB]; exact mul_le_mul_of_nonneg_right hM_ratio (by linarith)
+          exact mul_le_mul h1 hlow D.hc₀.le (by linarith)
+  obtain ⟨Z, hZset, hZcount, hZpf⟩ := logDeriv_partial_fraction_disk (f := D.f)
+    (by norm_num : (0:ℝ) < 91/50) (D.hfa t ht) hne hB2 hfB
+  have hlogB : Real.log B ≤ (Real.log M + D.A) * Real.log (D.scale * (|t| + 3)) := by
+    rw [hB, Real.log_mul (by linarith) (by positivity), Real.log_rpow (by linarith)]
+    nlinarith [mul_nonneg hlogM.le (by linarith : (0:ℝ) ≤ Real.log (D.scale * (|t| + 3)) - 1)]
+  have hlogBnn : 0 ≤ Real.log B := Real.log_nonneg (by linarith)
+  refine ⟨hne, Z, hZset, ?_, ?_⟩
+  · refine hZcount.trans ?_
+    have hratio : ((24/25 : ℝ)) / (22/25) = 12/11 := by norm_num
+    have hlogpos : (0:ℝ) < Real.log ((24/25)/(22/25)) := by rw [hratio]; exact Real.log_pos (by norm_num)
+    have hlog1211 : (1:ℝ)/12 ≤ Real.log ((24/25)/(22/25)) := by
+      rw [hratio]
+      have h := Real.log_le_sub_one_of_pos (show (0:ℝ) < 11/12 by norm_num)
+      rw [show (11/12:ℝ) = (12/11)⁻¹ by norm_num, Real.log_inv] at h
+      linarith
+    calc 1 / Real.log ((24/25)/(22/25)) * Real.log B ≤ 12 * Real.log B := by
+          refine mul_le_mul_of_nonneg_right ?_ hlogBnn
+          rw [div_le_iff₀ hlogpos]; linarith
+      _ ≤ 12 * ((Real.log M + D.A) * Real.log (D.scale * (|t| + 3))) :=
+          mul_le_mul_of_nonneg_left hlogB (by norm_num)
+      _ ≤ C * Real.log (D.scale * (|t| + 3)) := by
+          rw [hC]; have := D.hA; nlinarith [mul_nonneg (by linarith : (0:ℝ) ≤ Real.log M + D.A) (by linarith : (0:ℝ) ≤ Real.log (D.scale * (|t| + 3)))]
+  · intro s hs hfs
+    have hs' : s ∈ Metric.closedBall s₀ (83/100 * (91/50)) :=
+      Metric.closedBall_subset_closedBall (by norm_num) hs
+    refine (hZpf s hs' hfs).trans ?_
+    calc 44795000 / (91/50) * Real.log B
+        ≤ 44795000 / (91/50) * ((Real.log M + D.A) * Real.log (D.scale * (|t| + 3))) :=
+          mul_le_mul_of_nonneg_left hlogB (by norm_num)
+      _ = C * Real.log (D.scale * (|t| + 3)) := by rw [hC]; ring
+
 /-- **Partial fraction for ζ'/ζ at height t** (|t| ≥ 6): there is a finite set Z — exactly the
 ζ-zeros within distance (22/25)·(91/50) of 2+it — such that on the ball of radius 3/2 around
 2+it (covering 1/2 ≤ Re s ≤ 2 at height t), away from zeros,
@@ -517,144 +606,52 @@ theorem zeta_logDeriv_partial_fraction : ∃ C : ℝ, 0 < C ∧ ∀ t : ℝ, 6 �
         ‖logDeriv riemannZeta s - ∑ ρ ∈ Z, (analyticOrderNatAt riemannZeta ρ : ℂ) / (s - ρ)‖
           ≤ C * Real.log (|t| + 3) := by
   obtain ⟨A, C₀, hC₀, hgrow⟩ := Zeta23.RvM.zeta_growth_quarter
-  set A' : ℝ := max A 0 with hA'
-  have hA'0 : 0 ≤ A' := le_max_right _ _
-  have hCpos : (0:ℝ) < (44795000 * 50 / 91) * (Real.log 3 + Real.log (C₀ + 2) + A' + 1) := by
-    have h1 : (0:ℝ) ≤ Real.log 3 := Real.log_nonneg (by norm_num)
-    have h2 : (0:ℝ) ≤ Real.log (C₀ + 2) := Real.log_nonneg (by linarith)
-    positivity
-  refine ⟨(44795000 * 50 / 91) * (Real.log 3 + Real.log (C₀ + 2) + A' + 1), hCpos,
-    fun t ht => ?_⟩
-  set s₀ : ℂ := 2 + t * I with hs₀
-  have hs₀re : s₀.re = 2 := by simp [hs₀]
-  have hs₀im : s₀.im = t := by simp [hs₀]
-  have hζs₀ : riemannZeta s₀ ≠ 0 :=
-    riemannZeta_ne_zero_of_one_lt_re (by rw [hs₀re]; norm_num)
-  have hlow : (1/3 : ℝ) ≤ ‖riemannZeta s₀‖ := Zeta23.RvM.zeta_lower_bound_two t
-  -- analyticity on the closed ball of radius 91/50
-  have hone : (1 : ℂ) ∉ Metric.closedBall s₀ (91/50) := by
-    intro h
-    rw [Metric.mem_closedBall, Complex.dist_eq] at h
-    have him : ((1 : ℂ) - s₀).im = -t := by simp [hs₀]
-    have : |t| ≤ ‖(1 : ℂ) - s₀‖ := by
-      calc |t| = |((1:ℂ) - s₀).im| := by rw [him, abs_neg]
-        _ ≤ ‖(1:ℂ) - s₀‖ := Complex.abs_im_le_norm _
-    linarith
-  have hfa : AnalyticOnNhd ℂ riemannZeta (Metric.closedBall s₀ (91/50)) :=
-    Zeta23.RvM.analyticOnNhd_riemannZeta hone
-  -- the B-bound on the (24/25)·(91/50)-ball
-  set B : ℝ := 3 * (C₀ * (|t| + 2) ^ A' + 2) with hB
-  have ht2 : (1:ℝ) ≤ |t| + 2 := by linarith
-  have hpow1 : (1:ℝ) ≤ (|t| + 2) ^ A' := Real.one_le_rpow ht2 hA'0
-  have hB2 : 2 ≤ B := by
-    rw [hB]
-    nlinarith [mul_nonneg hC₀.le (le_trans zero_le_one hpow1)]
-  have hfB : ∀ w ∈ Metric.closedBall s₀ (24/25 * (91/50)), ‖riemannZeta w‖ ≤ B * ‖riemannZeta s₀‖ := by
-    intro w hw
-    rw [Metric.mem_closedBall, Complex.dist_eq] at hw
-    have hwre : |w.re - 2| ≤ 24/25 * (91/50) := by
-      have := Complex.abs_re_le_norm (w - s₀)
-      have hre : (w - s₀).re = w.re - 2 := by simp [hs₀]
-      rw [hre] at this
-      linarith
-    have hwim : |w.im - t| ≤ 24/25 * (91/50) := by
-      have := Complex.abs_im_le_norm (w - s₀)
-      have him : (w - s₀).im = w.im - t := by simp [hs₀]
-      rw [him] at this
-      linarith
-    have hwim1 : 1 ≤ |w.im| := by
-      have h3 : |t| - |w.im| ≤ |t - w.im| := abs_sub_abs_le_abs_sub t w.im
-      have h4 : |t - w.im| = |w.im - t| := abs_sub_comm t w.im
-      linarith [hwim]
-    have hwimt : |w.im| ≤ |t| + 2 := by
-      have := abs_sub_abs_le_abs_sub w.im t
-      have h2 : |w.im| - |t| ≤ |w.im - t| := this
-      linarith [hwim]
-    have hbound : ‖riemannZeta w‖ ≤ C₀ * (|t| + 2) ^ A' + 2 := by
-      rcases le_or_gt w.re 2 with hre2 | hre2
-      · have h14 : (1/4 : ℝ) ≤ w.re := by
-          rw [abs_le] at hwre
-          linarith
-        have := hgrow w h14 hre2 hwim1
-        calc ‖riemannZeta w‖ ≤ C₀ * |w.im| ^ A := this
-          _ ≤ C₀ * (|t| + 2) ^ A' := by
-              refine mul_le_mul_of_nonneg_left ?_ hC₀.le
-              calc |w.im| ^ A ≤ |w.im| ^ A' :=
-                    Real.rpow_le_rpow_of_exponent_le hwim1 (le_max_left _ _)
-                _ ≤ (|t| + 2) ^ A' := Real.rpow_le_rpow (by linarith) hwimt hA'0
-          _ ≤ C₀ * (|t| + 2) ^ A' + 2 := by linarith
-      · have := Zeta23.RvM.norm_riemannZeta_le_of_two_le_re (s := w) (by linarith)
-        have hπ : (Real.pi : ℝ) ^ 2 / 6 ≤ 2 := by nlinarith [Real.pi_lt_d2, Real.pi_gt_three]
-        calc ‖riemannZeta w‖ ≤ Real.pi ^ 2 / 6 := this
-          _ ≤ 2 := hπ
-          _ ≤ C₀ * (|t| + 2) ^ A' + 2 := by
-              nlinarith [mul_nonneg hC₀.le (le_trans zero_le_one hpow1)]
-    calc ‖riemannZeta w‖ ≤ C₀ * (|t| + 2) ^ A' + 2 := hbound
-      _ = (B * (1/3)) := by rw [hB]; ring
-      _ ≤ B * ‖riemannZeta s₀‖ := by
-          refine mul_le_mul_of_nonneg_left hlow (by rw [hB]; positivity)
-  obtain ⟨Z, hZset, hZcount, hZpf⟩ := logDeriv_partial_fraction_disk (f := riemannZeta)
-    (by norm_num : (0:ℝ) < 91/50) hfa hζs₀ hB2 hfB
-  -- logarithmic bookkeeping shared by the count bound and the partial-fraction bound
-  have hT3 : (2:ℝ) ≤ Real.log (|t| + 3) := by
-    rw [Real.le_log_iff_exp_le (by linarith)]
-    have h1 := Real.exp_one_lt_d9
-    calc Real.exp 2 = Real.exp 1 * Real.exp 1 := by rw [← Real.exp_add]; norm_num
-      _ ≤ 2.7182818286 * 2.7182818286 := by nlinarith [Real.exp_pos 1]
-      _ ≤ 9 := by norm_num
-      _ ≤ |t| + 3 := by linarith
-  have hlogB : Real.log B ≤ (Real.log 3 + Real.log (C₀ + 2) + A') * Real.log (|t| + 3) := by
-    have h1 : B ≤ 3 * ((C₀ + 2) * (|t| + 2) ^ A') := by
-      rw [hB]
-      nlinarith [hpow1, hC₀]
-    have h2 : Real.log B ≤ Real.log (3 * ((C₀ + 2) * (|t| + 2) ^ A')) :=
-      Real.log_le_log (by rw [hB]; positivity) h1
-    rw [Real.log_mul (by norm_num : (3:ℝ) ≠ 0) (by positivity),
-      Real.log_mul (by norm_num : (3:ℝ) ≠ 0) (by positivity),
-      Real.log_mul (by positivity : (C₀ + 2 : ℝ) ≠ 0) (by positivity),
-      Real.log_rpow (by linarith : (0:ℝ) < |t| + 2)] at h2
-    have h3 : Real.log (|t| + 2) ≤ Real.log (|t| + 3) :=
-      Real.log_le_log (by linarith) (by linarith)
-    have h4 : (0:ℝ) ≤ Real.log 3 := Real.log_nonneg (by norm_num)
-    have h5 : (0:ℝ) ≤ Real.log (C₀ + 2) := Real.log_nonneg (by linarith)
-    have hBeq : Real.log B = Real.log 3 + Real.log (C₀ * (|t| + 2) ^ A' + 2) := by
-      rw [hB, Real.log_mul (by norm_num : (3:ℝ) ≠ 0) (by positivity)]
-    rw [hBeq]
-    nlinarith [mul_nonneg hA'0 (by linarith : (0:ℝ) ≤ Real.log (|t|+3) - Real.log (|t|+2)),
-      mul_nonneg h4 (by linarith : (0:ℝ) ≤ Real.log (|t|+3) - 1),
-      mul_nonneg h5 (by linarith : (0:ℝ) ≤ Real.log (|t|+3) - 1), hT3]
-  have h4 : (0:ℝ) ≤ Real.log 3 := Real.log_nonneg (by norm_num)
-  have h5 : (0:ℝ) ≤ Real.log (C₀ + 2) := Real.log_nonneg (by linarith)
-  refine ⟨Z, ?_, ?_, ?_⟩
-  · rw [hZset]
-  · refine hZcount.trans ?_
-    have hratio : ((24/25 : ℝ))/(22/25) = 12/11 := by norm_num
-    have hlog1211 : (1:ℝ)/12 ≤ Real.log ((24/25)/(22/25)) := by
-      rw [hratio]
-      have h := Real.log_le_sub_one_of_pos (show (0:ℝ) < 11/12 by norm_num)
-      rw [show (11/12:ℝ) = (12/11)⁻¹ by norm_num, Real.log_inv] at h
-      linarith
-    have hlogpos : (0:ℝ) < Real.log ((24/25)/(22/25)) := by
-      rw [hratio]
-      exact Real.log_pos (by norm_num)
-    have hlogBnn : (0:ℝ) ≤ Real.log B := Real.log_nonneg (by linarith)
-    calc 1 / Real.log ((24/25)/(22/25)) * Real.log B ≤ 12 * Real.log B := by
-          refine mul_le_mul_of_nonneg_right ?_ hlogBnn
-          rw [div_le_iff₀ hlogpos]
-          linarith
-      _ ≤ 12 * ((Real.log 3 + Real.log (C₀ + 2) + A') * Real.log (|t| + 3)) :=
-          mul_le_mul_of_nonneg_left hlogB (by norm_num)
-      _ ≤ 44795000 * 50 / 91 * (Real.log 3 + Real.log (C₀ + 2) + A' + 1) * Real.log (|t| + 3) := by
-          nlinarith [hT3, hA'0]
-  · intro s hs hζs
-    have hs' : s ∈ Metric.closedBall s₀ (83/100 * (91/50)) :=
-      Metric.closedBall_subset_closedBall (by norm_num) hs
-    refine (hZpf s hs' hζs).trans ?_
-    calc 44795000 / (91/50) * Real.log B
-        ≤ 44795000 / (91/50) * ((Real.log 3 + Real.log (C₀ + 2) + A') * Real.log (|t| + 3)) :=
-          mul_le_mul_of_nonneg_left hlogB (by norm_num)
-      _ ≤ (44795000 * 50 / 91) * (Real.log 3 + Real.log (C₀ + 2) + A' + 1) * Real.log (|t| + 3) := by
-          nlinarith [hT3, hA'0]
+  let D : TwoLineLandauData :=
+    { f := riemannZeta
+      scale := 1
+      t₀ := 6
+      c₀ := 1 / 3
+      C₀ := C₀ + 2
+      A := max A 0
+      hscale := le_rfl
+      hc₀ := by norm_num
+      hC₀ := by linarith
+      hA := le_max_right _ _
+      hfa := fun t ht => Zeta23.RvM.analyticOnNhd_riemannZeta fun h => by
+        rw [Metric.mem_closedBall, Complex.dist_eq] at h
+        have : |t| ≤ ‖(1 : ℂ) - (2 + t * I)‖ := by
+          simpa [Complex.sub_im] using Complex.abs_im_le_norm ((1 : ℂ) - (2 + t * I))
+        linarith
+      hlow := fun t _ => Zeta23.RvM.zeta_lower_bound_two t
+      hgrow := fun t ht w hw => by
+        rw [Metric.mem_closedBall, Complex.dist_eq] at hw
+        have hwre : |w.re - 2| ≤ 24/25 * (91/50) := by
+          have := Complex.abs_re_le_norm (w - (2 + t * I))
+          simp at this; linarith
+        have hwim : |w.im - t| ≤ 24/25 * (91/50) := by
+          have := Complex.abs_im_le_norm (w - (2 + t * I))
+          simp at this; linarith
+        have hpow1 : (1 : ℝ) ≤ (1 * (|t| + 3)) ^ max A 0 :=
+          Real.one_le_rpow (by linarith [abs_nonneg t]) (le_max_right _ _)
+        rcases le_or_gt w.re 2 with hre2 | hre2
+        · have hwim1 : 1 ≤ |w.im| := by
+            have := abs_sub_abs_le_abs_sub t w.im; rw [abs_sub_comm] at this; linarith
+          have hwimt : |w.im| ≤ 1 * (|t| + 3) := by
+            have := abs_sub_abs_le_abs_sub w.im t; linarith
+          calc ‖riemannZeta w‖ ≤ C₀ * |w.im| ^ A :=
+                hgrow w (by rw [abs_le] at hwre; linarith) hre2 hwim1
+            _ ≤ C₀ * (1 * (|t| + 3)) ^ max A 0 := by
+                refine mul_le_mul_of_nonneg_left ?_ hC₀.le
+                exact (Real.rpow_le_rpow_of_exponent_le hwim1 (le_max_left _ _)).trans
+                  (Real.rpow_le_rpow (by linarith) hwimt (le_max_right _ _))
+            _ ≤ (C₀ + 2) * (1 * (|t| + 3)) ^ max A 0 := by nlinarith
+        · have hπ : (Real.pi : ℝ) ^ 2 / 6 ≤ 2 := by nlinarith [Real.pi_lt_d2, Real.pi_gt_three]
+          calc ‖riemannZeta w‖ ≤ Real.pi ^ 2 / 6 :=
+                Zeta23.RvM.norm_riemannZeta_le_of_two_le_re (s := w) (by linarith)
+            _ ≤ 2 := hπ
+            _ ≤ (C₀ + 2) * (1 * (|t| + 3)) ^ max A 0 := by nlinarith }
+  obtain ⟨C, hC, hpf⟩ := D.logDeriv_partial_fraction_of
+  exact ⟨C, hC, fun t ht => by simpa [D, one_mul] using (hpf t ht).2⟩
 
 
 end WeilEF

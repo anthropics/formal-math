@@ -54,16 +54,5 @@ theorem certFlat : CertFlat :=
 theorem certQuartic : CertQuartic :=
   cert_of_strict_at_one continuousOn_kappaXi_vQuartic cert_quartic_one_strict
 
-/-- the sharp seven-digit versions, also at some λ < 1. -/
-theorem certFlat_sharp : ∃ lam : ℝ, 1 / 2 ≤ lam ∧ lam < 1 ∧
-    (0.858383 : ℝ) < 2 - kappaXi lam vFlat ∧ (0.929191 : ℝ) < 3 / 2 - kappaXi lam vFlat / 2 :=
-  cert_of_strict_at_one continuousOn_kappaXi_vFlat
-    ⟨by linarith [cert_flat_one], by linarith [cert_flat_dist_one]⟩
-
-theorem certQuartic_sharp : ∃ lam : ℝ, 1 / 2 ≤ lam ∧ lam < 1 ∧
-    (0.868640 : ℝ) < 2 - kappaXi lam vQuartic ∧ (0.934320 : ℝ) < 3 / 2 - kappaXi lam vQuartic / 2 :=
-  cert_of_strict_at_one continuousOn_kappaXi_vQuartic
-    ⟨by linarith [cert_quartic_one], by linarith [cert_quartic_dist_one]⟩
-
 end XiPrime
 end Zeta23

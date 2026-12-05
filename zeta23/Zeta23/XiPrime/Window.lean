@@ -40,15 +40,6 @@ namespace XiPrime
 section Algebra
 variable {D v : ℝ → ℝ} {lam : ℝ}
 
-/-- the tree's ratio constant at J := 𝒥_D(λ;v)/λ IS c_λ(v;D). -/
-theorem cRatio_eq_cWin (D v : ℝ → ℝ) (hlam : lam ≠ 0) :
-    ThmD.cRatio lam (∫ s in (-(1:ℝ)/2)..(1/2), v s) (∫ s in (-(1:ℝ)/2)..(1/2), v s ^ 2)
-      (jWin D lam v / lam) = cWin D lam v := by
-  unfold ThmD.cRatio cWin
-  have : lam ^ 2 * (jWin D lam v / lam) = lam * jWin D lam v := by
-    field_simp
-  rw [this]
-
 /-- (v⋆v) ≥ 0 on [0,1] when v ≥ 0 on the window. -/
 theorem vConv_nonneg (hv : ∀ s ∈ Icc (-(1:ℝ)/2) (1/2), 0 ≤ v s) {r : ℝ} (hr : r ∈ Icc (0:ℝ) 1) :
     0 ≤ vConv v r := by
@@ -211,18 +202,6 @@ end Limit
 section Flat
 variable {P : Params}
 
-theorem jWin_vFlat (D : ℝ → ℝ) (lam : ℝ) :
-    jWin D lam vFlat = 2 * ∫ r in (0:ℝ)..1, (D (lam * r) * (1 - r)) := by
-  unfold jWin; simp_rw [vConv_vFlat]
-
-theorem cWin_vFlat (D : ℝ → ℝ) (lam : ℝ) : cWin D lam vFlat = lam / (1 + lam * jWin D lam vFlat) := by
-  unfold cWin; rw [integral_vFlat, integral_vFlat_sq]; ring
-
-/-- κ₁(λ, flat) = 1/λ + 2∫₀¹ D₁(λr)(1−r) dr  (the ζ analogue is Zeta23.kfun λ = 1/λ + λ/3). -/
-theorem kappaXi_vFlat {lam : ℝ} (h0 : lam ≠ 0) :
-    kappaXi lam vFlat = 1 / lam + jWin D1 lam vFlat := by
-  unfold kappaXi; rw [cWin_vFlat]; field_simp
-
 theorem eventually_w8 (hP : P.Valid) : ∀ᶠ T in atTop, 8 * P.w ≤ P.L T :=
   (Assembly.tendsto_L_atTop P hP.lam_pos).eventually_ge_atTop _
 
@@ -358,28 +337,9 @@ theorem exists_lt_one_pos {f : ℝ → ℝ} (hf : ContinuousOn f (Icc (1/2) 1)) 
   rw [Real.dist_eq] at h
   linarith [abs_lt.mp h]
 
-/-- the λ → 1⁻ ε-step (ξ′ analogue of ThmD.Limit.eps_form_cStar, continuity in place of Lipschitz):
-if a rate g is continuous on [1/2,1] and the ε-statement holds with constant g λ at every λ ∈ [1/2,1),
-it holds with constant g 1. -/
-theorem eps_form_of_continuousOn {g N lower : ℝ → ℝ} (hg : ContinuousOn g (Icc (1/2) 1))
-    (hN : ∀ T, 0 ≤ N T)
-    (h : ∀ lam : ℝ, 1/2 ≤ lam → lam < 1 → ∀ ε > 0, ∃ T₀, ∀ T ≥ T₀, (g lam - ε) * N T ≤ lower T) :
-    ∀ ε > 0, ∃ T₀, ∀ T ≥ T₀, (g 1 - ε) * N T ≤ lower T := by
-  apply ThmD.eps_form_of_approx _ hN h
-  intro δ hδ
-  obtain ⟨lam, h1, h2, h3⟩ := exists_lt_one_pos (f := fun lam => g lam - (g 1 - δ))
-    (hg.sub continuousOn_const) (by simp [hδ])
-  exact ⟨lam, h1, h2, by linarith⟩
-
 end Continuity
 
 /-! ## (W5) the two profiles are admissible WindowProfiles -/
-
-theorem windowProfile_vFlat : WindowProfile vFlat where
-  even := fun _ => rfl
-  contDiff := contDiff_const
-  pos := fun _ _ => by simp [vFlat]
-  le_one := fun _ => by simp [vFlat]
 
 theorem windowProfile_vQuartic : WindowProfile vQuartic where
   even := vQuartic_even
@@ -402,12 +362,6 @@ theorem cWin_D1_vFlat_pos {lam : ℝ} (h0 : 0 < lam) (h1 : lam ≤ 1) : 0 < cWin
 theorem cWin_D1_vQuartic_pos {lam : ℝ} (h0 : 0 < lam) (h1 : lam ≤ 1) : 0 < cWin D1 lam vQuartic :=
   cWin_pos (by rw [integral_vQuartic]; norm_num) (by rw [integral_vQuartic_sq]; norm_num)
     (jWin_nonneg (fun _ hx => D1_nonneg hx.1) (fun _ hs => vQuartic_nonneg_on hs) h0.le h1) h0
-
-theorem kappaXi_pos_vFlat {lam : ℝ} (h0 : 0 < lam) (h1 : lam ≤ 1) : 0 < kappaXi lam vFlat := by
-  unfold kappaXi; exact one_div_pos.mpr (cWin_D1_vFlat_pos h0 h1)
-
-theorem kappaXi_pos_vQuartic {lam : ℝ} (h0 : 0 < lam) (h1 : lam ≤ 1) : 0 < kappaXi lam vQuartic := by
-  unfold kappaXi; exact one_div_pos.mpr (cWin_D1_vQuartic_pos h0 h1)
 
 end XiPrime
 end Zeta23

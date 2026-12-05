@@ -14,7 +14,6 @@ Jcorr_estimate (Expansion + EntryError + DirichletLine), prime_term_complex (Pri
 FamilyHyps.perT / pow_log_absorb (FamilyFacts).
 -/
 import Zeta23.XiPrime.ExplicitFormula.ZeroFree
-import Zeta23.XiPrime.ExplicitFormula.FullLine
 import Zeta23.XiPrime.ExplicitFormula.JTerm
 import Zeta23.XiPrime.ExplicitFormula.PrimeTermJ
 import Zeta23.XiPrime.ExplicitFormula.FamilyFacts

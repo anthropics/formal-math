@@ -38,19 +38,6 @@ theorem Yfn_generic_inputs : ∃ (Cf t₀ : ℝ), 0 < Cf ∧ 2 ≤ t₀ ∧
   exact ⟨Cf, t₁, hCf, ht₁, fun t _ => Yfn_analyticOnNhd_disc t (by norm_num), hgrow,
     fun t ht => (hlow t ht).2⟩
 
-/-- **Landau partial fraction for Y′/Y around 2+it** (|t| ≥ t₁). -/
-theorem Yfn_logDeriv_partial_fraction : ∃ C t₁ : ℝ, 0 < C ∧ 4 ≤ t₁ ∧ ∀ t : ℝ, t₁ ≤ |t| →
-    Yfn (2 + t * I) ≠ 0 ∧
-    ∃ Z : Finset ℂ,
-      (↑Z = {ρ ∈ closedBall (2 + t * I) (22 / 25 * (91 / 50)) | Yfn ρ = 0}) ∧
-      ((∑ ρ ∈ Z, (analyticOrderNatAt Yfn ρ : ℝ)) ≤ C * Real.log (|t| + 3)) ∧
-      ∀ s ∈ closedBall (2 + t * I) (3 / 2), Yfn s ≠ 0 →
-        ‖logDeriv Yfn s - ∑ ρ ∈ Z, (analyticOrderNatAt Yfn ρ : ℂ) / (s - ρ)‖
-          ≤ C * Real.log (|t| + 3) := by
-  obtain ⟨Cf, t₀, hCf, -, hfa, hgrow, hlow⟩ := Yfn_generic_inputs
-  obtain ⟨C, t₁, hC, ht₁4, -, h⟩ := Generic.logDeriv_partial_fraction_two_line hfa hCf hgrow hlow
-  exact ⟨C, t₁, hC, ht₁4, h⟩
-
 /-! ### the local count -/
 
 section LocalCount

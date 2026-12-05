@@ -10,7 +10,6 @@ Zeta23/ThmD/Limit.lean — Theorem D endgame: the exact-constant limit.
  (L3) the λ → 1⁻ ε-step for the three Theorem-D rates (HD, 2c*−1, c*), by the Lipschitz bound.
 -/
 import Zeta23.ThmD.Concrete
-import Zeta23.Assembly
 
 open Filter Real Topology
 
@@ -74,8 +73,8 @@ theorem eps_form_of_approx {g : ℝ → ℝ} {N lower : ℝ → ℝ}
     (hg : ∀ δ : ℝ, 0 < δ → ∃ lam : ℝ, 1/2 ≤ lam ∧ lam < 1 ∧ g 1 - δ ≤ g lam)
     (hN : ∀ T, 0 ≤ N T)
     (h : ∀ lam : ℝ, 1/2 ≤ lam → lam < 1 →
-      ∀ ε > 0, ∃ T₀, ∀ T ≥ T₀, (g lam - ε) * N T ≤ lower T) :
-    ∀ ε > 0, ∃ T₀, ∀ T ≥ T₀, (g 1 - ε) * N T ≤ lower T := by
+      EpsLowerBound (g lam) lower N) :
+    EpsLowerBound (g 1) lower N := by
   intro ε hε
   obtain ⟨lam, hl1, hl2, hg'⟩ := hg (ε/2) (by linarith)
   obtain ⟨T₀, hT₀⟩ := h lam hl1 hl2 (ε/2) (by linarith)
@@ -103,27 +102,11 @@ theorem approx_of_continuousWithinAt {g : ℝ → ℝ} (hg : ContinuousWithinAt 
 
 private theorem one_mem : (1:ℝ) ∈ Set.Icc (0:ℝ) 1 := ⟨zero_le_one, le_rfl⟩
 
-/-- the c*-rate ε-step. -/
-theorem eps_form_cStar {N lower : ℝ → ℝ} (hN : ∀ T, 0 ≤ N T)
-    (h : ∀ lam : ℝ, 1/2 ≤ lam → lam < 1 →
-      ∀ ε > 0, ∃ T₀, ∀ T ≥ T₀, (cStar lam - ε) * N T ≤ lower T) :
-    ∀ ε > 0, ∃ T₀, ∀ T ≥ T₀, (cStar 1 - ε) * N T ≤ lower T :=
-  eps_form_of_approx (approx_of_continuousWithinAt (cStar_continuousOn 1 one_mem)) hN h
-
-/-- the (2c* − 1)-rate ε-step. -/
-theorem eps_form_twoCStar {N lower : ℝ → ℝ} (hN : ∀ T, 0 ≤ N T)
-    (h : ∀ lam : ℝ, 1/2 ≤ lam → lam < 1 →
-      ∀ ε > 0, ∃ T₀, ∀ T ≥ T₀, ((2 * cStar lam - 1) - ε) * N T ≤ lower T) :
-    ∀ ε > 0, ∃ T₀, ∀ T ≥ T₀, ((2 * cStar 1 - 1) - ε) * N T ≤ lower T :=
-  eps_form_of_approx (g := fun lam => 2 * cStar lam - 1)
-    (approx_of_continuousWithinAt
-      ((continuousWithinAt_const.mul (cStar_continuousOn 1 one_mem)).sub continuousWithinAt_const)) hN h
-
 /-- the HD-rate ε-step (HD = 2 − 1/c*; c* 1 > 0 makes 1/c* continuous at 1 within [0,1]). -/
 theorem eps_form_HD {N lower : ℝ → ℝ} (hN : ∀ T, 0 ≤ N T)
     (h : ∀ lam : ℝ, 1/2 ≤ lam → lam < 1 →
-      ∀ ε > 0, ∃ T₀, ∀ T ≥ T₀, (HD lam - ε) * N T ≤ lower T) :
-    ∀ ε > 0, ∃ T₀, ∀ T ≥ T₀, (HD 1 - ε) * N T ≤ lower T := by
+      EpsLowerBound (HD lam) lower N) :
+    EpsLowerBound (HD 1) lower N := by
   refine eps_form_of_approx (g := HD) (approx_of_continuousWithinAt ?_) hN h
   have hc : ContinuousWithinAt cStar (Set.Icc 0 1) 1 := cStar_continuousOn 1 one_mem
   have h1 : cStar 1 ≠ 0 := (cStar_pos one_pos le_rfl).ne'
@@ -132,21 +115,30 @@ theorem eps_form_HD {N lower : ℝ → ℝ} (hN : ∀ T, 0 ≤ N T)
 
 /-! ### (L2) convergence of the concrete data -/
 
-/-- λ₁(T) → λ. -/
-theorem tendsto_lam1 {P : Params} (hlam : 0 < P.lam) :
-    Tendsto (fun T => P.lam1 T) atTop (𝓝 P.lam) := by
+/-- `lam1f → λ` from the two-sided bound `λ − λ·c/l ≤ lam1f ≤ λ`; the ζ case is `c = 1`,
+the χ case `c = c_q`. -/
+theorem tendsto_lam1_of {P : Params} (lam1f : ℝ → ℝ) (c : ℝ)
+    (hbound : ∀ᶠ T in atTop, P.lam - P.lam * c / l T ≤ lam1f T ∧ lam1f T ≤ P.lam) :
+    Tendsto lam1f atTop (𝓝 P.lam) := by
   have hl := Assembly.tendsto_l_atTop
-  have hbound : ∀ᶠ T in atTop, P.lam - P.lam / l T ≤ P.lam1 T ∧ P.lam1 T ≤ P.lam := by
-    filter_upwards [Assembly.eventually_l_pos] with T hlT
-    exact ⟨by linarith [Assembly.sub_lam1_le P T hlam.le hlT],
-      Assembly.lam1_le P T hlam.le hlT⟩
-  have hlow : Tendsto (fun T => P.lam - P.lam / l T) atTop (𝓝 P.lam) := by
-    have h0 : Tendsto (fun T => P.lam / l T) atTop (𝓝 0) :=
+  have hlow : Tendsto (fun T => P.lam - P.lam * c / l T) atTop (𝓝 P.lam) := by
+    have h0 : Tendsto (fun T => P.lam * c / l T) atTop (𝓝 0) :=
       Tendsto.div_atTop tendsto_const_nhds hl
     have := tendsto_const_nhds (x := P.lam) (f := atTop (α := ℝ)) |>.sub h0
     simpa using this
   exact tendsto_of_tendsto_of_tendsto_of_le_of_le' hlow tendsto_const_nhds
     (hbound.mono fun T h => h.1) (hbound.mono fun T h => h.2)
+
+/-- λ₁(T) → λ. -/
+theorem tendsto_lam1 {P : Params} (hlam : 0 < P.lam) :
+    Tendsto (fun T => P.lam1 T) atTop (𝓝 P.lam) := by
+  refine tendsto_lam1_of (fun T => P.lam1 T) 1 ?_
+  filter_upwards [Assembly.eventually_l_pos] with T hlT
+  refine ⟨?_, Assembly.lam1_le P T hlam.le hlT⟩
+  have h := Assembly.sub_lam1_le P T hlam.le hlT
+  have e : P.lam * 1 / l T = P.lam / l T := by ring
+  rw [e]
+  linarith
 
 /-- generic: data within C·w/L of a constant converges to it. -/
 theorem tendsto_of_close {P : Params} (hlam : 0 < P.lam) {f : ℝ → ℝ} {c C : ℝ}
@@ -160,28 +152,31 @@ theorem tendsto_of_close {P : Params} (hlam : 0 < P.lam) {f : ℝ → ℝ} {c C 
   have := hdiff.add_const c
   simpa using this
 
+/-- Common `tendsto_of_close` wrapper for D-window moment limits. -/
+private theorem tendsto_D_close {P : Params} (hP : P.Valid) {f : ℝ → ℝ} {ℓ C : ℝ}
+    (hclose : ∀ {T : ℝ}, 8 * P.w ≤ P.L T → |f T - ℓ| ≤ C * P.w / P.L T) :
+    Tendsto f atTop (𝓝 ℓ) := by
+  apply tendsto_of_close hP.lam_pos (C := C)
+  filter_upwards [(Assembly.tendsto_L_atTop P hP.lam_pos).eventually_ge_atTop (8 * P.w)]
+    with T hT
+  exact hclose hT
+
 /-- the three concrete D-window moment limits, exported standalone. -/
 theorem tendsto_aD {P : Params} (hP : P.Valid) :
-    Tendsto (fun T => (P.localFunD T).a) atTop (𝓝 (aStar P.lam)) := by
-  apply tendsto_of_close hP.lam_pos (C := 4)
-  filter_upwards [(Assembly.tendsto_L_atTop P hP.lam_pos).eventually_ge_atTop (8 * P.w)]
-    with T hT
-  exact aD_close hP.taper hP.lam_pos hP.lam_le_one hP.one_le_w hT
+    Tendsto (fun T => (P.localFunD T).a) atTop (𝓝 (aStar P.lam)) :=
+  tendsto_D_close (C := 4) hP
+    (fun {_} hT => aD_close hP.taper hP.lam_pos hP.lam_le_one hP.one_le_w hT)
 
 theorem tendsto_bD {P : Params} (hP : P.Valid) :
-    Tendsto (fun T => (P.localFunD T).b) atTop (𝓝 (bStar P.lam)) := by
-  apply tendsto_of_close hP.lam_pos (C := 4)
-  filter_upwards [(Assembly.tendsto_L_atTop P hP.lam_pos).eventually_ge_atTop (8 * P.w)]
-    with T hT
-  exact bD_close hP.taper hP.lam_pos hP.lam_le_one hP.one_le_w hT
+    Tendsto (fun T => (P.localFunD T).b) atTop (𝓝 (bStar P.lam)) :=
+  tendsto_D_close (C := 4) hP
+    (fun {_} hT => bD_close hP.taper hP.lam_pos hP.lam_le_one hP.one_le_w hT)
 
 theorem tendsto_JD {P : Params} (hP : P.Valid) :
     Tendsto (fun T => 2 / P.L T ^ 3 * ∫ y in (0:ℝ)..(P.L T), (P.localFunD T).g y * y) atTop
-      (𝓝 (jStar P.lam)) := by
-  apply tendsto_of_close hP.lam_pos (C := 16)
-  filter_upwards [(Assembly.tendsto_L_atTop P hP.lam_pos).eventually_ge_atTop (8 * P.w)]
-    with T hT
-  exact jD_close hP.taper hP.lam_pos hP.lam_le_one hP.one_le_w hT
+      (𝓝 (jStar P.lam)) :=
+  tendsto_D_close (C := 16) hP
+    (fun {_} hT => jD_close hP.taper hP.lam_pos hP.lam_le_one hP.one_le_w hT)
 
 /-- generic ratio limit: any λ₁-like sequence tending to λ and any data tending to the starred
 moments give cRatio → c*_λ. -/

@@ -38,15 +38,6 @@ lemma normSq_param_eq : ‖Λs‖ ^ 2 = l ^ 2 / 4 + Λs.im ^ 2 := by
 lemma normSq_param_ge : l ^ 2 / 4 ≤ ‖Λs‖ ^ 2 := by
   rw [normSq_param_eq hl hre him]; nlinarith [sq_nonneg Λs.im]
 
-lemma normSq_param_le : ‖Λs‖ ^ 2 ≤ l ^ 2 / 4 + 1 := by
-  rw [normSq_param_eq hl hre him]
-  have : Λs.im ^ 2 ≤ 1 := by
-    have h := abs_le.mp him
-    nlinarith
-  linarith
-
-lemma norm_param_pos : 0 < ‖Λs‖ := lt_of_lt_of_le (by linarith) (norm_param_ge hl hre him)
-
 /-- |Re(Λs⁻¹) − 2/l| ≤ 8/l³  (indeed 0 ≤ 2/l − Re(Λs⁻¹) = 2t²/(l(l²/4+t²)) ≤ 8t²/l³). -/
 lemma inv_re_param : |(Λs⁻¹).re - 2 / l| ≤ 8 / l ^ 3 := by
   have hl0 : 0 < l := by linarith

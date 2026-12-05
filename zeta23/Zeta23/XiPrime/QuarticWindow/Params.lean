@@ -83,15 +83,6 @@ theorem atV_phiHatR (hP : P.Valid) (hv : ∀ s, v (-s) = v s) :
   show AdmWindow.vHatR ((P.atV v T).phi T) = _
   rw [atV_phi_valid T hP hv]
 
-/-- the prime-side traces of `P.atV v T` at height T are the abstract-layer traces of the φ_v data. -/
-theorem atV_trGtilde (hP : P.Valid) (hv : ∀ s, v (-s) = v s) :
-    (P.atV v T).trGtilde T = PrimeSide.trGtA (P.toSetting T) (AdmWindow.localFun (P.phiV v T) (P.L T)) := by
-  rw [← PrimeSide.trGtA_concrete (P.atV v T) T, atV_localFun T hP hv]; rfl
-
-theorem atV_trGtildeSq (hP : P.Valid) (hv : ∀ s, v (-s) = v s) :
-    (P.atV v T).trGtildeSq T = PrimeSide.trGt2A (P.toSetting T) (AdmWindow.localFun (P.phiV v T) (P.L T)) := by
-  rw [← PrimeSide.trGt2A_concrete (P.atV v T) T, atV_localFun T hP hv]; rfl
-
 /-! ### eventual side conditions shared by the QuarticWindow files -/
 
 /-- L_T → ∞ (valid parameters). -/

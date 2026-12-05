@@ -9,7 +9,6 @@ Zeta23/ThmD/PsiC.lean (ψ-majorant integrals), field by field; `b ≥ 1/2` is an
 property of the particular window — for `φ_D` it holds for large `T`, see BridgeD.lean).
 -/
 import Zeta23.ThmD.WindowCore
-import Zeta23.ThmD.PsiC
 
 noncomputable section
 
@@ -17,6 +16,9 @@ open Real Set MeasureTheory
 
 namespace Zeta23
 namespace AdmWindow
+
+private lemma psiC_eq_psiA (c : ℝ) (p : PrimeSide.Setting) : PsiC.psiC c p.L p.w = PrimeSide.psiA c p :=
+  funext fun _ => rfl
 
 /-- **Admissible window ⇒ `LocalHypsCore`.**  For any `p : Setting` in the regime
 (`0 < λ ≤ 1`, `l ≥ 1`, `X ≥ 1`) and any window `v` admissible at scale `(p.L, p.w)` with constant
@@ -30,9 +32,9 @@ theorem localHypsCore {v : ℝ → ℝ} {c : ℝ} (p : PrimeSide.Setting) (hW : 
   have hwL := hW.w8
   have hcw : 0 ≤ c / p.w := div_nonneg hW.c_nonneg hW.w_pos.le
   have hψ1 : ∀ r, |vHatR v r| ≤ PsiC.psiC c p.L p.w r := fun r => by
-    rw [PsiC.psiC_eq_psiA]; exact hW.abs_vHatR_le_psiA p rfl rfl r
+    rw [psiC_eq_psiA]; exact hW.abs_vHatR_le_psiA p rfl rfl r
   have hψ2 : ∀ r, |VPhiR v r| ≤ PsiC.psiC c p.L p.w r := fun r => by
-    rw [PsiC.psiC_eq_psiA]; exact hW.abs_VPhiR_le_psiA p rfl rfl r
+    rw [psiC_eq_psiA]; exact hW.abs_VPhiR_le_psiA p rfl rfl r
   exact {
     four_le_cϱ := hc
     lam_pos := hlam
@@ -79,13 +81,13 @@ theorem localHypsCore {v : ℝ → ℝ} {c : ℝ} (p : PrimeSide.Setting) (hW : 
     b_le_a := hW.bv_le_av
     a_le_one := hW.av_le_one
     psi_integrable := by
-      rw [← PsiC.psiC_eq_psiA]; exact PsiC.psi_integrable hc hw hwL
+      rw [← psiC_eq_psiA]; exact PsiC.psi_integrable hc hw hwL
     psi_sq_integrable := by
-      rw [← PsiC.psiC_eq_psiA]; exact PsiC.psi_sq_integrable hc hw hwL
+      rw [← psiC_eq_psiA]; exact PsiC.psi_sq_integrable hc hw hwL
     integral_psi_Ioi_le := by
-      rw [← PsiC.psiC_eq_psiA]; exact PsiC.integral_psi_Ioi_le hc hw hwL
+      rw [← psiC_eq_psiA]; exact PsiC.integral_psi_Ioi_le hc hw hwL
     integral_psi_sq_le := by
-      rw [← PsiC.psiC_eq_psiA]; exact PsiC.integral_psi_sq_le hc hw hwL
+      rw [← psiC_eq_psiA]; exact PsiC.integral_psi_sq_le hc hw hwL
     phiHat_le_psi := hW.abs_vHatR_le_psiA p rfl rfl
     Phi_le_psi := hW.abs_VPhiR_le_psiA p rfl rfl
     PiX_cont := PiX_continuous p.X_pos

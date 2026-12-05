@@ -60,9 +60,6 @@ namespace PrimeSide
 
 variable (P : Params) (T : ℝ)
 
-/-- `GentryA` on the concrete data is `Params.Gentry` ([eq:Gdef], 2nd expression). -/
-lemma GentryA_concrete (k l : ℤ) : GentryA (P.toSetting T) (P.localFun T) k l = P.Gentry T k l := rfl
-
 /-- `tr G̃` of the abstract layer on the concrete data is `Params.trGtilde`. -/
 lemma trGtA_concrete : trGtA (P.toSetting T) (P.localFun T) = P.trGtilde T := rfl
 
@@ -76,6 +73,28 @@ def LocalHypsEventually (cϱ : ℝ) (P : Params) : Prop :=
 
 variable {P}
 
+/-- Generic bridge: a pointwise bound holding for all `(p, F)` with `p.lam = P.lam`, `T₁ ≤ p.T`,
+and `H p F`, specialised along a concrete family `loc : ℝ → LocalFun` that eventually satisfies `H`,
+gives an `EvBound` in `T`. -/
+lemma evBound_of_eventually {H : Setting → LocalFun → Prop} {loc : ℝ → LocalFun}
+    (hLoc : ∃ T₀ : ℝ, ∀ T : ℝ, T₀ ≤ T → H (P.toSetting T) (loc T))
+    {f g : Setting → LocalFun → ℝ}
+    (h : ∃ C T₁ : ℝ, ∀ (p : Setting) (F : LocalFun),
+      p.lam = P.lam → T₁ ≤ p.T → H p F → |f p F| ≤ C * g p F)
+    (hg : ∀ᶠ T in atTop, 0 ≤ g (P.toSetting T) (loc T)) :
+    EvBound (fun T => f (P.toSetting T) (loc T)) (fun T => g (P.toSetting T) (loc T)) := by
+  obtain ⟨T₀, hT₀⟩ := hLoc
+  obtain ⟨C, T₁, hT₁⟩ := h
+  obtain ⟨T₂, hT₂⟩ := eventually_atTop.mp hg
+  refine ⟨max C 1, by positivity, max T₀ (max T₁ T₂), fun T hT => ?_⟩
+  have h0 : T₀ ≤ T := (le_max_left _ _).trans hT
+  have h1 : T₁ ≤ T := ((le_max_left _ _).trans (le_max_right _ _)).trans hT
+  have h2 : T₂ ≤ T := ((le_max_right _ _).trans (le_max_right _ _)).trans hT
+  calc |f (P.toSetting T) (loc T)| ≤ C * g (P.toSetting T) (loc T) :=
+        hT₁ _ _ rfl h1 (hT₀ T h0)
+    _ ≤ max C 1 * g (P.toSetting T) (loc T) :=
+        mul_le_mul_of_nonneg_right (le_max_left _ _) (hT₂ T h2)
+
 /-- Generic bridge: an `EventuallyAt`-form result of the abstract layer, specialised to the
 concrete data, is an `EvBound` in `T` (given the local hypotheses eventually and an eventually
 nonnegative majorant). -/
@@ -84,20 +103,8 @@ lemma evBound_of_eventuallyAt {cϱ : ℝ} (hLoc : LocalHypsEventually cϱ P)
     (h : ∃ C : ℝ, EventuallyAt cϱ P.lam (fun p F => |f p F| ≤ C * g p F))
     (hg : ∀ᶠ T in atTop, 0 ≤ g (P.toSetting T) (P.localFun T)) :
     EvBound (fun T => f (P.toSetting T) (P.localFun T))
-      (fun T => g (P.toSetting T) (P.localFun T)) := by
-  obtain ⟨T₀, hT₀⟩ := hLoc
-  obtain ⟨C, T₁, hT₁⟩ := h
-  obtain ⟨T₂, hT₂⟩ := eventually_atTop.mp hg
-  refine ⟨max C 1, by positivity, max T₀ (max T₁ T₂), fun T hT => ?_⟩
-  have h0 : T₀ ≤ T := (le_max_left _ _).trans hT
-  have h1 : T₁ ≤ T := ((le_max_left _ _).trans (le_max_right _ _)).trans hT
-  have h2 : T₂ ≤ T := ((le_max_right _ _).trans (le_max_right _ _)).trans hT
-  calc |f (P.toSetting T) (P.localFun T)| ≤ C * g (P.toSetting T) (P.localFun T) :=
-        hT₁ _ _ rfl h1 (hT₀ T h0)
-    _ ≤ max C 1 * g (P.toSetting T) (P.localFun T) :=
-        mul_le_mul_of_nonneg_right (le_max_left _ _) (hT₂ T h2)
-
-
+      (fun T => g (P.toSetting T) (P.localFun T)) :=
+  evBound_of_eventually hLoc h hg
 
 end PrimeSide
 

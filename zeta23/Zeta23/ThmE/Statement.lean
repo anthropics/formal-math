@@ -58,16 +58,11 @@ def zerosInL (T₁ T₂ : ℝ) : Set ℂ := {ρ | IsNontrivialZeroL χ ρ ∧ T�
 def NcountL (T₁ T₂ : ℝ) : ℕ := ∑ᶠ ρ ∈ zerosInL χ T₁ T₂, zeroMultL χ ρ
 /-- N_{d,χ}(T₁,T₂): distinct zeros. -/
 def NdistL (T₁ T₂ : ℝ) : ℕ := (zerosInL χ T₁ T₂).ncard
-/-- N_{0,χ}(T₁,T₂): on the line, with multiplicity. -/
-def N0L (T₁ T₂ : ℝ) : ℕ := ∑ᶠ ρ ∈ zerosInL χ T₁ T₂ ∩ {ρ | ρ.re = 1 / 2}, zeroMultL χ ρ
 /-- N*_{0,χ}(T₁,T₂): on the line, distinct. -/
 def N0starL (T₁ T₂ : ℝ) : ℕ := (zerosInL χ T₁ T₂ ∩ {ρ | ρ.re = 1 / 2}).ncard
 /-- N^s_{0,χ}(T₁,T₂): on the line and simple. -/
 def N0simpleL (T₁ T₂ : ℝ) : ℕ :=
   (zerosInL χ T₁ T₂ ∩ {ρ | ρ.re = 1 / 2} ∩ {ρ | zeroMultL χ ρ = 1}).ncard
-/-- N^s_χ(T₁,T₂): simple zeros. -/
-def NsimpleL (T₁ T₂ : ℝ) : ℕ := (zerosInL χ T₁ T₂ ∩ {ρ | zeroMultL χ ρ = 1}).ncard
-
 /-! ## 2. The seam: the zeros of L(s,χ) as an abstract ZeroConfig  ([thm:E] proof (ii)) -/
 
 /-- Classical facts about L(s,χ), χ primitive mod q > 1, needed to instantiate `Zeta23.ZeroConfig` —
@@ -76,25 +71,14 @@ obligations discharged from Mathlib elsewhere in the repository, not inputs of t
 "the multiset of zeros of L(s,χ) is invariant under ρ ↦ 1−ρ̄ with multiplicities (functional equation
 χ ↔ χ̄ composed with conj L(conj s,χ) = L(s,χ̄))".  (The γ ↦ −γ symmetry fails for complex χ; the
 abstract layer does not use it — the local count in `RiemannVonMangoldtChi` is two-sided instead.) -/
-structure LSeam : Prop where
-  one_le_mult : ∀ ρ, IsNontrivialZeroL χ ρ → 1 ≤ zeroMultL χ ρ
-  reflect_zero : ∀ ρ, IsNontrivialZeroL χ ρ → IsNontrivialZeroL χ (reflect ρ)
-  mult_reflect : ∀ ρ, IsNontrivialZeroL χ ρ → zeroMultL χ (reflect ρ) = zeroMultL χ ρ
-  finite_window : ∀ T₁ T₂ : ℝ,
-    ({ρ | IsNontrivialZeroL χ ρ} ∩ {ρ | T₁ < ρ.im ∧ ρ.im ≤ T₂}).Finite
+abbrev LSeam : Prop := ZeroSeam (IsNontrivialZeroL χ) (zeroMultL χ)
 
 variable {χ}
 
 /-- The nontrivial zeros of L(s,χ) with multiplicities, as an abstract zero configuration
 (carrier := exactly the nontrivial zeros, mult := exactly the analytic order). -/
-def LZeros (hs : LSeam χ) : ZeroConfig where
-  carrier := {ρ | IsNontrivialZeroL χ ρ}
-  mult := zeroMultL χ
-  one_le_mult := hs.one_le_mult
-  strip := fun _ h => ⟨h.2.1.le, h.2.2.le⟩
-  reflect_mem := hs.reflect_zero
-  mult_reflect := hs.mult_reflect
-  finite_window := hs.finite_window
+def LZeros (hs : LSeam χ) : ZeroConfig :=
+  hs.toZeroConfig fun _ h => ⟨h.2.1.le, h.2.2.le⟩
 
 section seam_rfl
 variable (hs : LSeam χ) (T₁ T₂ : ℝ)
@@ -115,16 +99,6 @@ lemma LZeros_window : (LZeros hs).window T₁ T₂ = zerosInL χ T₁ T₂ := by
 @[simp] lemma LZeros_N0s : (LZeros hs).N0s T₁ T₂ = N0simpleL χ T₁ T₂ := by
   simp [ZeroConfig.N0s, N0simpleL, LZeros_window, ZeroConfig.onLine]
 
-/-- [eq:trivialchain] for L(s,χ), from the abstract `ZeroConfig.trivial_chain`. -/
-theorem trivial_chainL (hs : LSeam χ) (T₁ T₂ : ℝ) :
-    N0simpleL χ T₁ T₂ ≤ N0starL χ T₁ T₂ ∧ N0starL χ T₁ T₂ ≤ N0L χ T₁ T₂ ∧
-      N0L χ T₁ T₂ ≤ NcountL χ T₁ T₂ ∧ N0simpleL χ T₁ T₂ ≤ NsimpleL χ T₁ T₂ ∧
-      NsimpleL χ T₁ T₂ ≤ NdistL χ T₁ T₂ ∧ NdistL χ T₁ T₂ ≤ NcountL χ T₁ T₂ := by
-  have h := (LZeros hs).trivial_chain T₁ T₂
-  simpa only [ZeroConfig.N0s, ZeroConfig.N0star, ZeroConfig.N0, ZeroConfig.N, ZeroConfig.Ns,
-    ZeroConfig.Nd, LZeros_window, ZeroConfig.onLine, LZeros_simple, LZeros_mult, N0simpleL, N0starL,
-    N0L, NcountL, NsimpleL, NdistL] using h
-
 end seam_rfl
 
 /-! ## 3. Theorem E — parameters  ([thm:E]; ε-forms at fixed λ ∈ (0,1), then 2/3, 1/2, 3/4)
@@ -144,7 +118,6 @@ def coeff : ℕ → ℂ := fun n => χ (n : ZMod q)
 
 -- The four Theorem E statements (thmE_A_lam, thmE_A, thmE_B, thmE_C) are theorems in
 -- Zeta23/ThmE/Final.lean, together with the zero-hypothesis forms thmE_A₀/thmE_B₀/thmE_C₀.
-
 
 end ThmE
 end Zeta23

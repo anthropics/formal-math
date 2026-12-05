@@ -64,18 +64,12 @@ lemma abs_re_cos_add_im_sin_le (z : ℂ) (θ : ℝ) :
     nlinarith [sq_nonneg (z.re * Real.sin θ - z.im * Real.cos θ)]
   exact abs_le_of_sq_le_sq' h1 (norm_nonneg _) |>.elim (fun h2 h3 => abs_le.2 ⟨h2, h3⟩)
 
-/-- `|P_c(X; τ)| ≤ (1/π) S₁(c; X)` for every τ. -/
-theorem Pc_abs_le (X : ℝ) (c : ℕ → ℂ) (τ : ℝ) : |Pc X c τ| ≤ (1 / π) * S1 c X := by
-  unfold Pc S1
-  rw [abs_mul, abs_of_nonneg (by positivity : (0:ℝ) ≤ 1 / π)]
-  refine mul_le_mul_of_nonneg_left ?_ (by positivity)
-  refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun N _ => ?_)
-  rw [abs_div, abs_of_nonneg (Real.sqrt_nonneg _)]
-  exact div_le_div_of_nonneg_right (abs_re_cos_add_im_sin_le _ _) (Real.sqrt_nonneg _)
+/-- `|P_c(X; τ)| ≤ (1/π) S₁(c; X)` for every τ (`Pc = PcDir`). -/
+theorem Pc_abs_le (X : ℝ) (c : ℕ → ℂ) (τ : ℝ) : |Pc X c τ| ≤ (1 / π) * S1 c X :=
+  PcDir_abs_le X c τ
 
-lemma Pc_continuous (X : ℝ) (c : ℕ → ℂ) : Continuous (Pc X c) := by
-  unfold Pc
-  fun_prop
+lemma Pc_continuous (X : ℝ) (c : ℕ → ℂ) : Continuous (Pc X c) :=
+  PcDir_continuous X c
 
 lemma nucW_continuous (hΓ : Zeta23.GammaFacts) {X : ℝ} (hX : 0 < X) (cPi : ℝ) (c : ℕ → ℂ) :
     Continuous (nucW cPi X c) := by
@@ -245,7 +239,7 @@ theorem cross_PcPi_le {cϱ : ℝ} {p : Setting} {F : LocalFun} (hF : LocalHypsCo
   calc |Mform F.Phi p.T (Pc p.X c) (Zeta23.PiX p.X)|
       ≤ (1 / π) * S1 c p.X * (3 * Real.sqrt p.X / p.T) * (p.T * ∫ x, F.Phi x ^ 2) := h
     _ ≤ (1 / π) * S1 c p.X * (3 * Real.sqrt p.X / p.T) * (p.T * (2 * π * p.L)) := by gcongr
-    _ = 6 * S1 c p.X * (p.L * Real.sqrt p.X) := by field_simp <;> ring
+    _ = 6 * S1 c p.X * (p.L * Real.sqrt p.X) := by field_simp; ring
 
 end XiPrime
 end Zeta23

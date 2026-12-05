@@ -45,9 +45,6 @@ lemma Mfun_mono : Monotone Mfun := fun _ _ hab =>
   sum_le_sum_of_subset_of_nonneg (Icc_subset_Icc le_rfl (Nat.floor_le_floor hab))
     fun n _ _ => div_nonneg ArithmeticFunction.vonMangoldt_nonneg (Nat.cast_nonneg n)
 
-lemma Mfun_nonneg (t : ℝ) : 0 ≤ Mfun t :=
-  sum_nonneg fun n _ => div_nonneg ArithmeticFunction.vonMangoldt_nonneg (Nat.cast_nonneg n)
-
 lemma abs_Mfun_sub_log_le {t : ℝ} (ht : 1 ≤ t) : |Mfun t - Real.log t| ≤ KM := by
   rw [Mfun_eq_Ioc]; exact Cheb.mertensFirst ht
 

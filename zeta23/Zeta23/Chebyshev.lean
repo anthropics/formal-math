@@ -53,7 +53,6 @@ theorem sum_vonMangoldt_le {x : ℝ} (hx : 0 ≤ x) :
 
 /-! ## [eq:cheb1], second bound: Σ_{n≤x} Λ(n)/√n ≪ √x -/
 
-
 section Cheb1b
 
 open MeasureTheory intervalIntegral
@@ -61,10 +60,6 @@ open MeasureTheory intervalIntegral
 private lemma sum_Icc_eq_sum_Ioc {c : ℕ → ℝ} (hc : c 0 = 0) (n : ℕ) :
     ∑ k ∈ Icc 0 n, c k = ∑ k ∈ Ioc 0 n, c k := by
   rw [Finset.Icc_eq_cons_Ioc (Nat.zero_le n), Finset.sum_cons, hc, zero_add]
-
-private lemma psi_eq_sum_Icc' (t : ℝ) :
-    ∑ k ∈ Icc 0 ⌊t⌋₊, Λ k = Chebyshev.psi t := by
-  rw [sum_Icc_eq_sum_Ioc (by simp) ⌊t⌋₊]; rfl
 
 /-- Abel summation specialised to Σ_{n≤x} Λ(n)/√n, in terms of ψ. -/
 private lemma abel_sqrt {x : ℝ} (_hx : 1 ≤ x) :
@@ -91,140 +86,90 @@ private lemma abel_sqrt {x : ℝ} (_hx : 1 ≤ x) :
       rw [Real.sqrt_eq_rpow, ← Real.rpow_neg (Nat.cast_nonneg k)]
       norm_num
     rw [hrw, div_eq_mul_inv, mul_comm]
-  rw [hL, psi_eq_sum_Icc'] at habel
+  rw [hL, ← Chebyshev.psi_eq_sum_Icc] at habel
   have hI : (∫ t in Set.Ioc 1 x, deriv (fun t : ℝ => t ^ (-(2⁻¹ : ℝ))) t
         * ∑ k ∈ Icc 0 ⌊t⌋₊, (fun n => Λ n) k)
       = -(2⁻¹ : ℝ) * ∫ t in Set.Ioc 1 x, t ^ (-(2⁻¹ : ℝ) - 1) * Chebyshev.psi t := by
     rw [← MeasureTheory.integral_const_mul]
     refine setIntegral_congr_fun measurableSet_Ioc fun t _ => ?_
     simp only [hderiv]
-    rw [← psi_eq_sum_Icc' t]
+    rw [Chebyshev.psi_eq_sum_Icc t]
     ring
   rw [habel, hI]
   ring
+
+private lemma continuousOn_inv_Icc {x : ℝ} : ContinuousOn (fun t : ℝ => t⁻¹) (Set.Icc 1 x) :=
+  continuousOn_inv₀.mono fun _ ht => by simp only [Set.mem_compl_iff, Set.mem_singleton_iff]; linarith [ht.1]
+
+private lemma continuousOn_log_Icc {x : ℝ} : ContinuousOn Real.log (Set.Icc 1 x) := fun _ ht =>
+  (Real.continuousAt_log (by linarith [ht.1])).continuousWithinAt
+
+private lemma integrableOn_inv_mul_log_pow (n : ℕ) {x : ℝ} :
+    IntegrableOn (fun t : ℝ => t⁻¹ * Real.log t ^ n) (Set.Ioc 1 x) :=
+  (continuousOn_inv_Icc.mul (continuousOn_log_Icc.pow n)).integrableOn_Icc.mono_set
+    Set.Ioc_subset_Icc_self
+
+private lemma integral_inv_mul_log_pow (n : ℕ) {x : ℝ} (hx : 1 ≤ x) :
+    ∫ t in Set.Ioc 1 x, t⁻¹ * Real.log t ^ n = Real.log x ^ (n + 1) / (n + 1 : ℝ) := by
+  rw [← intervalIntegral.integral_of_le hx]
+  have hftc : ∀ t ∈ Set.uIcc (1 : ℝ) x,
+      HasDerivAt (fun t : ℝ => Real.log t ^ (n + 1) / (n + 1 : ℝ)) (t⁻¹ * Real.log t ^ n) t := by
+    intro t ht
+    rw [Set.uIcc_of_le hx] at ht
+    have h := ((Real.hasDerivAt_log (by linarith [ht.1] : t ≠ 0)).pow (n + 1)).div_const (n + 1 : ℝ)
+    rw [show t⁻¹ * Real.log t ^ n = ((n + 1 : ℕ) : ℝ) * Real.log t ^ (n + 1 - 1) * t⁻¹ / (n + 1 : ℝ) by
+      rw [Nat.add_sub_cancel]; push_cast; field_simp]
+    exact h
+  have hint : IntervalIntegrable (fun t : ℝ => t⁻¹ * Real.log t ^ n) volume 1 x :=
+    (continuousOn_inv_Icc.mul (continuousOn_log_Icc.pow n)).intervalIntegrable_of_Icc hx
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hftc hint]
+  simp [Real.log_one]
 
 /-- The tail integral bound: ∫₁ˣ t^{-3/2} ψ(t) dt ≤ log 4·(2√x − 2) + (log x)². -/
 private lemma integral_tail_bound {x : ℝ} (hx : 1 ≤ x) :
     ∫ t in Set.Ioc 1 x, t ^ (-(2⁻¹ : ℝ) - 1) * Chebyshev.psi t
       ≤ Real.log 4 * (2 * Real.sqrt x - 2) + Real.log x ^ 2 := by
   have hx0 : (0 : ℝ) < x := lt_of_lt_of_le one_pos hx
-  -- the explicit dominating integrand
-  set g : ℝ → ℝ := fun t => Real.log 4 * t ^ (-(2⁻¹ : ℝ)) + 2 * (Real.log t * t⁻¹) with hg
-  have hcont_g : ContinuousOn g (Set.Icc 1 x) := by
-    apply ContinuousOn.add
-    · exact continuousOn_const.mul fun t ht =>
-        (Real.continuousAt_rpow_const t _
-          (Or.inl (by nlinarith [ht.1] : t ≠ 0))).continuousWithinAt
-    · refine continuousOn_const.mul (ContinuousOn.mul ?_ ?_)
-      · exact fun t ht => (Real.continuousAt_log (by nlinarith [ht.1])).continuousWithinAt
-      · exact continuousOn_inv₀.mono fun t ht => by
-          simp only [Set.mem_compl_iff, Set.mem_singleton_iff]
-          nlinarith [ht.1]
-  -- step 1: pointwise comparison with g on Ioc 1 x
+  have hcont_rpow : ContinuousOn (fun t : ℝ => t ^ (-(2⁻¹ : ℝ))) (Set.Icc 1 x) := fun t ht =>
+    (Real.continuousAt_rpow_const t _ (Or.inl (by linarith [ht.1]))).continuousWithinAt
+  have hint1 : IntegrableOn (fun t : ℝ => Real.log 4 * t ^ (-(2⁻¹ : ℝ))) (Set.Ioc 1 x) :=
+    (continuousOn_const.mul hcont_rpow).integrableOn_Icc.mono_set Set.Ioc_subset_Icc_self
+  have hint2 : IntegrableOn (fun t : ℝ => 2 * (t⁻¹ * Real.log t)) (Set.Ioc 1 x) := by
+    simpa only [IntegrableOn, pow_one] using (integrableOn_inv_mul_log_pow 1 (x := x)).const_mul 2
+  have hint_g : IntegrableOn (fun t : ℝ => Real.log 4 * t ^ (-(2⁻¹ : ℝ)) + 2 * (t⁻¹ * Real.log t)) (Set.Ioc 1 x) :=
+    hint1.add hint2
+  have hint_f : IntegrableOn (fun t : ℝ => t ^ (-(2⁻¹ : ℝ) - 1) * Chebyshev.psi t) (Set.Ioc 1 x) := by
+    refine Integrable.mono' (g := fun _ => (Real.log 4 + 4) * x) (integrableOn_const (by simp))
+      ((ContinuousOn.aestronglyMeasurable (fun t ht =>
+          (Real.continuousAt_rpow_const t _ (Or.inl (by linarith [ht.1]))).continuousWithinAt)
+        measurableSet_Ioc).mul Chebyshev.psi_mono.measurable.aestronglyMeasurable.restrict) ?_
+    filter_upwards [ae_restrict_mem measurableSet_Ioc] with t ht
+    have h1 : t ^ (-(2⁻¹ : ℝ) - 1) ≤ 1 := Real.rpow_le_one_of_one_le_of_nonpos ht.1.le (by norm_num)
+    have h2 : 0 ≤ Chebyshev.psi t := Chebyshev.psi_nonneg t
+    have h3 : Chebyshev.psi t ≤ (Real.log 4 + 4) * x :=
+      (Chebyshev.psi_mono ht.2).trans (Chebyshev.psi_le_const_mul_self hx0.le)
+    rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg (Real.rpow_nonneg (by linarith [ht.1]) _) h2)]
+    nlinarith
   have hpoint : ∀ t ∈ Set.Ioc (1 : ℝ) x,
-      t ^ (-(2⁻¹ : ℝ) - 1) * Chebyshev.psi t ≤ g t := by
+      t ^ (-(2⁻¹ : ℝ) - 1) * Chebyshev.psi t ≤ Real.log 4 * t ^ (-(2⁻¹ : ℝ)) + 2 * (t⁻¹ * Real.log t) := by
     intro t ht
-    have ht1 : (1 : ℝ) ≤ t := ht.1.le
-    have ht0 : (0 : ℝ) < t := lt_of_lt_of_le one_pos ht1
-    have hψ : Chebyshev.psi t ≤ Real.log 4 * t + 2 * Real.sqrt t * Real.log t :=
-      Chebyshev.psi_le ht1
-    have hrnn : (0 : ℝ) ≤ t ^ (-(2⁻¹ : ℝ) - 1) := Real.rpow_nonneg ht0.le _
+    have ht0 : (0 : ℝ) < t := by linarith [ht.1]
+    have e1 : t ^ (-(2⁻¹ : ℝ) - 1) * t = t ^ (-(2⁻¹ : ℝ)) := by
+      rw [← Real.rpow_add_one ht0.ne']; ring_nf
+    have e2 : t ^ (-(2⁻¹ : ℝ) - 1) * Real.sqrt t = t⁻¹ := by
+      rw [Real.sqrt_eq_rpow, ← Real.rpow_add ht0, ← Real.rpow_neg_one t]; norm_num
     calc t ^ (-(2⁻¹ : ℝ) - 1) * Chebyshev.psi t
         ≤ t ^ (-(2⁻¹ : ℝ) - 1) * (Real.log 4 * t + 2 * Real.sqrt t * Real.log t) :=
-          mul_le_mul_of_nonneg_left hψ hrnn
-      _ = g t := by
-          rw [hg]
-          have e1 : t ^ (-(2⁻¹ : ℝ) - 1) * t = t ^ (-(2⁻¹ : ℝ)) := by
-            rw [← Real.rpow_add_one ht0.ne']
-            ring_nf
-          have e2 : t ^ (-(2⁻¹ : ℝ) - 1) * Real.sqrt t = t⁻¹ := by
-            rw [Real.sqrt_eq_rpow, ← Real.rpow_add ht0, ← Real.rpow_neg_one t]
-            norm_num
-          calc t ^ (-(2⁻¹ : ℝ) - 1) * (Real.log 4 * t + 2 * Real.sqrt t * Real.log t)
-              = Real.log 4 * (t ^ (-(2⁻¹ : ℝ) - 1) * t)
-                + 2 * ((t ^ (-(2⁻¹ : ℝ) - 1) * Real.sqrt t) * Real.log t) := by ring
-            _ = Real.log 4 * t ^ (-(2⁻¹ : ℝ)) + 2 * (Real.log t * t⁻¹) := by
-                rw [e1, e2]; ring
-  -- step 2: integrability of both sides on Ioc 1 x
-  have hint_g : IntegrableOn g (Set.Ioc 1 x) :=
-    (hcont_g.integrableOn_Icc).mono_set Set.Ioc_subset_Icc_self
-  have hmeas_f : AEStronglyMeasurable (fun t : ℝ => t ^ (-(2⁻¹ : ℝ) - 1) * Chebyshev.psi t)
-      (volume.restrict (Set.Ioc 1 x)) := by
-    refine AEStronglyMeasurable.mul ?_ ?_
-    · exact (ContinuousOn.aestronglyMeasurable (fun t ht =>
-        (Real.continuousAt_rpow_const t _
-          (Or.inl (by nlinarith [(Set.mem_Ioc.mp ht).1] : t ≠ 0))).continuousWithinAt)
-        measurableSet_Ioc)
-    · exact (Chebyshev.psi_mono.measurable.aestronglyMeasurable).restrict
-  have hint_f : IntegrableOn (fun t : ℝ => t ^ (-(2⁻¹ : ℝ) - 1) * Chebyshev.psi t)
-      (Set.Ioc 1 x) := by
-    refine Integrable.mono' (g := fun _ => (Real.log 4 + 4) * x)
-      (integrableOn_const (by simp)) hmeas_f ?_
-    filter_upwards [ae_restrict_mem measurableSet_Ioc] with t ht
-    have ht1 : (1 : ℝ) ≤ t := ht.1.le
-    have ht0 : (0 : ℝ) < t := lt_of_lt_of_le one_pos ht1
-    have h1 : t ^ (-(2⁻¹ : ℝ) - 1) ≤ 1 :=
-      Real.rpow_le_one_of_one_le_of_nonpos ht1 (by norm_num)
-    have h2 : (0 : ℝ) ≤ Chebyshev.psi t := Chebyshev.psi_nonneg t
-    have h3 : Chebyshev.psi t ≤ (Real.log 4 + 4) * x :=
-      le_trans (Chebyshev.psi_mono ht.2) (Chebyshev.psi_le_const_mul_self hx0.le)
-    have hrnn : (0 : ℝ) ≤ t ^ (-(2⁻¹ : ℝ) - 1) := Real.rpow_nonneg ht0.le _
-    rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg hrnn h2)]
-    calc t ^ (-(2⁻¹ : ℝ) - 1) * Chebyshev.psi t ≤ 1 * Chebyshev.psi t :=
-          mul_le_mul_of_nonneg_right h1 h2
-      _ = Chebyshev.psi t := one_mul _
-      _ ≤ (Real.log 4 + 4) * x := h3
-  -- step 3: compare, then evaluate ∫ g
-  refine le_trans (setIntegral_mono_on hint_f hint_g measurableSet_Ioc hpoint) ?_
-  rw [← intervalIntegral.integral_of_le hx]
-  have hi1 : IntervalIntegrable (fun t : ℝ => Real.log 4 * t ^ (-(2⁻¹ : ℝ))) volume 1 x := by
-    apply ContinuousOn.intervalIntegrable
-    rw [Set.uIcc_of_le hx]
-    exact continuousOn_const.mul fun t ht =>
-      (Real.continuousAt_rpow_const t _
-        (Or.inl (by nlinarith [ht.1] : t ≠ 0))).continuousWithinAt
-  have hi2 : IntervalIntegrable (fun t : ℝ => 2 * (Real.log t * t⁻¹)) volume 1 x := by
-    apply ContinuousOn.intervalIntegrable
-    rw [Set.uIcc_of_le hx]
-    refine continuousOn_const.mul (ContinuousOn.mul ?_ ?_)
-    · exact fun t ht => (Real.continuousAt_log (by nlinarith [ht.1])).continuousWithinAt
-    · exact continuousOn_inv₀.mono fun t ht => by
-        simp only [Set.mem_compl_iff, Set.mem_singleton_iff]
-        nlinarith [ht.1]
-  rw [hg]
-  rw [intervalIntegral.integral_add hi1 hi2, intervalIntegral.integral_const_mul,
-    intervalIntegral.integral_const_mul]
-  have hv1 : ∫ t in (1:ℝ)..x, t ^ (-(2⁻¹ : ℝ)) = 2 * Real.sqrt x - 2 := by
-    rw [integral_rpow (Or.inl (by norm_num : (-1 : ℝ) < -(2⁻¹)))]
-    rw [Real.one_rpow]
-    rw [Real.sqrt_eq_rpow]
-    norm_num
-    ring
-  have hv2 : ∫ t in (1:ℝ)..x, Real.log t * t⁻¹ = Real.log x ^ 2 / 2 := by
-    have hftc : ∀ t ∈ Set.uIcc (1:ℝ) x,
-        HasDerivAt (fun t : ℝ => Real.log t ^ 2 / 2) (Real.log t * t⁻¹) t := by
-      intro t ht
-      rw [Set.uIcc_of_le hx] at ht
-      have ht0 : t ≠ 0 := by nlinarith [ht.1]
-      have h := ((Real.hasDerivAt_log ht0).pow 2).div_const 2
-      have heq : Real.log t * t⁻¹ = ((2 : ℕ) : ℝ) * Real.log t ^ (2 - 1) * t⁻¹ / 2 := by
-        push_cast
-        ring
-      rw [heq]
-      exact h
-    have hint : IntervalIntegrable (fun t : ℝ => Real.log t * t⁻¹) volume 1 x := by
-      apply ContinuousOn.intervalIntegrable
-      rw [Set.uIcc_of_le hx]
-      refine ContinuousOn.mul ?_ ?_
-      · exact fun t ht => (Real.continuousAt_log (by nlinarith [ht.1])).continuousWithinAt
-      · exact continuousOn_inv₀.mono fun t ht => by
-          simp only [Set.mem_compl_iff, Set.mem_singleton_iff]
-          nlinarith [ht.1]
-    rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hftc hint]
-    simp [Real.log_one]
-  rw [hv1, hv2]
-  ring_nf
-  nlinarith [Real.sqrt_nonneg x, Real.log_nonneg hx]
+          mul_le_mul_of_nonneg_left (Chebyshev.psi_le ht.1.le) (Real.rpow_nonneg ht0.le _)
+      _ = Real.log 4 * (t ^ (-(2⁻¹ : ℝ) - 1) * t) + 2 * ((t ^ (-(2⁻¹ : ℝ) - 1) * Real.sqrt t) * Real.log t) := by ring
+      _ = Real.log 4 * t ^ (-(2⁻¹ : ℝ)) + 2 * (t⁻¹ * Real.log t) := by rw [e1, e2]
+  refine (setIntegral_mono_on hint_f hint_g measurableSet_Ioc hpoint).trans_eq ?_
+  rw [MeasureTheory.integral_add hint1 hint2, MeasureTheory.integral_const_mul,
+    MeasureTheory.integral_const_mul, ← intervalIntegral.integral_of_le hx,
+    integral_rpow (Or.inl (by norm_num : (-1 : ℝ) < -(2⁻¹))), Real.one_rpow, Real.sqrt_eq_rpow]
+  have hv2 : ∫ t in Set.Ioc 1 x, t⁻¹ * Real.log t = Real.log x ^ 2 / 2 := by
+    simpa [pow_one] using (integral_inv_mul_log_pow 1 hx).trans (by norm_num)
+  rw [hv2]; ring
 
 end Cheb1b
 
@@ -356,117 +301,57 @@ theorem sum_vonMangoldt_div_sqrt_mul_log_le {x : ℝ} (hx : 2 ≤ x) :
   have hx1 : (1 : ℝ) ≤ x := by linarith
   have hx0 : (0 : ℝ) < x := by linarith
   have hlx : (0 : ℝ) < Real.log x := Real.log_pos (by linarith)
-  set R : ℕ := ⌊Real.sqrt x⌋₊ with hR
-  have hsqx : Real.sqrt x ≤ x := (Real.sqrt_le_left hx0.le).mpr (by nlinarith)
-  have hRle : R ≤ ⌊x⌋₊ := Nat.floor_le_floor hsqx
-  have hsplit : (∑ n ∈ Ioc 0 R, Λ n / (Real.sqrt n * Real.log n))
-      + ∑ n ∈ Ioc R ⌊x⌋₊, Λ n / (Real.sqrt n * Real.log n)
-      = ∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n / (Real.sqrt n * Real.log n) :=
-    Finset.sum_Ioc_consecutive _ (Nat.zero_le R) hRle
-  rw [← hsplit]
-  -- part 1: n ≤ R = ⌊√x⌋
-  have hpart1 : ∑ n ∈ Ioc 0 R, Λ n / (Real.sqrt n * Real.log n)
-      ≤ 2 * Real.sqrt R := by
-    refine le_trans (Finset.sum_le_sum fun n hn => ?_) (sum_one_div_sqrt_le R)
+  set R : ℕ := ⌊Real.sqrt x⌋₊
+  have hRle : R ≤ ⌊x⌋₊ := Nat.floor_le_floor ((Real.sqrt_le_left hx0.le).mpr (by nlinarith))
+  rw [← Finset.sum_Ioc_consecutive _ (Nat.zero_le R) hRle]
+  have hpart1 : ∑ n ∈ Ioc 0 R, Λ n / (Real.sqrt n * Real.log n) ≤ 2 * Real.sqrt R := by
+    refine (Finset.sum_le_sum fun n hn => ?_).trans (sum_one_div_sqrt_le R)
     obtain ⟨hn0, _⟩ := Finset.mem_Ioc.mp hn
     rcases Nat.lt_or_ge n 2 with h2 | h2
-    · have hn1 : n = 1 := by omega
-      subst hn1
+    · obtain rfl : n = 1 := by omega
       simp [vonMangoldt_apply_one]
-    · have hncast : (1 : ℝ) < (n : ℝ) := by exact_mod_cast h2.trans_lt' one_lt_two
-      have hlogn : (0 : ℝ) < Real.log n := Real.log_pos hncast
-      have hsn : (0 : ℝ) < Real.sqrt n := Real.sqrt_pos.mpr (by positivity)
+    · have hlogn : 0 < Real.log n := Real.log_pos (by exact_mod_cast h2.trans_lt' one_lt_two)
+      have hsn : 0 < Real.sqrt n := Real.sqrt_pos.mpr (by positivity)
       calc Λ n / (Real.sqrt n * Real.log n)
-          ≤ Real.log n / (Real.sqrt n * Real.log n) := by
-            gcongr
-            exact vonMangoldt_le_log
+          ≤ Real.log n / (Real.sqrt n * Real.log n) := by gcongr; exact vonMangoldt_le_log
         _ = 1 / Real.sqrt n := by field_simp
   have hq : x ^ ((4 : ℝ)⁻¹) * x ^ ((4 : ℝ)⁻¹) = Real.sqrt x := by
     rw [← Real.rpow_add hx0, Real.sqrt_eq_rpow]; norm_num
-  have h14nn : (0 : ℝ) ≤ x ^ ((4 : ℝ)⁻¹) := Real.rpow_nonneg hx0.le _
   have hsqR : Real.sqrt R ≤ x ^ ((4 : ℝ)⁻¹) := by
-    have h1 : Real.sqrt (R : ℝ) ≤ Real.sqrt (Real.sqrt x) :=
-      Real.sqrt_le_sqrt (Nat.floor_le (Real.sqrt_nonneg x))
-    have h2 : Real.sqrt (Real.sqrt x) = x ^ ((4 : ℝ)⁻¹) := by
-      rw [Real.sqrt_eq_rpow (Real.sqrt x), Real.sqrt_eq_rpow x, ← Real.rpow_mul hx0.le]
-      norm_num
-    rwa [h2] at h1
+    refine (Real.sqrt_le_sqrt (Nat.floor_le (Real.sqrt_nonneg x))).trans_eq ?_
+    rw [Real.sqrt_eq_rpow, Real.sqrt_eq_rpow, ← Real.rpow_mul hx0.le]; norm_num
   have hlog : Real.log x ≤ 4 * x ^ ((4 : ℝ)⁻¹) := by
     have h4 := Real.log_le_rpow_div hx0.le (by norm_num : (0 : ℝ) < 4⁻¹)
-    rw [div_eq_mul_inv, inv_inv] at h4
-    linarith
-  -- part 2: √x < n ≤ x
-  have hS := sum_vonMangoldt_div_sqrt_le hx1
-  have hsub : ∑ n ∈ Ioc R ⌊x⌋₊, Λ n / Real.sqrt n
-      ≤ ∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n / Real.sqrt n := by
-    refine Finset.sum_le_sum_of_subset_of_nonneg ?_ fun n _ _ => ?_
-    · exact Finset.Ioc_subset_Ioc (Nat.zero_le R) le_rfl
-    · exact div_nonneg vonMangoldt_nonneg (Real.sqrt_nonneg _)
+    rw [div_eq_mul_inv, inv_inv] at h4; linarith
   have hpart2 : ∑ n ∈ Ioc R ⌊x⌋₊, Λ n / (Real.sqrt n * Real.log n)
       ≤ 2 / Real.log x * ((2 * Real.log 4 + 16) * Real.sqrt x) := by
-    have step : ∀ n ∈ Ioc R ⌊x⌋₊, Λ n / (Real.sqrt n * Real.log n)
-        ≤ 2 / Real.log x * (Λ n / Real.sqrt n) := by
-      intro n hn
-      obtain ⟨hnR, _⟩ := Finset.mem_Ioc.mp hn
-      have hsx : Real.sqrt x < (n : ℝ) := by
-        have := Nat.lt_floor_add_one (Real.sqrt x)
-        have hn1 : (R : ℝ) + 1 ≤ (n : ℝ) := by exact_mod_cast hnR
-        rw [hR] at hn1
-        linarith
-      have hsx0 : (0 : ℝ) < Real.sqrt x := Real.sqrt_pos.mpr hx0
-      have hn0 : (0 : ℝ) < (n : ℝ) := lt_trans hsx0 hsx
-      have hlogn : Real.log x / 2 ≤ Real.log n := by
-        have := Real.log_le_log hsx0 hsx.le
-        rwa [Real.log_sqrt hx0.le] at this
-      have hlogn0 : (0 : ℝ) < Real.log n := lt_of_lt_of_le (by positivity) hlogn
-      have hsn : (0 : ℝ) < Real.sqrt n := Real.sqrt_pos.mpr hn0
-      have hΛ : (0 : ℝ) ≤ Λ n := vonMangoldt_nonneg
-      have ha : (0 : ℝ) ≤ Λ n / Real.sqrt n := div_nonneg hΛ hsn.le
-      have hL2 : (0 : ℝ) < Real.log x / 2 := by positivity
-      calc Λ n / (Real.sqrt n * Real.log n)
-          = (Λ n / Real.sqrt n) / Real.log n := by rw [div_div]
-        _ ≤ (Λ n / Real.sqrt n) / (Real.log x / 2) := by
-            rw [div_le_div_iff₀ hlogn0 hL2]
-            exact mul_le_mul_of_nonneg_left hlogn ha
-        _ = 2 / Real.log x * (Λ n / Real.sqrt n) := by
-            rw [div_div_eq_mul_div]
-            ring
     calc ∑ n ∈ Ioc R ⌊x⌋₊, Λ n / (Real.sqrt n * Real.log n)
-        ≤ ∑ n ∈ Ioc R ⌊x⌋₊, 2 / Real.log x * (Λ n / Real.sqrt n) :=
-          Finset.sum_le_sum step
-      _ = 2 / Real.log x * ∑ n ∈ Ioc R ⌊x⌋₊, Λ n / Real.sqrt n := by
-          rw [Finset.mul_sum]
+        ≤ ∑ n ∈ Ioc R ⌊x⌋₊, 2 / Real.log x * (Λ n / Real.sqrt n) := by
+          refine Finset.sum_le_sum fun n hn => ?_
+          have hsx : Real.sqrt x < (n : ℝ) := by
+            have hn1 : (R : ℝ) + 1 ≤ (n : ℝ) := by exact_mod_cast (Finset.mem_Ioc.mp hn).1
+            linarith [Nat.lt_floor_add_one (Real.sqrt x)]
+          have hlogn : Real.log x / 2 ≤ Real.log n := by
+            simpa [Real.log_sqrt hx0.le] using Real.log_le_log (Real.sqrt_pos.mpr hx0) hsx.le
+          rw [← div_div, show 2 / Real.log x * (Λ n / Real.sqrt n) = (Λ n / Real.sqrt n) / (Real.log x / 2) by ring]
+          exact div_le_div_of_nonneg_left (div_nonneg vonMangoldt_nonneg (Real.sqrt_nonneg _))
+            (by positivity) hlogn
+      _ = 2 / Real.log x * ∑ n ∈ Ioc R ⌊x⌋₊, Λ n / Real.sqrt n := (Finset.mul_sum ..).symm
       _ ≤ 2 / Real.log x * ((2 * Real.log 4 + 16) * Real.sqrt x) := by
-          have h2l : (0 : ℝ) ≤ 2 / Real.log x := by positivity
-          exact mul_le_mul_of_nonneg_left (le_trans hsub hS) h2l
-  -- assemble: multiply through by log x
-  rw [le_div_iff₀ hlx]
-  have e2 : 2 / Real.log x * ((2 * Real.log 4 + 16) * Real.sqrt x) * Real.log x
-      = 2 * ((2 * Real.log 4 + 16) * Real.sqrt x) := by
-    field_simp
-  have hp1log : (∑ n ∈ Ioc 0 R, Λ n / (Real.sqrt n * Real.log n)) * Real.log x
-      ≤ 8 * Real.sqrt x := by
-    have step1 : (∑ n ∈ Ioc 0 R, Λ n / (Real.sqrt n * Real.log n)) * Real.log x
-        ≤ (2 * Real.sqrt R) * Real.log x :=
-      mul_le_mul_of_nonneg_right hpart1 hlx.le
-    have step2 : (2 * Real.sqrt R) * Real.log x ≤ (2 * x ^ ((4 : ℝ)⁻¹)) * (4 * x ^ ((4 : ℝ)⁻¹)) := by
-      have hsR0 : (0 : ℝ) ≤ Real.sqrt R := Real.sqrt_nonneg _
-      nlinarith [hsqR, hlog, hlx, h14nn]
-    have step3 : (2 * x ^ ((4 : ℝ)⁻¹)) * (4 * x ^ ((4 : ℝ)⁻¹)) = 8 * Real.sqrt x := by
-      rw [← hq]; ring
-    linarith
-  have hp2log : (∑ n ∈ Ioc R ⌊x⌋₊, Λ n / (Real.sqrt n * Real.log n)) * Real.log x
+          gcongr
+          exact (Finset.sum_le_sum_of_subset_of_nonneg (Finset.Ioc_subset_Ioc (Nat.zero_le R) le_rfl)
+            fun _ _ _ => div_nonneg vonMangoldt_nonneg (Real.sqrt_nonneg _)).trans
+            (sum_vonMangoldt_div_sqrt_le hx1)
+  rw [le_div_iff₀ hlx, add_mul]
+  have hp1 : (∑ n ∈ Ioc 0 R, Λ n / (Real.sqrt n * Real.log n)) * Real.log x ≤ 8 * Real.sqrt x := by
+    have := mul_le_mul_of_nonneg_right hpart1 hlx.le
+    nlinarith [hsqR, hlog, hq, Real.sqrt_nonneg R, Real.rpow_nonneg hx0.le (4 : ℝ)⁻¹]
+  have hp2 : (∑ n ∈ Ioc R ⌊x⌋₊, Λ n / (Real.sqrt n * Real.log n)) * Real.log x
       ≤ 2 * ((2 * Real.log 4 + 16) * Real.sqrt x) := by
-    calc (∑ n ∈ Ioc R ⌊x⌋₊, Λ n / (Real.sqrt n * Real.log n)) * Real.log x
-        ≤ 2 / Real.log x * ((2 * Real.log 4 + 16) * Real.sqrt x) * Real.log x :=
-          mul_le_mul_of_nonneg_right hpart2 hlx.le
-      _ = 2 * ((2 * Real.log 4 + 16) * Real.sqrt x) := e2
-  have hfin : (∑ n ∈ Ioc 0 R, Λ n / (Real.sqrt n * Real.log n)
-      + ∑ n ∈ Ioc R ⌊x⌋₊, Λ n / (Real.sqrt n * Real.log n)) * Real.log x
-      = (∑ n ∈ Ioc 0 R, Λ n / (Real.sqrt n * Real.log n)) * Real.log x
-        + (∑ n ∈ Ioc R ⌊x⌋₊, Λ n / (Real.sqrt n * Real.log n)) * Real.log x := by ring
-  rw [hfin]
-  nlinarith [hp1log, hp2log]
+    calc _ ≤ 2 / Real.log x * ((2 * Real.log 4 + 16) * Real.sqrt x) * Real.log x :=
+            mul_le_mul_of_nonneg_right hpart2 hlx.le
+      _ = 2 * ((2 * Real.log 4 + 16) * Real.sqrt x) := by field_simp
+  linarith
 
 /-! ## [eq:cheb1], fourth bound: Σ_{n≤x} Λ(n)² ≪ x log x -/
 
@@ -492,7 +377,6 @@ theorem sum_vonMangoldt_sq_le {x : ℝ} (hx : 1 ≤ x) :
   calc (∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n) * Real.log x
       ≤ ((Real.log 4 + 4) * x) * Real.log x := mul_le_mul_of_nonneg_right h2 h3
     _ = (Real.log 4 + 4) * x * Real.log x := by ring
-
 
 /-! ## [eq:cheb2]: the two Mertens-type asymptotics
 
@@ -538,202 +422,116 @@ private lemma Msum_nonneg (t : ℝ) : 0 ≤ Msum t :=
 private lemma M2sum_nonneg (t : ℝ) : 0 ≤ M2sum t :=
   Finset.sum_nonneg fun n _ => div_nonneg (sq_nonneg _) (Nat.cast_nonneg n)
 
+/-- Shared Abel summation with `f = log` for any sequence `c` vanishing at `0`. -/
+private lemma abel_log (c : ℕ → ℝ) (hc0 : c 0 = 0) {x : ℝ} (_hx : 1 ≤ x) :
+    ∑ n ∈ Ioc 0 ⌊x⌋₊, Real.log n * c n
+      = Real.log x * ∑ n ∈ Ioc 0 ⌊x⌋₊, c n
+        - ∫ t in Set.Ioc 1 x, t⁻¹ * ∑ k ∈ Icc 0 ⌊t⌋₊, c k := by
+  have hf_diff : ∀ t ∈ Set.Icc (1 : ℝ) x, DifferentiableAt ℝ Real.log t := fun t ht =>
+    Real.differentiableAt_log (by nlinarith [ht.1])
+  have hf_int : IntegrableOn (deriv Real.log) (Set.Icc 1 x) := by
+    rw [Real.deriv_log']
+    refine ContinuousOn.integrableOn_Icc ?_
+    exact continuousOn_inv₀.mono fun t ht => by
+      simp only [Set.mem_compl_iff, Set.mem_singleton_iff]
+      nlinarith [ht.1]
+  have habel := sum_mul_eq_sub_integral_mul₀ c hc0 x hf_diff hf_int
+  have hL : ∑ k ∈ Icc 0 ⌊x⌋₊, Real.log k * c k
+      = ∑ n ∈ Ioc 0 ⌊x⌋₊, Real.log n * c n := by
+    rw [sum_Icc_eq_sum_Ioc (by simp [hc0]) ⌊x⌋₊]
+  have hR : ∑ k ∈ Icc 0 ⌊x⌋₊, c k = ∑ n ∈ Ioc 0 ⌊x⌋₊, c n := by
+    rw [sum_Icc_eq_sum_Ioc hc0 ⌊x⌋₊]
+  rw [hL, hR] at habel
+  rw [habel]
+  congr 1
+  refine setIntegral_congr_fun measurableSet_Ioc fun t _ => ?_
+  rw [Real.deriv_log]
+
 /-- Abel summation with f = log, c n = Λ n / n. -/
-private lemma abel_log_Msum {x : ℝ} (_hx : 1 ≤ x) :
+private lemma abel_log_Msum {x : ℝ} (hx : 1 ≤ x) :
     ∑ n ∈ Ioc 0 ⌊x⌋₊, Real.log n * (Λ n / n)
       = Real.log x * ∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n / n
-        - ∫ t in Set.Ioc 1 x, t⁻¹ * Msum t := by
-  have hf_diff : ∀ t ∈ Set.Icc (1 : ℝ) x, DifferentiableAt ℝ Real.log t := fun t ht =>
-    Real.differentiableAt_log (by nlinarith [ht.1])
-  have hf_int : IntegrableOn (deriv Real.log) (Set.Icc 1 x) := by
-    rw [Real.deriv_log']
-    refine ContinuousOn.integrableOn_Icc ?_
-    exact continuousOn_inv₀.mono fun t ht => by
-      simp only [Set.mem_compl_iff, Set.mem_singleton_iff]
-      nlinarith [ht.1]
-  have habel := sum_mul_eq_sub_integral_mul₀ (fun n => Λ n / n) (by simp) x hf_diff hf_int
-  have hL : ∑ k ∈ Icc 0 ⌊x⌋₊, Real.log k * ((fun n : ℕ => Λ n / n) k)
-      = ∑ n ∈ Ioc 0 ⌊x⌋₊, Real.log n * (Λ n / n) := by
-    rw [sum_Icc_eq_sum_Ioc (by simp) ⌊x⌋₊]
-  have hR : ∑ k ∈ Icc 0 ⌊x⌋₊, (fun n : ℕ => Λ n / n) k
-      = ∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n / n := by
-    rw [sum_Icc_eq_sum_Ioc (by simp) ⌊x⌋₊]
-  rw [hL, hR] at habel
-  rw [habel]
-  congr 1
-  refine setIntegral_congr_fun measurableSet_Ioc fun t _ => ?_
-  rw [Real.deriv_log]
-  rfl
+        - ∫ t in Set.Ioc 1 x, t⁻¹ * Msum t :=
+  abel_log (fun n => Λ n / n) (by simp) hx
 
 /-- Abel summation with f = log, c n = Λ n ^ 2 / n. -/
-private lemma abel_log_M2sum {x : ℝ} (_hx : 1 ≤ x) :
+private lemma abel_log_M2sum {x : ℝ} (hx : 1 ≤ x) :
     ∑ n ∈ Ioc 0 ⌊x⌋₊, Real.log n * (Λ n ^ 2 / n)
       = Real.log x * ∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n ^ 2 / n
-        - ∫ t in Set.Ioc 1 x, t⁻¹ * M2sum t := by
-  have hf_diff : ∀ t ∈ Set.Icc (1 : ℝ) x, DifferentiableAt ℝ Real.log t := fun t ht =>
-    Real.differentiableAt_log (by nlinarith [ht.1])
-  have hf_int : IntegrableOn (deriv Real.log) (Set.Icc 1 x) := by
-    rw [Real.deriv_log']
-    refine ContinuousOn.integrableOn_Icc ?_
-    exact continuousOn_inv₀.mono fun t ht => by
-      simp only [Set.mem_compl_iff, Set.mem_singleton_iff]
-      nlinarith [ht.1]
-  have habel := sum_mul_eq_sub_integral_mul₀ (fun n => Λ n ^ 2 / n) (by simp) x hf_diff hf_int
-  have hL : ∑ k ∈ Icc 0 ⌊x⌋₊, Real.log k * ((fun n : ℕ => Λ n ^ 2 / n) k)
-      = ∑ n ∈ Ioc 0 ⌊x⌋₊, Real.log n * (Λ n ^ 2 / n) := by
-    rw [sum_Icc_eq_sum_Ioc (by simp) ⌊x⌋₊]
-  have hR : ∑ k ∈ Icc 0 ⌊x⌋₊, (fun n : ℕ => Λ n ^ 2 / n) k
-      = ∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n ^ 2 / n := by
-    rw [sum_Icc_eq_sum_Ioc (by simp) ⌊x⌋₊]
-  rw [hL, hR] at habel
-  rw [habel]
-  congr 1
-  refine setIntegral_congr_fun measurableSet_Ioc fun t _ => ?_
-  rw [Real.deriv_log]
-  rfl
-
-private lemma integral_inv_Ioc {x : ℝ} (hx : 1 ≤ x) :
-    ∫ t in Set.Ioc 1 x, t⁻¹ = Real.log x := by
-  rw [← intervalIntegral.integral_of_le hx, integral_inv ?h]
-  · rw [div_one]
-  case h =>
-    rw [Set.uIcc_of_le hx]
-    intro h
-    rw [Set.mem_Icc] at h
-    linarith [h.1]
-
-private lemma integral_inv_mul_log {x : ℝ} (hx : 1 ≤ x) :
-    ∫ t in Set.Ioc 1 x, t⁻¹ * Real.log t = Real.log x ^ 2 / 2 := by
-  rw [← intervalIntegral.integral_of_le hx]
-  have hftc : ∀ t ∈ Set.uIcc (1 : ℝ) x,
-      HasDerivAt (fun t : ℝ => Real.log t ^ 2 / 2) (t⁻¹ * Real.log t) t := by
-    intro t ht
-    rw [Set.uIcc_of_le hx] at ht
-    have ht0 : t ≠ 0 := by nlinarith [ht.1]
-    have h := ((Real.hasDerivAt_log ht0).pow 2).div_const 2
-    have heq : t⁻¹ * Real.log t = ((2 : ℕ) : ℝ) * Real.log t ^ (2 - 1) * t⁻¹ / 2 := by
-      push_cast
-      ring
-    rw [heq]
-    exact h
-  have hint : IntervalIntegrable (fun t : ℝ => t⁻¹ * Real.log t) volume 1 x := by
-    apply ContinuousOn.intervalIntegrable
-    rw [Set.uIcc_of_le hx]
-    refine ContinuousOn.mul ?_ ?_
-    · exact continuousOn_inv₀.mono fun t ht => by
-        simp only [Set.mem_compl_iff, Set.mem_singleton_iff]
-        nlinarith [ht.1]
-    · exact fun t ht => (Real.continuousAt_log (by nlinarith [ht.1])).continuousWithinAt
-  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hftc hint]
-  simp [Real.log_one]
-
-private lemma integral_inv_mul_log_sq {x : ℝ} (hx : 1 ≤ x) :
-    ∫ t in Set.Ioc 1 x, t⁻¹ * Real.log t ^ 2 = Real.log x ^ 3 / 3 := by
-  rw [← intervalIntegral.integral_of_le hx]
-  have hlogcont : ContinuousOn Real.log (Set.Icc 1 x) := fun t ht =>
-    (Real.continuousAt_log (by nlinarith [ht.1])).continuousWithinAt
-  have hftc : ∀ t ∈ Set.uIcc (1 : ℝ) x,
-      HasDerivAt (fun t : ℝ => Real.log t ^ 3 / 3) (t⁻¹ * Real.log t ^ 2) t := by
-    intro t ht
-    rw [Set.uIcc_of_le hx] at ht
-    have ht0 : t ≠ 0 := by nlinarith [ht.1]
-    have h := ((Real.hasDerivAt_log ht0).pow 3).div_const 3
-    have heq : t⁻¹ * Real.log t ^ 2 = ((3 : ℕ) : ℝ) * Real.log t ^ (3 - 1) * t⁻¹ / 3 := by
-      push_cast
-      ring
-    rw [heq]
-    exact h
-  have hint : IntervalIntegrable (fun t : ℝ => t⁻¹ * Real.log t ^ 2) volume 1 x := by
-    apply ContinuousOn.intervalIntegrable
-    rw [Set.uIcc_of_le hx]
-    refine ContinuousOn.mul ?_ (hlogcont.pow 2)
-    exact continuousOn_inv₀.mono fun t ht => by
-      simp only [Set.mem_compl_iff, Set.mem_singleton_iff]
-      nlinarith [ht.1]
-  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hftc hint]
-  simp [Real.log_one]
+        - ∫ t in Set.Ioc 1 x, t⁻¹ * M2sum t :=
+  abel_log (fun n => Λ n ^ 2 / n) (by simp) hx
 
 /-- Integrability of t⁻¹·M on (1, x] for a monotone nonnegative M. -/
 private lemma integrableOn_inv_mul_mono {M : ℝ → ℝ} (hmono : Monotone M)
-    (hnn : ∀ t, 0 ≤ M t) {x : ℝ} (_hx : 1 ≤ x) :
+    (hnn : ∀ t, 0 ≤ M t) {x : ℝ} :
     IntegrableOn (fun t : ℝ => t⁻¹ * M t) (Set.Ioc 1 x) := by
-  refine Integrable.mono' (g := fun _ => M x)
-    (integrableOn_const (by simp)) ?_ ?_
-  · exact (measurable_inv.mul hmono.measurable).aestronglyMeasurable.restrict
-  · filter_upwards [ae_restrict_mem measurableSet_Ioc] with t ht
-    have ht1 : (1 : ℝ) < t := ht.1
-    have hti : t⁻¹ ≤ 1 := by
-      rw [inv_le_one_iff₀]
-      right; linarith
-    have h0 : (0 : ℝ) ≤ t⁻¹ := by positivity
-    rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg h0 (hnn t))]
-    calc t⁻¹ * M t ≤ 1 * M t := mul_le_mul_of_nonneg_right hti (hnn t)
-      _ = M t := one_mul _
-      _ ≤ M x := hmono ht.2
+  refine Integrable.mono' (g := fun _ => M x) (integrableOn_const (by simp))
+    (measurable_inv.mul hmono.measurable).aestronglyMeasurable.restrict ?_
+  filter_upwards [ae_restrict_mem measurableSet_Ioc] with t ht
+  have ht0 : (0 : ℝ) < t := by linarith [ht.1]
+  have hti : t⁻¹ ≤ 1 := inv_le_one_of_one_le₀ ht.1.le
+  rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg (by positivity) (hnn t))]
+  exact (mul_le_of_le_one_left (hnn t) hti).trans (hmono ht.2)
+
+/-- Generic Abel-log integral asymptotic: if `M` is monotone nonnegative and
+`|M t - a · (log t)^d| ≤ A · (log t)^e + B` on `(1, x]`, then
+`∫₁ˣ M(t)/t dt = a · (log x)^(d+1)/(d+1) + O(A · (log x)^(e+1)/(e+1) + B · log x)`. -/
+private lemma abel_log_asymptotic {M : ℝ → ℝ} (hmono : Monotone M) (hnn : ∀ t, 0 ≤ M t)
+    {x : ℝ} (hx : 1 ≤ x) (d : ℕ) (a : ℝ) (e : ℕ) (A B : ℝ)
+    (hM : ∀ t ∈ Set.Ioc (1 : ℝ) x, |M t - a * Real.log t ^ d| ≤ A * Real.log t ^ e + B) :
+    |(∫ t in Set.Ioc 1 x, t⁻¹ * M t) - a * (Real.log x ^ (d + 1) / (d + 1 : ℝ))|
+      ≤ A * (Real.log x ^ (e + 1) / (e + 1 : ℝ)) + B * Real.log x := by
+  have hint_M : IntegrableOn (fun t : ℝ => t⁻¹ * M t) (Set.Ioc 1 x) :=
+    integrableOn_inv_mul_mono hmono hnn
+  have hint_main : IntegrableOn (fun t : ℝ => a * (t⁻¹ * Real.log t ^ d)) (Set.Ioc 1 x) :=
+    (integrableOn_inv_mul_log_pow d).const_mul a
+  have hint_err : IntegrableOn (fun t : ℝ => A * (t⁻¹ * Real.log t ^ e) + B * (t⁻¹ * Real.log t ^ 0))
+      (Set.Ioc 1 x) :=
+    ((integrableOn_inv_mul_log_pow e).const_mul A).add ((integrableOn_inv_mul_log_pow 0).const_mul B)
+  have hsub : (∫ t in Set.Ioc 1 x, t⁻¹ * M t) - a * (Real.log x ^ (d + 1) / (d + 1 : ℝ))
+      = ∫ t in Set.Ioc 1 x, t⁻¹ * (M t - a * Real.log t ^ d) := by
+    rw [← integral_inv_mul_log_pow d hx, ← MeasureTheory.integral_const_mul,
+      ← MeasureTheory.integral_sub hint_M hint_main]
+    exact setIntegral_congr_fun measurableSet_Ioc fun t _ => by ring
+  rw [hsub]
+  have hb : ∀ᵐ t ∂(volume.restrict (Set.Ioc 1 x)),
+      ‖t⁻¹ * (M t - a * Real.log t ^ d)‖ ≤ A * (t⁻¹ * Real.log t ^ e) + B * (t⁻¹ * Real.log t ^ 0) := by
+    filter_upwards [ae_restrict_mem measurableSet_Ioc] with t ht
+    have ht0 : (0 : ℝ) < t := by linarith [ht.1]
+    have hti : (0 : ℝ) ≤ t⁻¹ := by positivity
+    rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg hti, pow_zero, mul_one]
+    calc t⁻¹ * |M t - a * Real.log t ^ d| ≤ t⁻¹ * (A * Real.log t ^ e + B) :=
+          mul_le_mul_of_nonneg_left (hM t ht) hti
+      _ = A * (t⁻¹ * Real.log t ^ e) + B * t⁻¹ := by ring
+  calc |∫ t in Set.Ioc 1 x, t⁻¹ * (M t - a * Real.log t ^ d)|
+      ≤ ∫ t in Set.Ioc 1 x, (A * (t⁻¹ * Real.log t ^ e) + B * (t⁻¹ * Real.log t ^ 0)) := by
+        rw [← Real.norm_eq_abs]; exact norm_integral_le_of_norm_le hint_err hb
+    _ = A * (Real.log x ^ (e + 1) / (e + 1 : ℝ)) + B * Real.log x := by
+        rw [MeasureTheory.integral_add ((integrableOn_inv_mul_log_pow e).const_mul A)
+          ((integrableOn_inv_mul_log_pow 0).const_mul B),
+          MeasureTheory.integral_const_mul, MeasureTheory.integral_const_mul,
+          integral_inv_mul_log_pow e hx, integral_inv_mul_log_pow 0 hx]
+        norm_num
 
 /-- Partial summation step: Σ_{n≤x} log n · Λ(n)/n = (log x)²/2 + O(log x). -/
 private lemma sum_log_mul_vonMangoldt_div_bound {x : ℝ} (hx : 1 ≤ x) :
     |(∑ n ∈ Ioc 0 ⌊x⌋₊, Real.log n * (Λ n / n)) - Real.log x ^ 2 / 2|
       ≤ 2 * (Real.log 4 + 4) * Real.log x := by
-  set K : ℝ := Real.log 4 + 4 with hK
-  have hKpos : (0 : ℝ) < K := by rw [hK]; positivity
-  have hlx : (0 : ℝ) ≤ Real.log x := Real.log_nonneg hx
-  have hMert : ∀ t : ℝ, 1 ≤ t → |Msum t - Real.log t| ≤ K := fun t ht => by
-    rw [Msum_eq_Ioc]
-    exact mertensFirst ht
-  have habel := abel_log_Msum hx
-  have hint_log : IntegrableOn (fun t : ℝ => t⁻¹ * Real.log t) (Set.Ioc 1 x) := by
-    refine (ContinuousOn.integrableOn_Icc ?_).mono_set Set.Ioc_subset_Icc_self
-    refine ContinuousOn.mul ?_ ?_
-    · exact continuousOn_inv₀.mono fun t ht => by
-        simp only [Set.mem_compl_iff, Set.mem_singleton_iff]
-        nlinarith [ht.1]
-    · exact fun t ht => (Real.continuousAt_log (by nlinarith [ht.1])).continuousWithinAt
-  have hint_M : IntegrableOn (fun t : ℝ => t⁻¹ * Msum t) (Set.Ioc 1 x) :=
-    integrableOn_inv_mul_mono Msum_mono Msum_nonneg hx
-  have hint_inv : IntegrableOn (fun t : ℝ => t⁻¹) (Set.Ioc 1 x) := by
-    refine (ContinuousOn.integrableOn_Icc ?_).mono_set Set.Ioc_subset_Icc_self
-    exact continuousOn_inv₀.mono fun t ht => by
-      simp only [Set.mem_compl_iff, Set.mem_singleton_iff]
-      nlinarith [ht.1]
-  have hint_diff : IntegrableOn (fun t : ℝ => t⁻¹ * (Msum t - Real.log t)) (Set.Ioc 1 x) :=
-    ((hint_M.sub hint_log).congr_fun
-      (fun t _ => by simp only [Pi.sub_apply]; ring) measurableSet_Ioc)
-  have hsplit : ∫ t in Set.Ioc 1 x, t⁻¹ * Msum t
-      = (∫ t in Set.Ioc 1 x, t⁻¹ * Real.log t)
-        + ∫ t in Set.Ioc 1 x, t⁻¹ * (Msum t - Real.log t) := by
-    rw [← MeasureTheory.integral_add hint_log hint_diff]
-    exact setIntegral_congr_fun measurableSet_Ioc fun t _ => by ring
-  have hE : |∫ t in Set.Ioc 1 x, t⁻¹ * (Msum t - Real.log t)| ≤ K * Real.log x := by
-    have hb : ∀ᵐ t ∂(volume.restrict (Set.Ioc 1 x)),
-        ‖t⁻¹ * (Msum t - Real.log t)‖ ≤ K * t⁻¹ := by
-      filter_upwards [ae_restrict_mem measurableSet_Ioc] with t ht
-      have ht1 : (1 : ℝ) ≤ t := ht.1.le
-      have ht0 : (0 : ℝ) < t := lt_of_lt_of_le one_pos ht1
-      rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (by positivity : (0 : ℝ) ≤ t⁻¹),
-        mul_comm K t⁻¹]
-      exact mul_le_mul_of_nonneg_left (hMert t ht1) (by positivity)
-    calc |∫ t in Set.Ioc 1 x, t⁻¹ * (Msum t - Real.log t)|
-        ≤ ∫ t in Set.Ioc 1 x, K * t⁻¹ := by
-          rw [← Real.norm_eq_abs]
-          exact norm_integral_le_of_norm_le (hint_inv.const_mul K) hb
-      _ = K * ∫ t in Set.Ioc 1 x, t⁻¹ := MeasureTheory.integral_const_mul K _
-      _ = K * Real.log x := by rw [integral_inv_Ioc hx]
-  have hMx : |(∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n / n) - Real.log x| ≤ K := mertensFirst hx
-  rw [habel, hsplit, integral_inv_mul_log hx]
-  have harr : Real.log x * (∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n / n)
-        - (Real.log x ^ 2 / 2 + ∫ t in Set.Ioc 1 x, t⁻¹ * (Msum t - Real.log t))
-        - Real.log x ^ 2 / 2
-      = Real.log x * ((∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n / n) - Real.log x)
-        - ∫ t in Set.Ioc 1 x, t⁻¹ * (Msum t - Real.log t) := by ring
-  rw [harr]
+  set K : ℝ := Real.log 4 + 4
+  have hlx : 0 ≤ Real.log x := Real.log_nonneg hx
+  have hE : |(∫ t in Set.Ioc 1 x, t⁻¹ * Msum t) - Real.log x ^ 2 / 2| ≤ K * Real.log x := by
+    have h := abel_log_asymptotic Msum_mono Msum_nonneg hx 1 1 0 0 K fun t ht => by
+      simpa [Msum_eq_Ioc] using mertensFirst ht.1.le
+    convert h using 2 <;> norm_num
   have h1 : |Real.log x * ((∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n / n) - Real.log x)| ≤ Real.log x * K := by
     rw [abs_mul, abs_of_nonneg hlx]
-    exact mul_le_mul_of_nonneg_left hMx hlx
-  calc |Real.log x * ((∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n / n) - Real.log x)
-        - ∫ t in Set.Ioc 1 x, t⁻¹ * (Msum t - Real.log t)|
-      ≤ |Real.log x * ((∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n / n) - Real.log x)|
-        + |∫ t in Set.Ioc 1 x, t⁻¹ * (Msum t - Real.log t)| := abs_sub _ _
+    exact mul_le_mul_of_nonneg_left (mertensFirst hx) hlx
+  rw [abel_log_Msum hx,
+    show Real.log x * (∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n / n) - (∫ t in Set.Ioc 1 x, t⁻¹ * Msum t) - Real.log x ^ 2 / 2
+      = Real.log x * ((∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n / n) - Real.log x)
+        - ((∫ t in Set.Ioc 1 x, t⁻¹ * Msum t) - Real.log x ^ 2 / 2) by ring]
+  calc _ ≤ |Real.log x * ((∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n / n) - Real.log x)|
+          + |(∫ t in Set.Ioc 1 x, t⁻¹ * Msum t) - Real.log x ^ 2 / 2| := abs_sub _ _
     _ ≤ Real.log x * K + K * Real.log x := add_le_add h1 hE
     _ = 2 * K * Real.log x := by ring
 
@@ -988,12 +786,6 @@ lemma defect_bounded_explicit : ∀ x : ℝ,
   have h2 := sum_k_mul_half_pow_le ⌊Real.log x / Real.log 2⌋₊
   nlinarith [h2, hBnn, hB3]
 
-/-- The defect sum is bounded by an absolute constant (from the explicit bound). -/
-private lemma defect_bounded :
-    ∃ C : ℝ, 0 < C ∧ ∀ x : ℝ,
-      ∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n * (Real.log n - Λ n) / n ≤ C :=
-  ⟨1537, by norm_num, defect_bounded_explicit⟩
-
 /-- [eq:cheb2].1 with the constant explicit: C2a = 2(log 4 + 4) + 1537/log 2 (≤ 2230). -/
 theorem sum_vonMangoldt_sq_div_eq_explicit : ∀ x : ℝ, 2 ≤ x →
     |(∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n ^ 2 / n) - Real.log x ^ 2 / 2|
@@ -1048,136 +840,40 @@ theorem sum_vonMangoldt_sq_div_mul_log_sub_eq_explicit : ∀ x : ℝ, 2 ≤ x �
     |(∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n ^ 2 / n * (Real.log x - Real.log n)) -
         Real.log x ^ 3 / 6|
       ≤ ((2 * (Real.log 4 + 4) + 1537 / Real.log 2) / 2 + 1 / Real.log 2) * Real.log x ^ 2 := by
-  set C2 : ℝ := 2 * (Real.log 4 + 4) + 1537 / Real.log 2 with hC2def
+  set C2 : ℝ := 2 * (Real.log 4 + 4) + 1537 / Real.log 2
   have hlog2pos : (0 : ℝ) < Real.log 2 := Real.log_pos one_lt_two
-  have hC2 : ∀ y : ℝ, 2 ≤ y → |(∑ n ∈ Ioc 0 ⌊y⌋₊, Λ n ^ 2 / n) - Real.log y ^ 2 / 2|
-      ≤ C2 * Real.log y := by
-    intro y hy
-    rw [hC2def]
-    exact sum_vonMangoldt_sq_div_eq_explicit y hy
-  have hC20 : (0:ℝ) < C2 := by
-    rw [hC2def]
-    have h4 : (0:ℝ) ≤ Real.log 4 := Real.log_nonneg (by norm_num)
-    positivity
+  have hC20 : (0 : ℝ) < C2 := by have : 0 ≤ Real.log 4 := Real.log_nonneg (by norm_num); positivity
   intro x hx
-  show _ ≤ (C2 / 2 + 1 / Real.log 2) * Real.log x ^ 2
   have hx1 : (1 : ℝ) ≤ x := by linarith
   have hlx : (0 : ℝ) < Real.log x := Real.log_pos (by linarith)
-  -- the target sum equals ∫ t⁻¹ M2sum t
-  have habel := abel_log_M2sum hx1
   have hident : ∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n ^ 2 / n * (Real.log x - Real.log n)
       = ∫ t in Set.Ioc 1 x, t⁻¹ * M2sum t := by
     have e1 : ∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n ^ 2 / n * (Real.log x - Real.log n)
-        = Real.log x * (∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n ^ 2 / n)
-          - ∑ n ∈ Ioc 0 ⌊x⌋₊, Real.log n * (Λ n ^ 2 / n) := by
+        = Real.log x * (∑ n ∈ Ioc 0 ⌊x⌋₊, Λ n ^ 2 / n) - ∑ n ∈ Ioc 0 ⌊x⌋₊, Real.log n * (Λ n ^ 2 / n) := by
       rw [Finset.mul_sum, ← Finset.sum_sub_distrib]
-      exact Finset.sum_congr rfl fun n _ => by ring
-    rw [e1, habel]
-    ring
+      exact Finset.sum_congr rfl fun _ _ => by ring
+    linarith [abel_log_M2sum hx1, e1]
   rw [hident]
-  -- pointwise bound for the error density on (1, x]
-  have hM2b : ∀ t ∈ Set.Ioc (1 : ℝ) x,
-      |M2sum t - Real.log t ^ 2 / 2| ≤ C2 * Real.log t + 1 := by
-    intro t ht
-    have hlt0 : (0 : ℝ) ≤ Real.log t := Real.log_nonneg ht.1.le
+  have hE := abel_log_asymptotic M2sum_mono M2sum_nonneg hx1 2 (1 / 2) 1 C2 1 fun t ht => by
+    have hlt0 : 0 ≤ Real.log t := Real.log_nonneg ht.1.le
     rcases le_or_gt 2 t with h2 | h2
-    · have h := hC2 t h2
-      rw [M2sum_eq_Ioc]
-      have hC2log : (0 : ℝ) ≤ C2 * Real.log t := mul_nonneg hC20.le hlt0
-      calc |(∑ n ∈ Ioc 0 ⌊t⌋₊, Λ n ^ 2 / n) - Real.log t ^ 2 / 2| ≤ C2 * Real.log t := h
-        _ ≤ C2 * Real.log t + 1 := by linarith
-    · have ht1 : (1 : ℝ) < t := ht.1
-      have hfl : ⌊t⌋₊ = 1 := by
-        rw [Nat.floor_eq_iff (by linarith : (0 : ℝ) ≤ t)]
-        constructor
-        · exact_mod_cast ht1.le
-        · exact_mod_cast (by linarith : t < 1 + 1)
+    · rw [M2sum_eq_Ioc, show (1 / 2 : ℝ) * Real.log t ^ 2 = Real.log t ^ 2 / 2 by ring, pow_one]
+      linarith [sum_vonMangoldt_sq_div_eq_explicit t h2]
+    · have hfl : ⌊t⌋₊ = 1 := (Nat.floor_eq_iff (by linarith [ht.1])).mpr ⟨by exact_mod_cast ht.1.le, by exact_mod_cast (by linarith : t < 1 + 1)⟩
       have hM20 : M2sum t = 0 := by
-        rw [M2sum_eq_Ioc, hfl]
-        rw [show Finset.Ioc 0 1 = {1} from rfl]
-        simp [vonMangoldt_apply_one]
-      rw [hM20, zero_sub, abs_neg, abs_of_nonneg (by positivity)]
-      have hlt2 : Real.log t ≤ Real.log 2 := Real.log_le_log (by linarith) h2.le
-      have hl21 : Real.log 2 < 1 := by nlinarith [Real.log_two_lt_d9]
-      nlinarith [mul_nonneg hC20.le hlt0]
-  -- integrabilities
-  have hcont_logsq : IntegrableOn (fun t : ℝ => t⁻¹ * (Real.log t ^ 2 / 2)) (Set.Ioc 1 x) := by
-    refine (ContinuousOn.integrableOn_Icc ?_).mono_set Set.Ioc_subset_Icc_self
-    have hlogcont : ContinuousOn Real.log (Set.Icc 1 x) := fun t ht =>
-      (Real.continuousAt_log (by nlinarith [ht.1])).continuousWithinAt
-    refine ContinuousOn.mul ?_ ((hlogcont.pow 2).div_const 2)
-    exact continuousOn_inv₀.mono fun t ht => by
-      simp only [Set.mem_compl_iff, Set.mem_singleton_iff]
-      nlinarith [ht.1]
-  have hint_M2 : IntegrableOn (fun t : ℝ => t⁻¹ * M2sum t) (Set.Ioc 1 x) :=
-    integrableOn_inv_mul_mono M2sum_mono M2sum_nonneg hx1
-  have hint_diff : IntegrableOn
-      (fun t : ℝ => t⁻¹ * (M2sum t - Real.log t ^ 2 / 2)) (Set.Ioc 1 x) :=
-    ((hint_M2.sub hcont_logsq).congr_fun
-      (fun t _ => by simp only [Pi.sub_apply]; ring) measurableSet_Ioc)
-  have hsplit : ∫ t in Set.Ioc 1 x, t⁻¹ * M2sum t
-      = (∫ t in Set.Ioc 1 x, t⁻¹ * (Real.log t ^ 2 / 2))
-        + ∫ t in Set.Ioc 1 x, t⁻¹ * (M2sum t - Real.log t ^ 2 / 2) := by
-    rw [← MeasureTheory.integral_add hcont_logsq hint_diff]
-    exact setIntegral_congr_fun measurableSet_Ioc fun t _ => by ring
-  have hval : ∫ t in Set.Ioc 1 x, t⁻¹ * (Real.log t ^ 2 / 2) = Real.log x ^ 3 / 6 := by
-    have e : ∫ t in Set.Ioc 1 x, t⁻¹ * (Real.log t ^ 2 / 2)
-        = ∫ t in Set.Ioc 1 x, (t⁻¹ * Real.log t ^ 2) * (1 / 2) :=
-      setIntegral_congr_fun measurableSet_Ioc fun t _ => by ring
-    rw [e, MeasureTheory.integral_mul_const, integral_inv_mul_log_sq hx1]
-    ring
-  -- error bound
-  have hint_invlog : IntegrableOn (fun t : ℝ => t⁻¹ * Real.log t) (Set.Ioc 1 x) := by
-    refine (ContinuousOn.integrableOn_Icc ?_).mono_set Set.Ioc_subset_Icc_self
-    refine ContinuousOn.mul ?_ ?_
-    · exact continuousOn_inv₀.mono fun t ht => by
-        simp only [Set.mem_compl_iff, Set.mem_singleton_iff]
-        nlinarith [ht.1]
-    · exact fun t ht => (Real.continuousAt_log (by nlinarith [ht.1])).continuousWithinAt
-  have hint_inv : IntegrableOn (fun t : ℝ => t⁻¹) (Set.Ioc 1 x) := by
-    refine (ContinuousOn.integrableOn_Icc ?_).mono_set Set.Ioc_subset_Icc_self
-    exact continuousOn_inv₀.mono fun t ht => by
-      simp only [Set.mem_compl_iff, Set.mem_singleton_iff]
-      nlinarith [ht.1]
-  have hE : |∫ t in Set.Ioc 1 x, t⁻¹ * (M2sum t - Real.log t ^ 2 / 2)|
+        rw [M2sum_eq_Ioc, hfl, show Finset.Ioc 0 1 = {1} from rfl]; simp [vonMangoldt_apply_one]
+      rw [hM20, zero_sub, abs_neg, abs_of_nonneg (by positivity), pow_one]
+      have hlt2 : Real.log t ≤ Real.log 2 := Real.log_le_log (by linarith [ht.1]) h2.le
+      nlinarith [Real.log_two_lt_d9, mul_nonneg hC20.le hlt0]
+  have hlogx2 : Real.log x ≤ Real.log x ^ 2 / Real.log 2 :=
+    (le_div_iff₀ hlog2pos).mpr (by nlinarith [Real.log_le_log two_pos hx, hlx])
+  have hE' : |(∫ t in Set.Ioc 1 x, t⁻¹ * M2sum t) - Real.log x ^ 3 / 6|
       ≤ C2 * (Real.log x ^ 2 / 2) + Real.log x := by
-    have hg_int : IntegrableOn (fun t : ℝ => C2 * (t⁻¹ * Real.log t) + t⁻¹) (Set.Ioc 1 x) :=
-      (hint_invlog.const_mul C2).add hint_inv
-    have hb : ∀ᵐ t ∂(volume.restrict (Set.Ioc 1 x)),
-        ‖t⁻¹ * (M2sum t - Real.log t ^ 2 / 2)‖ ≤ C2 * (t⁻¹ * Real.log t) + t⁻¹ := by
-      filter_upwards [ae_restrict_mem measurableSet_Ioc] with t ht
-      have ht1 : (1 : ℝ) ≤ t := ht.1.le
-      have ht0 : (0 : ℝ) < t := lt_of_lt_of_le one_pos ht1
-      have hti : (0 : ℝ) ≤ t⁻¹ := by positivity
-      rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg hti]
-      calc t⁻¹ * |M2sum t - Real.log t ^ 2 / 2| ≤ t⁻¹ * (C2 * Real.log t + 1) :=
-            mul_le_mul_of_nonneg_left (hM2b t ht) hti
-        _ = C2 * (t⁻¹ * Real.log t) + t⁻¹ := by ring
-    calc |∫ t in Set.Ioc 1 x, t⁻¹ * (M2sum t - Real.log t ^ 2 / 2)|
-        ≤ ∫ t in Set.Ioc 1 x, (C2 * (t⁻¹ * Real.log t) + t⁻¹) := by
-          rw [← Real.norm_eq_abs]
-          exact norm_integral_le_of_norm_le hg_int hb
-      _ = C2 * (∫ t in Set.Ioc 1 x, t⁻¹ * Real.log t) + ∫ t in Set.Ioc 1 x, t⁻¹ := by
-          rw [MeasureTheory.integral_add (hint_invlog.const_mul C2) hint_inv,
-            MeasureTheory.integral_const_mul]
-      _ = C2 * (Real.log x ^ 2 / 2) + Real.log x := by
-          rw [integral_inv_mul_log hx1, integral_inv_Ioc hx1]
-  -- assemble
-  rw [hsplit, hval]
-  have harr : Real.log x ^ 3 / 6
-        + (∫ t in Set.Ioc 1 x, t⁻¹ * (M2sum t - Real.log t ^ 2 / 2))
-        - Real.log x ^ 3 / 6
-      = ∫ t in Set.Ioc 1 x, t⁻¹ * (M2sum t - Real.log t ^ 2 / 2) := by ring
-  rw [harr]
-  have hlogx2 : Real.log x ≤ Real.log x ^ 2 / Real.log 2 := by
-    rw [le_div_iff₀ hlog2pos]
-    have : Real.log 2 ≤ Real.log x := Real.log_le_log two_pos hx
-    nlinarith [hlx]
-  calc |∫ t in Set.Ioc 1 x, t⁻¹ * (M2sum t - Real.log t ^ 2 / 2)|
-      ≤ C2 * (Real.log x ^ 2 / 2) + Real.log x := hE
+    convert hE using 2 <;> ring
+  calc |(∫ t in Set.Ioc 1 x, t⁻¹ * M2sum t) - Real.log x ^ 3 / 6|
+      ≤ C2 * (Real.log x ^ 2 / 2) + Real.log x := hE'
     _ ≤ C2 * (Real.log x ^ 2 / 2) + Real.log x ^ 2 / Real.log 2 := by linarith
-    _ = (C2 / 2 + 1 / Real.log 2) * Real.log x ^ 2 := by
-        field_simp
+    _ = (C2 / 2 + 1 / Real.log 2) * Real.log x ^ 2 := by field_simp
 
 /-- [eq:cheb2].2: Σ_{n≤x} (Λ(n)²/n)(log x − log n) = (log x)³/6 + O((log x)²).
 Paper [lem:cheb]: "The second formula is ∫₁ˣ (Σ_{n≤t} Λ(n)²/n) dt/t."  (From the explicit-constant version.) -/

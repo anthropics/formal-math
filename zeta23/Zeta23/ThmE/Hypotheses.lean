@@ -27,6 +27,7 @@ for an ABSTRACT `ZeroConfig`; only `Zeta23/ThmE/Statement.lean` mentions Mathlib
 this file only states the inputs.
 -/
 import Zeta23.Hypotheses
+import Zeta23.PrimeSideTemp
 import Mathlib.NumberTheory.DirichletCharacter.Basic
 
 open scoped BigOperators ArithmeticFunction ComplexConjugate
@@ -93,21 +94,9 @@ structure RiemannVonMangoldtChi (q : ℕ) (Z : ZeroConfig) : Prop where
   local_count : ∃ A₀ : ℝ, 1 ≤ A₀ ∧ ∀ t : ℝ, (Z.N t (t + 1) : ℝ) ≤ A₀ * Real.log (|t| + 3)
 
 /-- **H-Γ(χ)**: "μ_χ = (1/2π)log(q|τ|/2π) + O(τ⁻²) satisfies (eq:mufacts)–(eq:muints) with ℓ₁ replaced
-by ℓ_{1,χ}" ([thm:E] proof (iii)) — the nine fields of `Zeta23.GammaFacts` for `muq κ q` and `ell1q q`. -/
-structure GammaFactsChi (κ q : ℕ) : Prop where
-  even : ∀ τ : ℝ, muq κ q (-τ) = muq κ q τ
-  smooth : ContDiff ℝ ⊤ (muq κ q)
-  monotoneOn : MonotoneOn (muq κ q) (Ici 0)
-  mu_zero_le : ∀ τ : ℝ, muq κ q 0 ≤ muq κ q τ
-  neg_one_lt_mu_zero : -1 < muq κ q 0
-  stirling : ∃ C : ℝ, ∀ τ : ℝ, 1 ≤ |τ| →
-    |muq κ q τ - (1 / (2 * Real.pi)) * Real.log (q * |τ| / (2 * Real.pi))| ≤ C / τ ^ 2
-  deriv_bound : ∃ C : ℝ, ∀ τ : ℝ, 1 ≤ |τ| → |deriv (muq κ q) τ| ≤ C / |τ|
-  int_mu : ∃ C T₀ : ℝ, ∀ T : ℝ, T₀ ≤ T →
-    |(∫ τ in T..(2 * T), muq κ q τ) - T * ell1q q T / (2 * Real.pi)| ≤ C / T
-  int_mu_sq : ∃ C T₀ : ℝ, ∀ T : ℝ, T₀ ≤ T →
-    |(∫ τ in T..(2 * T), muq κ q τ ^ 2) - T * ell1q q T ^ 2 / (4 * Real.pi ^ 2)|
-      ≤ C * (T * ell1q q T ^ 2 / (4 * Real.pi ^ 2)) / l T ^ 2
+by ℓ_{1,χ}" ([thm:E] proof (iii)) — `GammaFactsFor` specialized to `muq κ q` and `ell1q q`. -/
+abbrev GammaFactsChi (κ q : ℕ) : Prop :=
+  GammaFactsFor (muq κ q) (fun τ => q * |τ| / (2 * Real.pi)) (ell1q q)
 
 /-- **The Chebyshev–Mertens bounds for the coefficients Λ(n)χ(n)** ([thm:E] proof (iii): "|Λ(n)χ(n)| =
 Λ(n)·1_{(n,q)=1}, so Lemma lem:cheb holds for these coefficients with O_q(·) errors (finitely many
@@ -217,12 +206,6 @@ structure GammaFactsChiBounded (κ q : ℕ) (C : ℝ) : Prop where
     |(∫ τ in T..(2 * T), muq κ q τ ^ 2) - T * ell1q q T ^ 2 / (4 * Real.pi ^ 2)|
       ≤ C * (T * ell1q q T ^ 2 / (4 * Real.pi ^ 2)) / l T ^ 2
 
-/-- forgetting the uniformity. -/
-lemma GammaFactsChiBounded.toGammaFactsChi {κ q : ℕ} {C : ℝ}
-    (h : GammaFactsChiBounded κ q C) : GammaFactsChi κ q :=
-  ⟨h.even, h.smooth, h.monotoneOn, h.mu_zero_le, h.neg_one_lt_mu_zero,
-    ⟨C, h.stirling⟩, ⟨C, h.deriv_bound⟩, ⟨C, C, h.int_mu⟩, ⟨C, C, h.int_mu_sq⟩⟩
-
 /-- `ChebyshevMertensCoprime` with both constants bounded by `B`. -/
 structure ChebyshevMertensCoprimeBounded (q : ℕ) (B : ℝ) : Prop where
   cheb2a : ∀ x : ℝ, 2 ≤ x →
@@ -232,10 +215,37 @@ structure ChebyshevMertensCoprimeBounded (q : ℕ) (B : ℝ) : Prop where
     |∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => Nat.Coprime n q),
         Λ n ^ 2 / n * (Real.log x - Real.log n) - Real.log x ^ 3 / 6| ≤ B * Real.log x ^ 2
 
-/-- forgetting the uniformity. -/
-lemma ChebyshevMertensCoprimeBounded.toChebyshevMertensCoprime {q : ℕ} {B : ℝ}
-    (h : ChebyshevMertensCoprimeBounded q B) : ChebyshevMertensCoprime q :=
-  ⟨⟨B, h.cheb2a⟩, ⟨B, h.cheb2b⟩⟩
+section TracesChiDefs
+variable (P : Params) (κ q : ℕ) (c : ℕ → ℂ)
+
+/-- `λ_{1,χ} := L/ℓ_{1,χ}`  ([thm:E] proof (iii): "λ₁ = L/ℓ_{1,χ} → λ as q is fixed"). -/
+def lam1q (T : ℝ) : ℝ := P.L T / ell1q q T
+
+/-- G_{kl} for L(s,χ) via the PRIME side: `∫ φ̂(τ−τ_k) φ̂(τ−τ_l) ν_{X,χ}(τ) dτ`. -/
+def GentryChi (T : ℝ) (k l : ℤ) : ℝ :=
+  ∫ τ : ℝ, P.phiHatR T (τ - P.tau T k) * P.phiHatR T (τ - P.tau T l) * nuXc κ q c (P.X T) τ
+
+/-- tr G̃ for L(s,χ) (prime side). -/
+def trGtildeChi (T : ℝ) : ℝ := (P.L T)⁻¹ * ∑ k : Fin (P.d T), GentryChi P κ q c T k k
+
+/-- tr G̃² for L(s,χ) (prime side). -/
+def trGtildeSqChi (T : ℝ) : ℝ :=
+  (P.L T)⁻¹ ^ 2 * ∑ k : Fin (P.d T), ∑ l : Fin (P.d T), GentryChi P κ q c T k l ^ 2
+
+/-- The main term of [eq:tr2] for L(s,χ): `(TL/2π)(ℓ_{1,χ}² + L²/3)`. -/
+def mainTr2Chi (T : ℝ) : ℝ :=
+  T * P.L T / (2 * Real.pi) * (ell1q q T ^ 2 + P.L T ^ 2 / 3)
+
+/-- `[thm:traces]` for `L(s,χ)` as an instance of `Zeta23.TracesBoundsG`. -/
+abbrev TracesBoundsChi (aT trG trG2 Ncnt : ℝ → ℝ) : Prop :=
+  TracesBoundsG P P.calE aT trG trG2 (mainTr2Chi P q) (ell1q q) Ncnt
+
+/-- The Theorem E traces hypothesis at a zero configuration Z. -/
+def ThmTracesHypChi (Z : ZeroConfig) : Prop :=
+  TracesBoundsChi P q P.a (trGtildeChi P κ q c) (trGtildeSqChi P κ q c)
+    (fun T => (Z.N T (2 * T) : ℝ))
+
+end TracesChiDefs
 
 end ThmE
 end Zeta23

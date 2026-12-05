@@ -22,9 +22,6 @@ hφsupp : tsupport (P.phi T) ⊆ Icc (−L/2) (L/2), hL : 0 < P.L T.
 -/
 import Zeta23.XiPrime.ExplicitFormula
 import Zeta23.Hypotheses.GzGp
-import Zeta23.ExplicitFormula.Bridge
-import Zeta23.GammaFacts.Complete
-import Zeta23.WeilEF.VerticalLine
 
 open scoped ComplexConjugate FourierTransform
 open Complex MeasureTheory Set Filter Topology
@@ -227,14 +224,6 @@ theorem tau_mem (hL : 0 < P.L T) (hT : 0 < T) (k : Fin (P.d T)) :
   constructor
   · nlinarith [mul_nonneg hk0 hh.le]
   · linarith
-
-/-- T ≤ τ⋆_{kl} ≤ 2T. -/
-theorem tauStar_mem (hL : 0 < P.L T) (hT : 0 < T) (k l : Fin (P.d T)) :
-    T ≤ P.tauStar T k l ∧ P.tauStar T k l ≤ 2 * T := by
-  obtain ⟨h1, h2⟩ := tau_mem P T hL hT k
-  obtain ⟨h3, h4⟩ := tau_mem P T hL hT l
-  unfold Params.tauStar
-  constructor <;> linarith
 
 end Pair
 

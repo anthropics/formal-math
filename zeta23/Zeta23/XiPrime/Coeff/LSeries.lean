@@ -234,19 +234,6 @@ lemma summable_norm_xiCoeffJ_gen (hσ₀ : 1 < σ₀) {Λs : ℂ} (hΛ : R0sig �
   exact summable_of_sum_range_le hf fun n =>
     (sum_range_le_sum_Ioc hf hf0 n).trans (sum_norm_xiCoeffJ_rpow_le_gen hσ₀ hΛ n)
 
-/-- **(C2) on any line σ₀ > 1.** -/
-theorem norm_xiCoeffJ_tsum_le_of_gt_one (σ₀ : ℝ) (hσ₀ : 1 < σ₀) :
-    ∃ R₀ C : ℝ, 0 < R₀ ∧ ∀ Λs : ℂ, R₀ ≤ ‖Λs‖ →
-      Summable (fun N : ℕ => ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-σ₀)) ∧
-      ∑' N, ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-σ₀) ≤ C / ‖Λs‖ := by
-  refine ⟨R0sig σ₀, (4 / (σ₀ - 1)) * Asig (sigAux σ₀), R0sig_pos σ₀, fun Λs hΛ => ?_⟩
-  have hf : ∀ N, 0 ≤ ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-σ₀) := norm_xiCoeffJ_rpow_nonneg Λs σ₀
-  have hf0 : ‖xiCoeffJ Λs 0‖ * ((0:ℕ) : ℝ) ^ (-σ₀) = 0 := by simp
-  have hbound : ∀ n, ∑ i ∈ range n, ‖xiCoeffJ Λs i‖ * (i : ℝ) ^ (-σ₀)
-      ≤ (4 / (σ₀ - 1)) * Asig (sigAux σ₀) / ‖Λs‖ :=
-    fun n => (sum_range_le_sum_Ioc hf hf0 n).trans (sum_norm_xiCoeffJ_rpow_le_gen hσ₀ hΛ n)
-  exact ⟨summable_of_sum_range_le hf hbound, Real.tsum_le_of_sum_range_le hf hbound⟩
-
 /-- summability of ‖C_J‖·N^{−σ} for σ ≥ σ₀. -/
 lemma summable_norm_xiCoeffJ_rpow_gen (hσ₀ : 1 < σ₀) {Λs : ℂ} (hΛ : R0sig σ₀ ≤ ‖Λs‖) {σ : ℝ} (hσ : σ₀ ≤ σ) :
     Summable (fun N : ℕ => ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-σ)) := by
@@ -311,12 +298,6 @@ theorem LSeries_xiCoeffJ_of_gt_one (σ₀ : ℝ) (hσ₀ : 1 < σ₀) :
 end general
 
 /-! ### the line Re s = 5/4 (the ξ′ explicit formula's contour): instances of the general statements -/
-
-/-- **(C2) absolute bound** at 5/4:  Σ' ‖C_J(N;Λ⋆)‖ N^{-5/4} ≤ C/‖Λ⋆‖ for ‖Λ⋆‖ ≥ R₀ (with summability). -/
-theorem norm_xiCoeffJ_tsum_le : ∃ R₀ C : ℝ, 0 < R₀ ∧ ∀ Λs : ℂ, R₀ ≤ ‖Λs‖ →
-    Summable (fun N : ℕ => ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-(5/4 : ℝ))) ∧
-    ∑' N, ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-(5/4 : ℝ)) ≤ C / ‖Λs‖ :=
-  norm_xiCoeffJ_tsum_le_of_gt_one (5/4) (by norm_num)
 
 /-- **(C1) the closed form** at 5/4:  L(C_J, s) = B(s)/(Λ⋆ − A(s))  for 5/4 ≤ Re s and ‖Λ⋆‖ ≥ R₀. -/
 theorem LSeries_xiCoeffJ : ∃ R₀ : ℝ, 0 < R₀ ∧ ∀ Λs : ℂ, R₀ ≤ ‖Λs‖ → ∀ s : ℂ, 5 / 4 ≤ s.re →

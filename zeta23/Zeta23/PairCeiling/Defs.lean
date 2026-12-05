@@ -75,16 +75,6 @@ lemma Cstep_eq_Csum_of_one_le (hN : 0 < N) {x : ℝ} (hx : 1 ≤ x) : Cstep s N 
 
 lemma Cstep_one (hN : 0 < N) : Cstep s N 1 = Csum s N := Cstep_eq_Csum_of_one_le hN le_rfl
 
-/-- before the first atom: C = 0 for x < 1/N (in particular for x < 0). -/
-lemma Cstep_eq_zero_of_lt (hN : 0 < N) {x : ℝ} (hx : x < 1 / N) : Cstep s N x = 0 := by
-  unfold Cstep
-  have hNr : (0 : ℝ) < N := by exact_mod_cast hN
-  refine Finset.sum_eq_zero fun j hj => ?_
-  simp only [Finset.mem_filter, Finset.mem_Icc] at hj
-  exfalso
-  have : (1 : ℝ) / N ≤ (j : ℝ) / N := by gcongr; exact_mod_cast hj.1.1
-  linarith [hj.2]
-
 lemma Dfun_one (hN : 0 < N) : Dfun s N 1 = Csum s N - 1 / 2 := by
   simp [Dfun, Cstep_one hN]
 

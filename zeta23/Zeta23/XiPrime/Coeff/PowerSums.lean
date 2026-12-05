@@ -40,9 +40,6 @@ lemma log_le_of_mem_Ioc_floor_exp {u : ℝ} {d : ℕ} (hd : d ∈ Ioc 0 ⌊Real.
     (Nat.cast_le.mpr (mem_Ioc.mp hd).2).trans (Nat.floor_le (Real.exp_pos u).le)
   exact (Real.log_le_iff_le_exp (by exact_mod_cast hd0)).mpr hdx
 
-lemma log_nonneg_of_mem_Ioc {X : ℕ} {d : ℕ} (_hd : d ∈ Ioc 0 X) : 0 ≤ Real.log d :=
-  Real.log_natCast_nonneg d
-
 lemma floor_exp_div (u : ℝ) {d : ℕ} (hd : 0 < d) :
     ⌊Real.exp u⌋₊ / d = ⌊Real.exp (u - Real.log d)⌋₊ := by
   rw [← Nat.floor_div_natCast, Real.exp_sub, Real.exp_log (by exact_mod_cast hd)]

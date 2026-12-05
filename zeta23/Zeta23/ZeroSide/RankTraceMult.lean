@@ -38,22 +38,15 @@ lemma gc_of_ge {c x : ℝ} (h : c ≤ x) : gc c x = c * x - c ^ 2 := by
 @[simp] lemma gc_zero {c : ℝ} (hc : 0 ≤ c) : gc c 0 = 0 := by
   rw [gc_of_le hc]; ring
 
-lemma gc_ge {c x : ℝ} (hc : 0 ≤ c) : -(c ^ 2 / 4) ≤ gc c x := by
-  rcases le_or_gt x c with h | h
-  · rw [gc_of_le h]; nlinarith [sq_nonneg (x - c / 2)]
-  · rw [gc_of_ge h.le]
-    have : c * c ≤ c * x := mul_le_mul_of_nonneg_left h.le hc
-    nlinarith
-
 /-- the affine minorants: for t ∈ [0,c] and x ≥ 0, (2t − c)x − t² ≤ g_c(x). -/
-lemma affine_le_gc {c t x : ℝ} (ht0 : 0 ≤ t) (htc : t ≤ c) (hx : 0 ≤ x) :
+lemma affine_le_gc {c t x : ℝ} (_ht0 : 0 ≤ t) (htc : t ≤ c) (_hx : 0 ≤ x) :
     (2 * t - c) * x - t ^ 2 ≤ gc c x := by
   rcases le_or_gt x c with h | h
   · rw [gc_of_le h]; nlinarith [sq_nonneg (x - t)]
   · rw [gc_of_ge h.le]; nlinarith [sq_nonneg (c - t)]
 
 /-- … with equality at t = min(x, c). -/
-lemma affine_eq_gc {c x : ℝ} (hc : 0 ≤ c) (hx : 0 ≤ x) :
+lemma affine_eq_gc {c x : ℝ} (_hc : 0 ≤ c) (_hx : 0 ≤ x) :
     (2 * min x c - c) * x - (min x c) ^ 2 = gc c x := by
   rcases le_or_gt x c with h | h
   · rw [min_eq_left h, gc_of_le h]; ring
@@ -78,7 +71,7 @@ theorem gc_sum_le {ι : Type*} (s : Finset ι) {c : ℝ} (hc : 0 ≤ c) (w μ : 
         Finset.sum_le_sum fun i hi => mul_le_mul_of_nonneg_left (affine_le_gc ht0 htc (hμ i hi)) (hw i hi)
 
 /-- the termwise step replacing the rank count:  (p − n)² ≥ c·p + g_c(p) − 2c·n  for p, n ≥ 0. -/
-lemma sq_sub_ge_gc {c p n : ℝ} (hp : 0 ≤ p) (hn : 0 ≤ n) (hc : 0 ≤ c) :
+lemma sq_sub_ge_gc {c p n : ℝ} (_hp : 0 ≤ p) (hn : 0 ≤ n) (_hc : 0 ≤ c) :
     c * p + gc c p - 2 * c * n ≤ (p - n) ^ 2 := by
   rcases le_or_gt p c with h | h
   · rw [gc_of_le h]; nlinarith [mul_nonneg hn (sub_nonneg.mpr h)]
@@ -161,7 +154,7 @@ lemma trace_pow_succ_comm (W : Matrix n ι 𝕜) (k : ℕ) :
   have key : ∀ k : ℕ, (W * Wᴴ) ^ (k + 1) = W * (Wᴴ * W) ^ k * Wᴴ := by
     intro k
     induction k with
-    | zero => simp [Matrix.mul_assoc]
+    | zero => simp
     | succ k ih => rw [pow_succ, ih, pow_succ]; simp only [Matrix.mul_assoc]
   rw [key, Matrix.mul_assoc, trace_mul_comm, Matrix.mul_assoc, ← pow_succ]
 
@@ -356,7 +349,7 @@ lemma kc_eq (c p : ℝ) : kc c p = c * p - gc c p := by
   · rw [max_eq_left (by linarith), max_eq_right (by linarith)]; ring
   · rw [max_eq_right (by linarith), max_eq_left (by linarith)]; ring
 
-lemma kc_mono {c p p' : ℝ} (hc : 0 ≤ c) (hpp : p ≤ p') : kc c p ≤ kc c p' := by
+lemma kc_mono {c p p' : ℝ} (_hc : 0 ≤ c) (hpp : p ≤ p') : kc c p ≤ kc c p' := by
   unfold kc
   have h1 : max (c - p') 0 ≤ max (c - p) 0 := max_le_max (by linarith) le_rfl
   have h2 : 0 ≤ max (c - p') 0 := le_max_right _ _

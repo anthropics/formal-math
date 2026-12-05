@@ -61,15 +61,15 @@ theorem JcorrG_estimate {c : ℝ} {dE : ℝ → ℂ} {Lpar : ℝ → ℂ}
     (hunifG : ∃ C T₀ : ℝ, 0 ≤ C ∧ 8 ≤ T₀ ∧ ∀ T : ℝ, T₀ ≤ T → ∀ τ t : ℝ, T ≤ τ →
       ‖DfroG c (Lpar τ) t‖ ≤ C / Real.log T) :
     ∃ K T₀ : ℝ, 0 ≤ K ∧ 8 ≤ T₀ ∧
-    ∀ {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
-      {T a b W W' : ℝ} (hT : T₀ ≤ T) (ha : T ≤ a) (hb : T ≤ b) (hW : 0 ≤ W) (hW' : 0 ≤ W')
-      (hw1 : ∀ t : ℝ, ‖Hfn k ((c:ℂ) + t * I)‖ ≤ W * (cauchyK a t * cauchyK b t))
-      (hw2 : ∀ t : ℝ, (|t - a| + |t - b|) * ‖Hfn k ((c:ℂ) + t * I)‖ ≤ W' * (cauchyK a t * cauchyK b t))
-      (hw1' : ∀ t : ℝ, ‖Hfn k (1 - (c:ℂ) - t * I)‖ ≤ W * (cauchyK (-a) t * cauchyK (-b) t))
-      (hw2' : ∀ t : ℝ, (|t + a| + |t + b|) * ‖Hfn k (1 - (c:ℂ) - t * I)‖ ≤ W' * (cauchyK (-a) t * cauchyK (-b) t))
-      {cJ : ℕ → ℂ} (hcs : Summable (fun N : ℕ => ‖cJ N‖ * (N : ℝ) ^ (-c)))
-      (hC1 : ∀ t : ℝ, LSeries cJ ((c:ℂ) + t * I) = DfroG c (Lpar ((a + b) / 2)) t)
-      (hC1' : ∀ t : ℝ, LSeries (fun N => conj (cJ N)) ((c:ℂ) + t * I) = DfroG c (conj (Lpar ((a + b) / 2))) t),
+    ∀ {k : ℝ → ℂ} (_hk : ContDiff ℝ 2 k) (_hkc : HasCompactSupport k)
+      {T a b W W' : ℝ} (_hT : T₀ ≤ T) (_ha : T ≤ a) (_hb : T ≤ b) (_hW : 0 ≤ W) (_hW' : 0 ≤ W')
+      (_hw1 : ∀ t : ℝ, ‖Hfn k ((c:ℂ) + t * I)‖ ≤ W * (cauchyK a t * cauchyK b t))
+      (_hw2 : ∀ t : ℝ, (|t - a| + |t - b|) * ‖Hfn k ((c:ℂ) + t * I)‖ ≤ W' * (cauchyK a t * cauchyK b t))
+      (_hw1' : ∀ t : ℝ, ‖Hfn k (1 - (c:ℂ) - t * I)‖ ≤ W * (cauchyK (-a) t * cauchyK (-b) t))
+      (_hw2' : ∀ t : ℝ, (|t + a| + |t + b|) * ‖Hfn k (1 - (c:ℂ) - t * I)‖ ≤ W' * (cauchyK (-a) t * cauchyK (-b) t))
+      {cJ : ℕ → ℂ} (_hcs : Summable (fun N : ℕ => ‖cJ N‖ * (N : ℝ) ^ (-c)))
+      (_hC1 : ∀ t : ℝ, LSeries cJ ((c:ℂ) + t * I) = DfroG c (Lpar ((a + b) / 2)) t)
+      (_hC1' : ∀ t : ℝ, LSeries (fun N => conj (cJ N)) ((c:ℂ) + t * I) = DfroG c (conj (Lpar ((a + b) / 2))) t),
       ‖JcorrG c dE k - ((∑' N : ℕ, cJ N / ((Real.sqrt N : ℝ) : ℂ) * k (Real.log N))
           + ∑' N : ℕ, conj (cJ N) / ((Real.sqrt N : ℝ) : ℂ) * k (-Real.log N))‖
         ≤ K * ((W + W') / (T * Real.log T) / (4 + (a - b) ^ 2) + W / T ^ 2) := by
@@ -229,8 +229,6 @@ theorem JcorrG_estimate {c : ℝ} {dE : ℝ → ℂ} {Lpar : ℝ → ℂ}
 def Dfro (Λs : ℂ) (t : ℝ) : ℂ :=
   Bfn (((5/4:ℝ):ℂ) + t * I) / (Λs - Afn (((5/4:ℝ):ℂ) + t * I))
 
-theorem Dfro_eq_DfroG : Dfro = DfroG (5/4) := rfl
-
 theorem dEE_conj_neg (hF2 : XiDerivZerosInStrip) (t : ℝ) : dEE t = conj (dEE (-t)) := by
   unfold dEE
   rw [← derivE_div_E_conj (one_lt_re_54 (-t)) (xiDeriv_ne_zero_line hF2 (-t)), conj_s54]; simp
@@ -239,15 +237,15 @@ theorem dEE_conj_neg (hF2 : XiDerivZerosInStrip) (t : ℝ) : dEE t = conj (dEE (
 frozen_uniform / derivE_div_E_uniform. -/
 theorem Jcorr_estimate (hF2 : XiDerivZerosInStrip) :
     ∃ K T₀ : ℝ, 0 ≤ K ∧ 8 ≤ T₀ ∧
-    ∀ {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
-      {T a b W W' : ℝ} (hT : T₀ ≤ T) (ha : T ≤ a) (hb : T ≤ b) (hW : 0 ≤ W) (hW' : 0 ≤ W')
-      (hw1 : ∀ t : ℝ, ‖Hfn k (((5/4:ℝ):ℂ) + t * I)‖ ≤ W * (cauchyK a t * cauchyK b t))
-      (hw2 : ∀ t : ℝ, (|t - a| + |t - b|) * ‖Hfn k (((5/4:ℝ):ℂ) + t * I)‖ ≤ W' * (cauchyK a t * cauchyK b t))
-      (hw1' : ∀ t : ℝ, ‖Hfn k (1 - (5/4:ℝ) - t * I)‖ ≤ W * (cauchyK (-a) t * cauchyK (-b) t))
-      (hw2' : ∀ t : ℝ, (|t + a| + |t + b|) * ‖Hfn k (1 - (5/4:ℝ) - t * I)‖ ≤ W' * (cauchyK (-a) t * cauchyK (-b) t))
-      {cJ : ℕ → ℂ} (hcs : Summable (fun N : ℕ => ‖cJ N‖ * (N : ℝ) ^ (-(5/4:ℝ))))
-      (hC1 : ∀ t : ℝ, LSeries cJ (((5/4:ℝ):ℂ) + t * I) = Dfro (Lstar ((a + b) / 2)) t)
-      (hC1' : ∀ t : ℝ, LSeries (fun N => conj (cJ N)) (((5/4:ℝ):ℂ) + t * I) = Dfro (conj (Lstar ((a + b) / 2))) t),
+    ∀ {k : ℝ → ℂ} (_hk : ContDiff ℝ 2 k) (_hkc : HasCompactSupport k)
+      {T a b W W' : ℝ} (_hT : T₀ ≤ T) (_ha : T ≤ a) (_hb : T ≤ b) (_hW : 0 ≤ W) (_hW' : 0 ≤ W')
+      (_hw1 : ∀ t : ℝ, ‖Hfn k (((5/4:ℝ):ℂ) + t * I)‖ ≤ W * (cauchyK a t * cauchyK b t))
+      (_hw2 : ∀ t : ℝ, (|t - a| + |t - b|) * ‖Hfn k (((5/4:ℝ):ℂ) + t * I)‖ ≤ W' * (cauchyK a t * cauchyK b t))
+      (_hw1' : ∀ t : ℝ, ‖Hfn k (1 - (5/4:ℝ) - t * I)‖ ≤ W * (cauchyK (-a) t * cauchyK (-b) t))
+      (_hw2' : ∀ t : ℝ, (|t + a| + |t + b|) * ‖Hfn k (1 - (5/4:ℝ) - t * I)‖ ≤ W' * (cauchyK (-a) t * cauchyK (-b) t))
+      {cJ : ℕ → ℂ} (_hcs : Summable (fun N : ℕ => ‖cJ N‖ * (N : ℝ) ^ (-(5/4:ℝ))))
+      (_hC1 : ∀ t : ℝ, LSeries cJ (((5/4:ℝ):ℂ) + t * I) = Dfro (Lstar ((a + b) / 2)) t)
+      (_hC1' : ∀ t : ℝ, LSeries (fun N => conj (cJ N)) (((5/4:ℝ):ℂ) + t * I) = Dfro (conj (Lstar ((a + b) / 2))) t),
       ‖Jcorr k - ((∑' N : ℕ, cJ N / ((Real.sqrt N : ℝ) : ℂ) * k (Real.log N))
           + ∑' N : ℕ, conj (cJ N) / ((Real.sqrt N : ℝ) : ℂ) * k (-Real.log N))‖
         ≤ K * ((W + W') / (T * Real.log T) / (4 + (a - b) ^ 2) + W / T ^ 2) :=

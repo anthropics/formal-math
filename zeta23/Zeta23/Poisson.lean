@@ -26,9 +26,6 @@ the decay |φ̂(r)| ≪ (1+r²)⁻¹, i.e. [eq:hfbound]/[eq:psidef].
 import Mathlib.Analysis.Fourier.PoissonSummation
 import Mathlib.MeasureTheory.Measure.Haar.NormedSpace
 import Mathlib.MeasureTheory.Integral.Prod
-import Zeta23.Defs
-import Zeta23.Poisson.PaperFT
-import Zeta23.Taper.Strip
 import Zeta23.Taper.Fourier
 
 open Complex MeasureTheory Real Set Filter Topology Asymptotics
@@ -128,11 +125,6 @@ theorem gInt_hasCompactSupport (hL : 0 < L) (hsupp : ∀ u, L / 2 ≤ |u| → φ
   rw [mem_prod, mem_Icc, mem_Icc]
   exact ⟨⟨by linarith [neg_abs_le ξ], by linarith [le_abs_self ξ]⟩,
     ⟨by linarith [neg_abs_le u], by linarith [le_abs_self u]⟩⟩
-
-theorem gInt_integrable_prod (hL : 0 < L) (hφc : Continuous φ)
-    (hsupp : ∀ u, L / 2 ≤ |u| → φ u = 0) :
-    Integrable (Function.uncurry (gInt φ L T τ τ')) (volume.prod volume) :=
-  (gInt_continuous hφc).integrable_of_hasCompactSupport (gInt_hasCompactSupport hL hsupp)
 
 /-- `G` is continuous. -/
 theorem Gaux_continuous (hL : 0 < L) (hφc : Continuous φ)
@@ -394,10 +386,6 @@ theorem hasSum_phiHatR_mul (τ τ' : ℝ) :
 theorem hasSum_phiHatR_sq (γ : ℝ) :
     HasSum (fun k : ℤ => P.phiHatR T (γ - P.tau T k) ^ 2) (P.a T * P.L T ^ 2) :=
   Taper.hasSum_phiHatR_sq hP.taper (w_pos' hP) (by linarith [hP.one_le_w]) T γ
-
-theorem tsum_phiHatR_sq (γ : ℝ) :
-    ∑' k : ℤ, P.phiHatR T (γ - P.tau T k) ^ 2 = P.a T * P.L T ^ 2 :=
-  (hasSum_phiHatR_sq hP hwL γ).tsum_eq
 
 end Params
 

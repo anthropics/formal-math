@@ -36,7 +36,6 @@ Design decisions (do not rely on a body by rfl without checking these):
 -/
 import Zeta23.XiPrime.Seam
 import Zeta23.WeilEF.Main
-import Zeta23.WeilEF.Effective
 
 open scoped BigOperators ArithmeticFunction ComplexConjugate
 open Complex MeasureTheory Set Filter Topology
@@ -50,8 +49,6 @@ open Zeta23.WeilEF (Hfn)
 
 /-! ## 0. Bridge to Zeta23.WeilEF.xi (same body ⇒ rfl), so Effective.lean's ξ-bounds transfer.
 (ξ entire, ξ(1−s) = ξ(s), ξ = ½s(s−1)Λ off {0,1}, ξ′ entire: Statement.lean §1, proved there.) -/
-
-theorem xi_eq_weilXi : xi = Zeta23.WeilEF.xi := rfl
 
 /-! ## 1. (F1) Symmetries and the seam (Zeta23/XiPrime/Seam.lean):
 xiDeriv_one_sub, xi_conj, xiDeriv_conj, xiDeriv_reflect, xiDeriv_reflect_eq_zero_iff,

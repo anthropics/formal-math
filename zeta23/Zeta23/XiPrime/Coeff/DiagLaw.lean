@@ -13,10 +13,8 @@ Assembly (K-truncation): S = Σ_{k≤K} S_sf,k + R with
   0 ≤ R ≤ non-squarefree part (Coeff/NonSquarefree, O_K(l)) + k-tail (Coeff/Upper + Coeff/Tail, ≤ ε·l²),
   ∫ D₁ = ∫ D1trunc K + tail (Certificate/D1).
 -/
-import Zeta23.XiPrime.Coeff.Upper
 import Zeta23.XiPrime.Coeff.MainTerm.Squarefree
 import Zeta23.XiPrime.Coeff.MainTerm.Asymp
-import Zeta23.XiPrime.Coeff.NonSquarefree
 import Zeta23.XiPrime.Coeff.PrimeSums
 import Zeta23.XiPrime.Coeff.Param
 import Zeta23.XiPrime.Coeff.Tail
@@ -38,9 +36,6 @@ def sfPart (Λs : ℂ) (k : ℕ) (y : ℝ) : ℝ :=
 /-- the remainder layer:  N not squarefree, or ω(N) > K. -/
 def bPart (Λs : ℂ) (K : ℕ) (y : ℝ) : ℝ :=
   ∑ N ∈ (Ioc 0 ⌊Real.exp y⌋₊).filter (fun N => ¬ (Squarefree N ∧ ω N ≤ K)), ‖xiCoeff Λs N‖ ^ 2 / N
-
-lemma sfPart_nonneg (Λs : ℂ) (k : ℕ) (y : ℝ) : 0 ≤ sfPart Λs k y :=
-  sum_nonneg fun N _ => div_nonneg (sq_nonneg _) (Nat.cast_nonneg N)
 
 lemma bPart_nonneg (Λs : ℂ) (K : ℕ) (y : ℝ) : 0 ≤ bPart Λs K y :=
   sum_nonneg fun N _ => div_nonneg (sq_nonneg _) (Nat.cast_nonneg N)

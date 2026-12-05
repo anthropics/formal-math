@@ -59,9 +59,7 @@ lemma completedZeta_eventuallyEq_mul {s : ℂ} (hs : 0 < s.re) :
 
 /-- ζ is analytic at every s ≠ 1. -/
 lemma analyticAt_riemannZeta {s : ℂ} (hs : s ≠ 1) : AnalyticAt ℂ riemannZeta s :=
-  DifferentiableOn.analyticAt (s := ({1}ᶜ : Set ℂ))
-    (fun _ hu => (differentiableAt_riemannZeta hu).differentiableWithinAt)
-    (isOpen_compl_singleton.mem_nhds hs)
+  analyticOn_riemannZeta s hs
 
 /-- On the right half-plane away from 1 and from the zeros of ζ:  Λ'/Λ = Γℝ'/Γℝ + ζ'/ζ. -/
 theorem logDeriv_completedZeta (s : ℂ) (hs1 : s ≠ 1)

@@ -155,39 +155,11 @@ end Rates
 
 /-! ## Data and hypotheses of the abstract assembly -/
 
-/-- the abstract real functions of T entering the ξ′ two-trace computation (mirror of
-`PrimeSide.Data` + ThmD's `JT`; the pole weight `cΠ` is absorbed into the Π-cross data). -/
-structure DataXi (P : Params) where
-  /-- `a := L⁻¹ ∫ φ²` -/
-  aT : ℝ → ℝ
-  /-- `b := L⁻¹ ∫ φ⁴` -/
-  bT : ℝ → ℝ
+/-- the abstract real functions of T entering the ξ′ two-trace computation (extends
+`PrimeSide.Data` with `JT`, where `sumL2g` holds the diagonal `Σ_{N≤X} |c_N|²/N · g(log N)`). -/
+structure DataXi (P : Params) extends PrimeSide.Data P where
   /-- `J_T := (2/L³)·l·∫_0^L D(y/l) g(y) dy` -/
   JT : ℝ → ℝ
-  /-- `tr M̃ᵀ` -/
-  trG : ℝ → ℝ
-  /-- `tr (M̃ᵀ)²` -/
-  trG2 : ℝ → ℝ
-  /-- the count `N` (any, with `N = Tℓ₁/2π + O(l)`) -/
-  Ncnt : ℝ → ℝ
-  /-- `𝓜 = 𝓜[ν, ν]` -/
-  Mtot : ℝ → ℝ
-  /-- `𝓜[μ, μ]` -/
-  Mmumu : ℝ → ℝ
-  /-- `𝓜[P_c, P_c]` -/
-  MPP : ℝ → ℝ
-  /-- `𝓜[μ, P_c]` -/
-  MmuP : ℝ → ℝ
-  /-- `cΠ·𝓜[μ, Π_X]` -/
-  MmuPi : ℝ → ℝ
-  /-- `cΠ·𝓜[P_c, Π_X]` -/
-  MPPi : ℝ → ℝ
-  /-- `cΠ²·𝓜[Π_X, Π_X]` -/
-  MPiPi : ℝ → ℝ
-  /-- `∫_T^{2T} μ²` -/
-  intMu2 : ℝ → ℝ
-  /-- the diagonal `Σ_{N≤X} |c_N|²/N · g(log N)` -/
-  sumB2g : ℝ → ℝ
 
 variable {P : Params} (D : DataXi P)
 
@@ -199,42 +171,18 @@ def Mstar (P : Params) (T : ℝ) : ℝ := T * P.L T * l T ^ 2
 
 /-- **Hypotheses of the ξ′ two-trace assembly** = the §5 sub-results for the density
 `ν = μ + cΠ·Π_X + P_c` with the crude coefficient majorants, + H-Γ's [eq:muints], + H-RvM-type count,
-+ the window ranges.  Mirror of `ThmD.FactsD` (see the file header for the three changes). -/
-structure FactsXi : Prop where
-  lam_pos : 0 < P.lam
++ the window ranges.  Extends `PrimeSide.TraceFactsSpec`. -/
+structure FactsXi : Prop extends toTraceFactsSpec : PrimeSide.TraceFactsSpec ell1
+    (fun T => P.L T * Real.sqrt (P.X T) * l T) (Rxi P)
+    (fun T => P.L T * l T ^ 2 * P.X T)
+    (fun T => P.L T * l T ^ 2 * Real.sqrt (P.X T))
+    (fun T => P.L T * P.X T * l T) D.toData where
   lam_lt_one : P.lam < 1
-  one_le_w : 1 ≤ P.w
   /-- window ranges [eq:abJ]: `1/2 ≤ b ≤ a ≤ 1`, `0 ≤ J_T` eventually. -/
   ab_range : ∀ᶠ T in atTop, 1 / 2 ≤ D.bT T ∧ D.bT T ≤ D.aT T ∧ D.aT T ≤ 1 ∧ 0 ≤ D.JT T
-  /-- H-RvM-type: `N = T ℓ₁/2π + O(l)`. -/
-  rvm : EvBound (fun T => D.Ncnt T - T * ell1 T / (2 * π)) l
-  /-- [eq:muints]: `∫_T^{2T} μ² = (Tℓ₁²/4π²)(1 + O(l⁻²))`. -/
-  muints2 : EvBound (fun T => D.intMu2 T - T * ell1 T ^ 2 / (4 * π ^ 2))
-      (fun T => T * ell1 T ^ 2 / (4 * π ^ 2) / l T ^ 2)
-  /-- [prop:trace] for ν: `tr G̃ = a L N + O(L √X · l)`. -/
-  prop_trace : EvBound (fun T => D.trG T - D.aT T * P.L T * D.Ncnt T)
-      (fun T => P.L T * Real.sqrt (P.X T) * l T)
-  /-- [lem:ends] for ν (via lem_ends_nu with `B ≍ l(1+√X)`): `tr G̃² = 𝓜 + O(L l³ log l (1+X))`. -/
-  lem_ends : EvBound (fun T => D.trG2 T - D.Mtot T) (Rxi P)
-  /-- [eq:Msplit]: the bilinear expansion of `𝓜[ν,ν]`, `ν = μ + cΠ·Π_X + P_c`. -/
-  Msplit : ∀ᶠ T in atTop, D.Mtot T =
-      D.Mmumu T + D.MPP T + 2 * D.MmuP T + 2 * D.MmuPi T + 2 * D.MPPi T + D.MPiPi T
-  /-- [prop:mumu] (coefficient-free, verbatim): `𝓜[μ,μ] = 2π b L ∫_T^{2T} μ² + O(l² log L)`. -/
-  prop_mumu : EvBound (fun T => D.Mmumu T - 2 * π * D.bT T * P.L T * D.intMu2 T)
-      (fun T => l T ^ 2 * Real.log (P.L T))
-  /-- [prop:PP] for P_c: `𝓜[P_c,P_c] = (T/π) Σ |c_N|²/N g(log N) + O(L l² X)`. -/
-  prop_PP : EvBound (fun T => D.MPP T - T / π * D.sumB2g T) (fun T => P.L T * l T ^ 2 * P.X T)
   /-- partial summation from the ε-form diagonal law: `Σ |c_N|²/N g(log N) = (L³/2) J_T + o(l² L)`. -/
   sumJ : ∀ ε : ℝ, 0 < ε → ∀ᶠ T in atTop,
-      |D.sumB2g T - P.L T ^ 3 / 2 * D.JT T| ≤ ε * (l T ^ 2 * P.L T)
-  /-- [prop:cross] for ν: `𝓜[μ,P_c] ≪ L l² √X`. -/
-  cross_muP : EvBound D.MmuP (fun T => P.L T * l T ^ 2 * Real.sqrt (P.X T))
-  /-- `cΠ·𝓜[μ,Π_X] ≪ l L √X` -/
-  cross_muPi : EvBound D.MmuPi (fun T => l T * P.L T * Real.sqrt (P.X T))
-  /-- `cΠ·𝓜[P_c,Π_X] ≪ L X l` -/
-  cross_PPi : EvBound D.MPPi (fun T => P.L T * P.X T * l T)
-  /-- `cΠ²·𝓜[Π_X,Π_X] ≪ L X / T` -/
-  cross_PiPi : EvBound D.MPiPi (fun T => P.L T * P.X T / T)
+      |D.sumL2g T - P.L T ^ 3 / 2 * D.JT T| ≤ ε * (l T ^ 2 * P.L T)
 
 /-! ## Two exact identities -/
 
@@ -271,30 +219,15 @@ include h
 
 private lemma regime : ∀ᶠ T in atTop, 1 ≤ T ∧ 1 ≤ l T ∧ 1 ≤ Real.log (l T)
     ∧ 1 ≤ P.L T ∧ 1 ≤ P.X T ∧ P.L T ≤ l T ∧ P.X T ≤ T ∧ ell1 T ≤ 2 * l T := by
-  have hlam := h.lam_pos
-  filter_upwards [eventually_ge_atTop 1, eventually_l_ge 1, eventually_log_l_ge 1,
-    eventually_L_ge P hlam 1, eventually_one_le_X P hlam,
-    eventually_X_le_T P hlam h.lam_lt_one.le, eventually_ell1_le_two_l] with T h1 h2 h3 h4 h5 h6 h7
-  exact ⟨h1, h2, h3, h4, h5, L_le_l P h.lam_lt_one.le (by linarith), h6, h7⟩
+  filter_upwards [h.toTraceFactsSpec.regime, eventually_ell1_le_two_l]
+    with T ⟨h1, h2, h3, h4, h5, hLl, h6⟩ h7
+  exact ⟨h1, h2, h3, h4, h5, hLl, h6, h7⟩
 
-private lemma Ncnt_lower : ∀ᶠ T in atTop, T * l T / (4 * π) ≤ D.Ncnt T := by
-  obtain ⟨A, hA, hN⟩ := h.rvm.eventually_le
-  filter_upwards [hN, eventually_ge_atTop (4 * π * A), eventually_l_ge 0] with T hN hTA hl
-  have hπ := Real.pi_pos
-  have h1 : -(A * l T) ≤ D.Ncnt T - T * ell1 T / (2 * π) := (abs_le.mp hN).1
-  have h2 : T * l T ≤ T * ell1 T := mul_le_mul_of_nonneg_left (l_le_ell1 T) (by nlinarith)
-  have h3 : T * l T / (2 * π) ≤ T * ell1 T / (2 * π) :=
-    div_le_div_of_nonneg_right h2 (by positivity)
-  have h4 : T * l T / (4 * π) = T * l T / (2 * π) - T * l T / (4 * π) := by ring
-  have h5 : A * l T ≤ T * l T / (4 * π) := by
-    rw [le_div_iff₀ (by positivity)]; nlinarith
-  linarith
+private lemma Ncnt_lower : ∀ᶠ T in atTop, T * l T / (4 * π) ≤ D.Ncnt T :=
+  h.toTraceFactsSpec.Ncnt_lower
 
-private lemma Ncnt_pos : ∀ᶠ T in atTop, 0 < D.Ncnt T := by
-  filter_upwards [Ncnt_lower h, eventually_l_ge 1, eventually_ge_atTop 1] with T hN hl hT
-  have hπ := Real.pi_pos
-  have h0 : (0:ℝ) < T * l T / (4 * π) := by positivity
-  linarith
+private lemma Ncnt_pos : ∀ᶠ T in atTop, 0 < D.Ncnt T :=
+  h.toTraceFactsSpec.Ncnt_pos
 
 /-- `N ~ T ℓ₁ / 2π`. -/
 lemma isEquivalent_Ncnt : D.Ncnt ~[atTop] (fun T => T * ell1 T / (2 * π)) := by
@@ -334,53 +267,25 @@ theorem tr1' : D.trG ~[atTop] (fun T => D.aT T * P.L T * D.Ncnt T) := by
 
 /-- the first form of [eq:tr2]: all §5 remainders collected into `O(R_T)`. -/
 private lemma tr2_first : EvBound
-    (fun T => D.trG2 T - (2 * π * D.bT T * P.L T * D.intMu2 T + T / π * D.sumB2g T)) (Rxi P) := by
-  -- each remainder is ≤ 1·R_T in the regime
-  have dom : ∀ᶠ T in atTop,
-      l T ^ 2 * Real.log (P.L T) ≤ 1 * Rxi P T ∧
-      P.L T * l T ^ 2 * P.X T ≤ 1 * Rxi P T ∧
-      P.L T * l T ^ 2 * Real.sqrt (P.X T) ≤ 1 * Rxi P T ∧
-      l T * P.L T * Real.sqrt (P.X T) ≤ 1 * Rxi P T ∧
-      P.L T * P.X T * l T ≤ 1 * Rxi P T ∧
-      P.L T * P.X T / T ≤ 1 * Rxi P T := by
-    filter_upwards [regime h] with T ⟨hT, hl, hlog, hL, hX, hLl, hXT, _u0⟩
-    have hsX : Real.sqrt (P.X T) ≤ P.X T := by
-      rw [Real.sqrt_le_left (by linarith)]; nlinarith
-    have hlogL : Real.log (P.L T) ≤ Real.log (l T) := Real.log_le_log (by linarith) hLl
-    have hR : Rxi P T = P.L T * l T ^ 3 * Real.log (l T) * (1 + P.X T) := rfl
-    have hl2 : l T ^ 2 ≤ l T ^ 3 := by nlinarith
-    have hl3 : l T ≤ l T ^ 3 := by nlinarith
-    have h13 : (1:ℝ) ≤ l T ^ 3 := by nlinarith
-    rw [one_mul, hR]
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-    · calc l T ^ 2 * Real.log (P.L T) ≤ l T ^ 2 * Real.log (l T) := by
-            gcongr
-        _ = 1 * l T ^ 2 * Real.log (l T) * 1 := by ring
-        _ ≤ P.L T * l T ^ 3 * Real.log (l T) * (1 + P.X T) := by gcongr <;> nlinarith
-    · calc P.L T * l T ^ 2 * P.X T = P.L T * l T ^ 2 * 1 * P.X T := by ring
-        _ ≤ P.L T * l T ^ 3 * Real.log (l T) * (1 + P.X T) := by gcongr <;> nlinarith
-    · calc P.L T * l T ^ 2 * Real.sqrt (P.X T) ≤ P.L T * l T ^ 2 * P.X T := by gcongr
-        _ = P.L T * l T ^ 2 * 1 * P.X T := by ring
-        _ ≤ P.L T * l T ^ 3 * Real.log (l T) * (1 + P.X T) := by gcongr <;> nlinarith
-    · calc l T * P.L T * Real.sqrt (P.X T) ≤ l T * P.L T * P.X T := by gcongr
-        _ = P.L T * l T * 1 * P.X T := by ring
-        _ ≤ P.L T * l T ^ 3 * Real.log (l T) * (1 + P.X T) := by gcongr <;> nlinarith
-    · calc P.L T * P.X T * l T = P.L T * l T * 1 * P.X T := by ring
-        _ ≤ P.L T * l T ^ 3 * Real.log (l T) * (1 + P.X T) := by gcongr <;> nlinarith
-    · calc P.L T * P.X T / T ≤ P.L T * P.X T := div_le_self (by nlinarith) hT
-        _ = P.L T * 1 * 1 * P.X T := by ring
-        _ ≤ P.L T * l T ^ 3 * Real.log (l T) * (1 + P.X T) := by gcongr <;> nlinarith
-  have e3 := h.prop_mumu.mono_right' one_pos (dom.mono fun T h => h.1)
-  have e4 := h.prop_PP.mono_right' one_pos (dom.mono fun T h => h.2.1)
-  have e5 := h.cross_muP.mono_right' one_pos (dom.mono fun T h => h.2.2.1)
-  have e6 := h.cross_muPi.mono_right' one_pos (dom.mono fun T h => h.2.2.2.1)
-  have e7 := h.cross_PPi.mono_right' one_pos (dom.mono fun T h => h.2.2.2.2.1)
-  have e8 := h.cross_PiPi.mono_right' one_pos (dom.mono fun T h => h.2.2.2.2.2)
-  have S := h.lem_ends.add (e3.add (e4.add (((e5.const_mul 2).add (e6.const_mul 2)).add
-    ((e7.const_mul 2).add e8))))
-  refine S.congr_left ?_
-  filter_upwards [h.Msplit] with T hM
-  rw [hM]; ring
+    (fun T => D.trG2 T - (2 * π * D.bT T * P.L T * D.intMu2 T + T / π * D.sumL2g T)) (Rxi P) := by
+  refine h.toTraceFactsSpec.tr2_first_of ?_
+  filter_upwards [regime h] with T ⟨hT, hl, hlog, hL, hX, hLl, _, _⟩
+  have hsX : Real.sqrt (P.X T) ≤ P.X T := by rw [Real.sqrt_le_left (by linarith)]; nlinarith
+  have hl2 : l T ^ 2 ≤ l T ^ 3 := by nlinarith
+  have hM : P.L T * l T ^ 2 * P.X T ≤ Rxi P T := by
+    calc P.L T * l T ^ 2 * P.X T = P.L T * l T ^ 2 * 1 * P.X T := by ring
+      _ ≤ P.L T * l T ^ 3 * Real.log (l T) * (1 + P.X T) := by gcongr; nlinarith
+  exact PrimeSide.tr2_dom_of hT hl hL hX hLl
+    (by calc l T ^ 2 * Real.log (l T) = 1 * l T ^ 2 * Real.log (l T) * 1 := by ring
+          _ ≤ P.L T * l T ^ 3 * Real.log (l T) * (1 + P.X T) := by gcongr; nlinarith)
+    (le_trans (show P.L T * l T * P.X T ≤ P.L T * l T ^ 2 * P.X T by
+      calc P.L T * l T * P.X T = P.L T * (l T * 1) * P.X T := by ring
+        _ ≤ P.L T * l T ^ 2 * P.X T := by gcongr; nlinarith) hM)
+    hM
+    (le_trans (show P.L T * l T ^ 2 * Real.sqrt (P.X T) ≤ P.L T * l T ^ 2 * P.X T by gcongr) hM)
+    (le_trans (show P.L T * P.X T * l T ≤ P.L T * l T ^ 2 * P.X T by
+      calc P.L T * P.X T * l T = P.L T * (l T * 1) * P.X T := by ring
+        _ ≤ P.L T * l T ^ 2 * P.X T := by gcongr; nlinarith) hM)
 
 /-- `M⋆ ≤ 4π · (TL/2π)(bℓ₁² + L²J)` and positivity of the main term, eventually. -/
 private lemma Mstar_le : ∀ᶠ T in atTop,
@@ -392,7 +297,7 @@ private lemma Mstar_le : ∀ᶠ T in atTop,
   unfold Mstar mainTr2Xi
   have h1 : 4 * π * (T * P.L T / (2 * π) * (D.bT T * ell1 T ^ 2 + P.L T ^ 2 * D.JT T))
       = 2 * T * P.L T * (D.bT T * ell1 T ^ 2 + P.L T ^ 2 * D.JT T) := by
-    field_simp <;> ring
+    field_simp; ring
   rw [h1]
   have h2 : l T ^ 2 ≤ 2 * (D.bT T * ell1 T ^ 2 + P.L T ^ 2 * D.JT T) := by
     have : l T ^ 2 ≤ ell1 T ^ 2 := pow_le_pow_left₀ (by linarith) hℓ 2
@@ -405,7 +310,7 @@ private lemma Mstar_le : ∀ᶠ T in atTop,
 theorem tr2 : D.trG2 ~[atTop] mainTr2Xi P D.bT D.JT := by
   have hlam := h.lam_pos
   -- (A) the collected §5 remainder is o(M⋆)
-  have oA : (fun T => D.trG2 T - (2 * π * D.bT T * P.L T * D.intMu2 T + T / π * D.sumB2g T))
+  have oA : (fun T => D.trG2 T - (2 * π * D.bT T * P.L T * D.intMu2 T + T / π * D.sumL2g T))
       =o[atTop] Mstar P := by
     refine evBound_isLittleO_of_le_mul (E := fun T => 2 * (l T ^ 2 * P.X T / T)) (tr2_first h)
       (by simpa using (tendsto_l_sq_mul_X_div P hlam h.lam_lt_one).const_mul 2) ?_
@@ -415,7 +320,7 @@ theorem tr2 : D.trG2 ~[atTop] mainTr2Xi P D.bT D.JT := by
     unfold Rxi Mstar
     rw [show 2 * (l T ^ 2 * P.X T / T) * (T * P.L T * l T ^ 2)
         = P.L T * l T ^ 3 * l T * (2 * P.X T) by field_simp]
-    gcongr <;> linarith
+    gcongr; linarith
   -- (B) the μ-moment remainder is o(M⋆)
   have oB : (fun T => 2 * π * D.bT T * P.L T * (D.intMu2 T - T * ell1 T ^ 2 / (4 * π ^ 2)))
       =o[atTop] Mstar P := by
@@ -432,11 +337,11 @@ theorem tr2 : D.trG2 ~[atTop] mainTr2Xi P D.bT D.JT := by
     have hl0 : 0 < l T := by linarith
     calc 2 * π * D.bT T * P.L T * |D.intMu2 T - T * ell1 T ^ 2 / (4 * π ^ 2)|
         ≤ 2 * π * 1 * P.L T * (Cμ * (T * ell1 T ^ 2 / (4 * π ^ 2) / l T ^ 2)) := by gcongr
-      _ = Cμ * T * P.L T * ell1 T ^ 2 / (2 * π * l T ^ 2) := by field_simp <;> ring
+      _ = Cμ * T * P.L T * ell1 T ^ 2 / (2 * π * l T ^ 2) := by field_simp; ring
       _ ≤ Cμ * T * P.L T * (4 * l T ^ 2) / (2 * π * l T ^ 2) := by gcongr
-      _ = (2 * Cμ / π) * (l T ^ 2)⁻¹ * Mstar P T := by unfold Mstar; field_simp <;> ring
+      _ = (2 * Cμ / π) * (l T ^ 2)⁻¹ * Mstar P T := by unfold Mstar; field_simp; ring
   -- (C) the partial-summation remainder is o(M⋆), straight from the ε-form
-  have oC : (fun T => T / π * (D.sumB2g T - P.L T ^ 3 / 2 * D.JT T)) =o[atTop] Mstar P := by
+  have oC : (fun T => T / π * (D.sumL2g T - P.L T ^ 3 / 2 * D.JT T)) =o[atTop] Mstar P := by
     rw [isLittleO_iff]
     intro c hc
     have hπ := Real.pi_pos
@@ -444,7 +349,7 @@ theorem tr2 : D.trG2 ~[atTop] mainTr2Xi P D.bT D.JT := by
       Mstar_le h] with T hS hT ⟨hM0, _u0⟩
     rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_pos hM0, abs_mul,
       abs_of_nonneg (by positivity : (0:ℝ) ≤ T / π)]
-    calc T / π * |D.sumB2g T - P.L T ^ 3 / 2 * D.JT T| ≤ T / π * (c * π * (l T ^ 2 * P.L T)) := by
+    calc T / π * |D.sumL2g T - P.L T ^ 3 / 2 * D.JT T| ≤ T / π * (c * π * (l T ^ 2 * P.L T)) := by
           gcongr
       _ = c * Mstar P T := by unfold Mstar; field_simp
   -- sum, and compare M⋆ with the main term
@@ -461,7 +366,7 @@ theorem tr2 : D.trG2 ~[atTop] mainTr2Xi P D.bT D.JT := by
   refine key.congr' (Eventually.of_forall fun T => ?_) EventuallyEq.rfl
   have hπ : (π : ℝ) ≠ 0 := Real.pi_pos.ne'
   simp only [Pi.sub_apply, mainTr2Xi]
-  field_simp <;> ring
+  field_simp; ring
 
 private lemma nonzeros : ∀ᶠ T in atTop, T ≠ 0 ∧ P.L T ≠ 0 ∧ ell1 T ≠ 0 ∧ D.aT T ≠ 0 ∧
     D.bT T * ell1 T ^ 2 + P.L T ^ 2 * D.JT T ≠ 0 ∧ T * ell1 T / (2 * π) ≠ 0 := by

@@ -61,18 +61,6 @@ theorem Efun_grid (hN : 0 < N) {m : ℕ} (hm : m ≤ N) :
   have hi' : i < N := lt_of_lt_of_le (Finset.mem_range.mp hi) hm
   simpa [Nat.cast_succ] using integral_Dfun_cell (s := s) hN hi'
 
-/-- D at the grid points (right value): D(m/N) = C_m − (m/N)²/2, m ≤ N. -/
-theorem Dfun_grid (hN : 0 < N) {m : ℕ} (hm : m ≤ N) :
-    Dfun s N ((m:ℝ)/N) = Csum s m - ((m:ℝ)/N) ^ 2 / 2 := by
-  rcases Nat.lt_or_ge m N with h | h
-  · simp [Dfun, Cstep_eq_Csum_of_mem hN (Nat.succ_le_of_lt h) ⟨le_rfl, by
-      have hNr : (0 : ℝ) < N := by exact_mod_cast hN
-      gcongr; linarith⟩]
-  · have : m = N := le_antisymm hm h
-    subst this
-    have hNr : (0 : ℝ) < (m:ℕ) := by exact_mod_cast hN
-    simp [Dfun, div_self hNr.ne', Cstep_one hN]
-
 end PairCeiling
 end Zeta23
 

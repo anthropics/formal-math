@@ -18,8 +18,6 @@ the involution σ = (ρ ↦ 1 − conj ρ) with m ∘ σ = m, and evaluation vec
 v (σ z) = conj ∘ v z). Section 3 instantiates from Defs.lean's ZeroConfig, φ̂, τ_k, a, L and
 lem:poisson.
 -/
-import Zeta23.LinAlg
-import Zeta23.Defs
 import Zeta23.Assembly.Inputs
 import Zeta23.Hypotheses.GzGp
 import Mathlib.Analysis.SpecialFunctions.Log.Basic
@@ -210,20 +208,6 @@ variable {D}
 /-- p := #𝒫, the number of off-line pairs. -/
 def PairReps.p (P : D.PairReps) : ℕ := #P.R
 
-/-- Representatives always exist (pick the smaller member of each pair in any linear order). -/
-def pairRepsOfLinearOrder [LinearOrder ι] (D : ZeroBlockData ι d) : D.PairReps where
-  R := {z | z < D.σ z}
-  off z hz := by
-    simp only [mem_filter, mem_univ, true_and] at hz; exact fun h => by rw [h] at hz; exact lt_irrefl _ hz
-  σ_not_mem z hz := by
-    simp only [mem_filter, mem_univ, true_and] at hz ⊢
-    rw [D.σ_invol z]; exact not_lt.mpr hz.le
-  cover z hz := by
-    simp only [mem_filter, mem_univ, true_and]
-    rcases lt_or_gt_of_ne hz with h | h
-    · right; rwa [D.σ_invol z]
-    · left; exact h
-
 variable (D) (P : D.PairReps)
 
 lemma mem_onLine {z : ι} : z ∈ D.onLine ↔ D.σ z = z := by simp [onLine]
@@ -329,19 +313,6 @@ theorem blockA_isHermitian : D.blockA.IsHermitian := by
   simp_rw [conjTranspose_smul, conjTranspose_vecMulVec, ← D.v_σ]
   simp only [star_natCast]
   exact Fintype.sum_equiv D.σ_invol.toPerm _ _ fun z => by simp [D.m_σ]
-
-lemma blockA_transpose : D.blockAᵀ = D.blockA := by
-  unfold blockA
-  rw [transpose_sum]
-  simp_rw [transpose_smul, transpose_vecMulVec]
-
-/-- Every entry of A is real. -/
-lemma star_blockA_apply (k l : d) : star (D.blockA k l) = D.blockA k l := by
-  have h1 := congrFun (congrFun D.blockA_isHermitian l) k
-  have h2 := congrFun (congrFun D.blockA_transpose l) k
-  rw [conjTranspose_apply] at h1
-  rw [transpose_apply] at h2
-  rw [h1, ← h2]
 
 /-- real part vector x_ρ := Re u_ρ (as a complex vector) -/
 def xv (z : ι) : d → ℂ := fun k => ((D.v z k).re : ℂ)
@@ -474,16 +445,6 @@ lemma blockQ_eq (c : ℝ) : D.blockQ c = ((c⁻¹ : ℝ) : ℂ) • (D.rePart P 
 theorem blockP_posSemidef {c : ℝ} (hc : 0 < c) : (D.blockP c).PosSemidef :=
   D.onPart_posSemidef.smul (Complex.zero_le_real.mpr (inv_nonneg.mpr hc.le))
 
-/-- "P is real symmetric": Hermitian with real entries. -/
-theorem star_blockP_apply (c : ℝ) (k l : d) : star (D.blockP c k l) = D.blockP c k l := by
-  simp only [blockP, onPart, Matrix.smul_apply, Matrix.sum_apply, vecMulVec_apply, smul_eq_mul,
-    star_mul', star_sum, RCLike.star_def, Complex.conj_ofReal, map_natCast]
-  congr 1
-  refine sum_congr rfl fun z hz => ?_
-  have h := congrFun (D.star_v_of_onLine ((D.mem_onLine).mp hz))
-  simp only [Pi.star_apply, RCLike.star_def] at h
-  rw [h, h]
-
 /-- "of rank ≤ s₁ + s₂". -/
 theorem rank_blockP_le {c : ℝ} (hc : 0 < c) : (D.blockP c).rank ≤ D.s₁ + D.s₂ := by
   unfold blockP
@@ -532,14 +493,6 @@ lemma isHermitian_real_smul {A : Matrix d d ℂ} (hA : A.IsHermitian) (r : ℝ) 
 /-- Q is Hermitian (real symmetric). -/
 theorem blockQ_isHermitian (c : ℝ) : (D.blockQ c).IsHermitian :=
   isHermitian_real_smul (D.blockA_isHermitian.sub D.onPart_posSemidef.isHermitian) _
-
-/-- Every entry of Q is real. -/
-theorem star_blockQ_apply (c : ℝ) (k l : d) : star (D.blockQ c k l) = D.blockQ c k l := by
-  have hA := D.star_blockA_apply k l
-  have hP := D.star_blockP_apply c k l
-  have : D.blockQ c k l = ((c⁻¹ : ℝ) : ℂ) * D.blockA k l - D.blockP c k l := by
-    simp [blockQ, blockP, Matrix.sub_apply, Matrix.smul_apply, smul_eq_mul, mul_sub]
-  rw [this, star_sub, star_mul', hA, hP, RCLike.star_def, Complex.conj_ofReal]
 
 /-- **prop:block (ii)**: "n₊(Q) ≤ p" — "The form c ↦ c*Qc is the pull-back under 𝒜 of the direct
 sum of the p hyperbolic blocks alone, so n₊(Q) ≤ p by Lemma [lem:inertia]". -/
@@ -698,18 +651,18 @@ lemma sum_filter_coe {M : Type*} [AddCommMonoid M] (s : Finset ℂ) (p : ℂ →
 lemma S1_eq : Z.S1 T = ↑((ZI Z T).filter (fun ρ => ρ.re = 1 / 2 ∧ Z.mult ρ = 1)) := by
   ext ρ
   simp only [ZeroConfig.S1, ZeroConfig.onLine, ZeroConfig.simple, Set.mem_inter_iff,
-    Set.mem_setOf_eq, Finset.coe_filter, mem_ZI]
+    Set.mem_ofPred_eq, Finset.coe_filter, mem_ZI]
   tauto
 
 lemma S2_eq : Z.S2 T = ↑((ZI Z T).filter (fun ρ => ρ.re = 1 / 2 ∧ 2 ≤ Z.mult ρ)) := by
   ext ρ
-  simp only [ZeroConfig.S2, ZeroConfig.onLine, Set.mem_inter_iff, Set.mem_setOf_eq,
+  simp only [ZeroConfig.S2, ZeroConfig.onLine, Set.mem_inter_iff, Set.mem_ofPred_eq,
     Finset.coe_filter, mem_ZI]
   tauto
 
 lemma offLine_eq : Z.offLine T = ↑((ZI Z T).filter (fun ρ => ¬ ρ.re = 1 / 2)) := by
   ext ρ
-  simp only [ZeroConfig.offLine, Set.mem_inter_iff, Set.mem_setOf_eq, Finset.coe_filter, mem_ZI, ne_eq]
+  simp only [ZeroConfig.offLine, Set.mem_inter_iff, Set.mem_ofPred_eq, Finset.coe_filter, mem_ZI, ne_eq]
 
 lemma s1_eq_mk : Z.s1 T = (mkData Z T v hv).s₁ := by
   rw [ZeroConfig.s1, S1_eq, Set.ncard_coe_finset, ZeroBlockData.s₁, ZeroBlockData.S₁]
@@ -752,7 +705,7 @@ lemma NonIprime_eq_mk : Z.NonIprime T = (mkData Z T v hv).Non := by
   have hset : Z.window (T - D0 T) (2 * T + D0 T) ∩ ZeroConfig.onLine
       = ↑((ZI Z T).filter fun ρ => ρ.re = 1 / 2) := by
     ext ρ
-    simp only [ZeroConfig.onLine, Set.mem_inter_iff, Set.mem_setOf_eq, Finset.coe_filter, mem_ZI,
+    simp only [ZeroConfig.onLine, Set.mem_inter_iff, Set.mem_ofPred_eq, Finset.coe_filter, mem_ZI,
       ZeroConfig.ZIprime]
   rw [hset, finsum_mem_coe_finset]
   convert (sum_filter_coe (ZI Z T) (fun ρ => ρ.re = 1 / 2) (fun z => (mkData Z T v hv).σ z = z)
@@ -773,11 +726,6 @@ theorem ncard_ZIprime_eq : (Z.ZIprime T).ncard = Z.s1 T + Z.s2 T + 2 * Z.p T := 
   have hv := zeroVec_reflect Z T
   rw [← coe_ZI, Set.ncard_coe_finset, s1_eq_mk Z T _ hv, s2_eq_mk Z T _ hv, p_eq_mk Z T _ hv,
     ← ZeroBlockData.card_eq _ (mkPairReps Z T _ hv), Fintype.card_coe]
-
-/-- #offLine(I') = 2p: Defs' p := ncard(offLine)/2 loses nothing. -/
-theorem ncard_offLine_eq : (Z.offLine T).ncard = 2 * Z.p T := by
-  have hv := zeroVec_reflect Z T
-  rw [p_eq_mk Z T _ hv, card_offLine_eq_mk Z T _ hv]
 
 /-- **[eq:Ncount]** "N(I') = Σ_{𝒮₁}1 + Σ_{𝒮₂}m_ρ + Σ_{𝒫}2m_ρ ≥ s₁ + 2s₂ + 2p". -/
 theorem s1_add_two_s2_add_two_p_le_NIprime : Z.s1 T + 2 * Z.s2 T + 2 * Z.p T ≤ Z.NIprime T := by
@@ -837,11 +785,6 @@ theorem Az_eq_blockA (hconj : PhiHatConj T P) : Z.Az P T = (blockData Z T P hcon
 theorem Az_isHermitian (hconj : PhiHatConj T P) : (Z.Az P T).IsHermitian := by
   rw [Az_eq_blockA Z T P hconj]; exact ZeroBlockData.blockA_isHermitian _
 
-/-- Every entry of A is real. -/
-theorem star_Az_apply (hconj : PhiHatConj T P) (k l : Fin (P.d T)) :
-    star (Z.Az P T k l) = Z.Az P T k l := by
-  rw [Az_eq_blockA Z T P hconj]; exact ZeroBlockData.star_blockA_apply _ k l
-
 omit Z in
 lemma tilde_eq {n : Type*} (M : Matrix n n ℂ) : P.tilde T M = (((P.L T)⁻¹ : ℝ) : ℂ) • M := by
   unfold Params.tilde; push_cast; rfl
@@ -853,9 +796,6 @@ lemma hat_eq {n : Type*} (M : Matrix n n ℂ) :
 
 theorem tilde_Az_isHermitian (hconj : PhiHatConj T P) : (P.tilde T (Z.Az P T)).IsHermitian := by
   rw [tilde_eq]; exact ZeroBlockData.isHermitian_real_smul (Az_isHermitian Z T P hconj) _
-
-theorem hat_Az_isHermitian (hconj : PhiHatConj T P) : (P.hat T (Z.Az P T)).IsHermitian := by
-  rw [hat_eq]; exact ZeroBlockData.isHermitian_real_smul (Az_isHermitian Z T P hconj) _
 
 /-- **prop:block (i)**: "n₊(Ã) ≤ s₁ + s₂ + p" (Ã := A/L; any Hermitian-ness witness h). -/
 theorem posIndex_tilde_Az_le (hconj : PhiHatConj T P) (hL : 0 < P.L T)
@@ -892,11 +832,6 @@ theorem hat_Az_eq_hatP_add_hatQ (hconj : PhiHatConj T P) :
 theorem hatP_posSemidef (hconj : PhiHatConj T P) (hc : 0 < P.a T * P.L T ^ 2) :
     (hatP Z T P hconj).PosSemidef :=
   ZeroBlockData.blockP_posSemidef _ hc
-
-/-- **prop:block (ii)**: P "real symmetric" — real entries (Hermitian from hatP_posSemidef). -/
-theorem star_hatP_apply (hconj : PhiHatConj T P) (k l : Fin (P.d T)) :
-    star (hatP Z T P hconj k l) = hatP Z T P hconj k l :=
-  ZeroBlockData.star_blockP_apply _ _ k l
 
 /-- **prop:block (ii)**: "rank P ≤ s₁ + s₂". -/
 theorem rank_hatP_le (hconj : PhiHatConj T P) (hc : 0 < P.a T * P.L T ^ 2) :
@@ -935,11 +870,6 @@ theorem rtrace_hatP_le (hconj : PhiHatConj T P) (hreal : PhiHatReal T P) (hPois 
 /-- **prop:block (ii)**: Q is Hermitian. -/
 theorem hatQ_isHermitian (hconj : PhiHatConj T P) : (hatQ Z T P hconj).IsHermitian :=
   ZeroBlockData.blockQ_isHermitian _ _
-
-/-- **prop:block (ii)**: Q "real symmetric" — real entries. -/
-theorem star_hatQ_apply (hconj : PhiHatConj T P) (k l : Fin (P.d T)) :
-    star (hatQ Z T P hconj k l) = hatQ Z T P hconj k l :=
-  ZeroBlockData.star_blockQ_apply _ _ k l
 
 /-- **prop:block (ii)**: "n₊(Q) ≤ p" (by lem:inertia), for any Hermitian-ness witness h. -/
 theorem posIndex_hatQ_le (hconj : PhiHatConj T P) (hc : 0 < P.a T * P.L T ^ 2)

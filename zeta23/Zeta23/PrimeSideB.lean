@@ -49,26 +49,6 @@ lemma isBigO {f g : ℝ → ℝ} (h : EvBound f g) : f =O[atTop] g := by
   rw [Real.norm_eq_abs, Real.norm_eq_abs]
   exact (hT T hT').trans (mul_le_mul_of_nonneg_left (le_abs_self _) hC.le)
 
-/-- From `IsBigO` back to the explicit form, when the majorant is eventually nonnegative. -/
-lemma of_isBigO {f g : ℝ → ℝ} (h : f =O[atTop] g) (hg : ∀ᶠ T in atTop, 0 ≤ g T) :
-    EvBound f g := by
-  obtain ⟨C, hC, h⟩ := h.exists_pos
-  rw [IsBigOWith] at h
-  obtain ⟨T₀, hT₀⟩ := eventually_atTop.mp (h.and hg)
-  refine ⟨C, hC, T₀, fun T hT => ?_⟩
-  obtain ⟨h1, h2⟩ := hT₀ T hT
-  simpa [Real.norm_eq_abs, abs_of_nonneg h2] using h1
-
-lemma iff_isBigO {f g : ℝ → ℝ} (hg : ∀ᶠ T in atTop, 0 ≤ g T) :
-    EvBound f g ↔ f =O[atTop] g := ⟨isBigO, fun h => of_isBigO h hg⟩
-
-lemma mono_right {f g g' : ℝ → ℝ} (h : EvBound f g) (hgg' : ∀ᶠ T in atTop, g T ≤ g' T) :
-    EvBound f g' := by
-  obtain ⟨C, hC, T₀, hT⟩ := h
-  obtain ⟨T₁, hT₁⟩ := eventually_atTop.mp hgg'
-  refine ⟨C, hC, max T₀ T₁, fun T hT' => (hT T (le_of_max_le_left hT')).trans ?_⟩
-  exact mul_le_mul_of_nonneg_left (hT₁ T (le_of_max_le_right hT')) hC.le
-
 /-- Weaken the majorant up to a constant: if `g ≤ c·g'` eventually then `EvBound f g → EvBound f g'`. -/
 lemma mono_right' {f g g' : ℝ → ℝ} (h : EvBound f g) {c : ℝ} (hc : 0 < c)
     (hgg' : ∀ᶠ T in atTop, g T ≤ c * g' T) : EvBound f g' := by
@@ -128,11 +108,8 @@ lemma of_abs_le {f f' g : ℝ → ℝ} (h : EvBound f g) (h' : ∀ᶠ T in atTop
 lemma congr_left {f f' g : ℝ → ℝ} (h : EvBound f g) (h' : ∀ᶠ T in atTop, f' T = f T) :
     EvBound f' g := h.of_abs_le (h'.mono fun T hT => by rw [hT])
 
-/-- The majorant of an `EvBound` is eventually nonnegative. -/
-lemma majorant_nonneg {f g : ℝ → ℝ} (h : EvBound f g) : ∀ᶠ T in atTop, 0 ≤ g T := by
-  obtain ⟨C, hC, h⟩ := h.eventually_le
-  filter_upwards [h] with T hT
-  exact (mul_nonneg_iff_of_pos_left hC).mp ((abs_nonneg _).trans hT)
+lemma zero {g : ℝ → ℝ} (hg : ∀ᶠ T in atTop, 0 ≤ g T) : EvBound (fun _ => 0) g :=
+  of_eventually_le one_pos (hg.mono fun _ h => by simpa using h)
 
 end EvBound
 
@@ -153,9 +130,6 @@ lemma two_log_two_sub_one_pos : 0 < 2 * Real.log 2 - 1 := by
 
 lemma l_lt_ell1 (T : ℝ) : l T < ell1 T := by
   rw [ell1_eq]; linarith [two_log_two_sub_one_pos]
-
-lemma ell1_tendsto_atTop : Tendsto ell1 atTop atTop :=
-  tendsto_atTop_mono (fun T => (l_lt_ell1 T).le) l_tendsto_atTop
 
 variable (P : Params)
 
@@ -352,86 +326,210 @@ structure Data (P : Params) where
 
 variable {P : Params} (D : Data P)
 
-/-- Hypotheses of the [thm:traces] assembly = conclusions of the §5 sub-results and of the
-classical inputs, on the abstract data `D`.  Paper labels in each field's docstring. -/
-structure Facts : Prop where
+/-- Generic base hypotheses of the `[thm:traces]` assembly over an arbitrary density log `ell1f ≥ l`
+and remainder scales `(errTrace, errEnds, errPP, errMuP, errPPi)` (extended by flat-top `FactsG`,
+window-general `ThmD.FactsDG`, and `XiPrime.FactsXi`). -/
+structure TraceFactsSpec (ell1f errTrace errEnds errPP errMuP errPPi : ℝ → ℝ) (D : Data P) : Prop where
   lam_pos : 0 < P.lam
   lam_le_one : P.lam ≤ 1
   one_le_w : 1 ≤ P.w
-  /-- [eq:abdef]: `1 − 2w/L ≤ b ≤ a ≤ 1` (for `T` large, so that `w ≤ L/8`). -/
-  abdef : ∀ᶠ T in atTop, 1 - 2 * P.w / P.L T ≤ D.bT T ∧ D.bT T ≤ D.aT T ∧ D.aT T ≤ 1
-  /-- [eq:RvM] (H-RvM): `N(T,2T) = T ℓ₁/2π + O(l)`. -/
-  rvm : EvBound (fun T => D.Ncnt T - T * ell1 T / (2 * π)) l
-  /-- [eq:muints], second formula (from H-Γ): `∫_T^{2T} μ² = (T ℓ₁²/4π²)(1 + O(l⁻²))`. -/
-  muints2 : EvBound (fun T => D.intMu2 T - T * ell1 T ^ 2 / (4 * π ^ 2))
-      (fun T => T * ell1 T ^ 2 / (4 * π ^ 2) / l T ^ 2)
-  /-- [prop:trace]: `tr G̃ = a L N(T,2T) + O(L √X)`. -/
-  prop_trace : EvBound (fun T => D.trG T - D.aT T * P.L T * D.Ncnt T)
-      (fun T => P.L T * Real.sqrt (P.X T))
-  /-- [lem:ends]: `tr G̃² = 𝓜 + O(L l log l (l² + X))`. -/
-  lem_ends : EvBound (fun T => D.trG2 T - D.Mtot T)
-      (fun T => P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T))
-  /-- [eq:Msplit]: bilinear expansion of `𝓜 = 𝓜[ν_X, ν_X]`, `ν_X = μ + Π_X + P_X`. -/
+  /-- `l T ≤ ell1f T` eventually (`ell1` for `ζ`, `ell1q q` for `L(s, χ)`). -/
+  ell1_ge : ∀ᶠ T in atTop, l T ≤ ell1f T
+  /-- [eq:RvM] (H-RvM): `N(T,2T) = T ell1f/2π + O(l)`. -/
+  rvm : EvBound (fun T => D.Ncnt T - T * ell1f T / (2 * π)) l
+  /-- [eq:muints], second formula (from H-Γ): `∫_T^{2T} μ² = (T ell1f²/4π²)(1 + O(l⁻²))`. -/
+  muints2 : EvBound (fun T => D.intMu2 T - T * ell1f T ^ 2 / (4 * π ^ 2))
+      (fun T => T * ell1f T ^ 2 / (4 * π ^ 2) / l T ^ 2)
+  /-- [prop:trace]: `tr G̃ = a L N(T,2T) + O(errTrace)`. -/
+  prop_trace : EvBound (fun T => D.trG T - D.aT T * P.L T * D.Ncnt T) errTrace
+  /-- [lem:ends]: `tr G̃² = 𝓜 + O(errEnds)`. -/
+  lem_ends : EvBound (fun T => D.trG2 T - D.Mtot T) errEnds
+  /-- [eq:Msplit]: bilinear expansion of `𝓜 = 𝓜[ν_X, ν_X]`. -/
   Msplit : ∀ᶠ T in atTop, D.Mtot T =
       D.Mmumu T + D.MPP T + 2 * D.MmuP T + 2 * D.MmuPi T + 2 * D.MPPi T + D.MPiPi T
   /-- [prop:mumu], first form: `𝓜[μ,μ] = 2π b L ∫_T^{2T} μ² + O(l² log L)`. -/
   prop_mumu : EvBound (fun T => D.Mmumu T - 2 * π * D.bT T * P.L T * D.intMu2 T)
       (fun T => l T ^ 2 * Real.log (P.L T))
-  /-- [prop:PP] (this file, §3), first form:
-    `𝓜[P_X,P_X] = (T/π) Σ_{n≤X} Λ(n)²/n g(log n) + O(L² X)`. -/
-  prop_PP : EvBound (fun T => D.MPP T - T / π * D.sumL2g T) (fun T => P.L T ^ 2 * P.X T)
-  /-- [prop:PP] (this file, §3), sandwich lower half: `Σ a_n² g(y_n) ≥ (L−2w)³/6 − O(L²)`. -/
+  /-- [prop:PP], first form: `𝓜[P_X,P_X] = (T/π) Σ a_n² g(log n) + O(errPP)`. -/
+  prop_PP : EvBound (fun T => D.MPP T - T / π * D.sumL2g T) errPP
+  /-- [prop:cross]: `𝓜[μ,P_X] ≪ errMuP`. -/
+  cross_muP : EvBound D.MmuP errMuP
+  /-- [prop:cross]: `𝓜[μ,Π_X] ≪ l L √X`. -/
+  cross_muPi : EvBound D.MmuPi (fun T => l T * P.L T * Real.sqrt (P.X T))
+  /-- [prop:cross]: `𝓜[P_X,Π_X] ≪ errPPi`. -/
+  cross_PPi : EvBound D.MPPi errPPi
+  /-- [prop:cross]: `𝓜[Π_X,Π_X] ≪ L X / T`. -/
+  cross_PiPi : EvBound D.MPiPi (fun T => P.L T * P.X T / T)
+
+/-- Standard-error base hypotheses of `[thm:traces]` for `ζ` and `L(s, χ)`. -/
+abbrev TraceFactsBase (ell1f : ℝ → ℝ) (D : Data P) : Prop :=
+  TraceFactsSpec ell1f
+    (fun T => P.L T * Real.sqrt (P.X T))
+    (fun T => P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T))
+    (fun T => P.L T ^ 2 * P.X T)
+    (fun T => l T * Real.sqrt (P.X T))
+    (fun T => P.L T * P.X T) D
+
+/-- Flat-top `[thm:traces]` hypotheses over an arbitrary density log `ell1f ≥ l`
+(instantiated at `ell1` for `ζ` and `ell1q q` for `L(s, χ)`). -/
+structure FactsG (ell1f : ℝ → ℝ) (D : Data P) : Prop extends toTraceFactsBase : TraceFactsBase ell1f D where
+  /-- [eq:abdef]: `1 − 2w/L ≤ b ≤ a ≤ 1`. -/
+  abdef : ∀ᶠ T in atTop, 1 - 2 * P.w / P.L T ≤ D.bT T ∧ D.bT T ≤ D.aT T ∧ D.aT T ≤ 1
+  /-- [prop:PP] sandwich lower half: `Σ a_n² g(y_n) ≥ (L−2w)³/6 − O(L²)`. -/
   sum_lower : EvBound (fun T => min (D.sumL2g T - (P.L T - 2 * P.w) ^ 3 / 6) 0)
       (fun T => P.L T ^ 2)
   /-- sandwich upper half: `Σ a_n² g(y_n) ≤ L³/6 + O(L²)`. -/
   sum_upper : EvBound (fun T => max (D.sumL2g T - P.L T ^ 3 / 6) 0) (fun T => P.L T ^ 2)
-  /-- [prop:cross]: `𝓜[μ,P_X] ≪ l √X`. -/
-  cross_muP : EvBound D.MmuP (fun T => l T * Real.sqrt (P.X T))
-  /-- [prop:cross]: `𝓜[μ,Π_X] ≪ l L √X`. -/
-  cross_muPi : EvBound D.MmuPi (fun T => l T * P.L T * Real.sqrt (P.X T))
-  /-- [prop:cross]: `𝓜[P_X,Π_X] ≪ L X`. -/
-  cross_PPi : EvBound D.MPPi (fun T => P.L T * P.X T)
-  /-- [prop:cross]: `𝓜[Π_X,Π_X] ≪ L X / T`. -/
-  cross_PiPi : EvBound D.MPiPi (fun T => P.L T * P.X T / T)
+
+/-- The `ζ`-instance of `FactsG` (`ell1f = ell1`). -/
+abbrev Facts (D : Data P) : Prop := FactsG ell1 D
+
+/-- From `N − Tℓ/(2π) = O(l)` and `l ≤ ℓ` eventually: `T l/(4π) ≤ N`. -/
+lemma Ncnt_lower_of {Ncnt ℓ : ℝ → ℝ}
+    (hrvm : EvBound (fun T => Ncnt T - T * ℓ T / (2 * π)) l)
+    (hℓ : ∀ᶠ T in atTop, l T ≤ ℓ T) :
+    ∀ᶠ T in atTop, T * l T / (4 * π) ≤ Ncnt T := by
+  obtain ⟨A, hA, hN⟩ := hrvm.eventually_le
+  filter_upwards [hN, eventually_ge_atTop (4 * π * A), eventually_l_ge 0, hℓ]
+    with T hN hTA hl hle
+  have hπ := Real.pi_pos
+  have h1 : -(A * l T) ≤ Ncnt T - T * ℓ T / (2 * π) := (abs_le.mp hN).1
+  have h2 : T * l T ≤ T * ℓ T := mul_le_mul_of_nonneg_left hle (by nlinarith)
+  have h3 : T * l T / (2 * π) ≤ T * ℓ T / (2 * π) :=
+    div_le_div_of_nonneg_right h2 (by positivity)
+  have h4 : T * l T / (4 * π) = T * l T / (2 * π) - T * l T / (4 * π) := by ring
+  have h5 : A * l T ≤ T * l T / (4 * π) := by
+    rw [le_div_iff₀ (by positivity)]; nlinarith
+  linarith
+
+/-- From `T l/(4π) ≤ N` eventually: `T ≤ 4π N`. -/
+lemma T_le_Ncnt_of {Ncnt : ℝ → ℝ}
+    (hN : ∀ᶠ T in atTop, T * l T / (4 * π) ≤ Ncnt T) :
+    ∀ᶠ T in atTop, T ≤ 4 * π * Ncnt T := by
+  filter_upwards [hN, eventually_l_ge 1, eventually_ge_atTop 0] with T hN hl hT
+  have hπ := Real.pi_pos
+  have : T * l T ≤ 4 * π * Ncnt T := by rw [div_le_iff₀ (by positivity)] at hN; linarith
+  nlinarith
+
+/-- From `T l/(4π) ≤ N` eventually: `0 < N`. -/
+lemma Ncnt_pos_of {Ncnt : ℝ → ℝ}
+    (hN : ∀ᶠ T in atTop, T * l T / (4 * π) ≤ Ncnt T) :
+    ∀ᶠ T in atTop, 0 < Ncnt T := by
+  filter_upwards [hN, eventually_l_ge 1, eventually_ge_atTop 1] with T hN hl hT
+  have hπ := Real.pi_pos
+  have h0 : (0:ℝ) < T * l T / (4 * π) := by positivity
+  linarith
+
+/-- Common height regime: `T,l,log l,L,X ≥ 1`, `L ≤ l`, `X ≤ T`. -/
+lemma regime_of (P : Params) (hlam : 0 < P.lam) (hle : P.lam ≤ 1) :
+    ∀ᶠ T in atTop, 1 ≤ T ∧ 1 ≤ l T ∧ 1 ≤ Real.log (l T) ∧ 1 ≤ P.L T ∧ 1 ≤ P.X T ∧
+      P.L T ≤ l T ∧ P.X T ≤ T := by
+  filter_upwards [eventually_ge_atTop 1, eventually_l_ge 1, eventually_log_l_ge 1,
+    eventually_L_ge P hlam 1, eventually_one_le_X P hlam, eventually_X_le_T P hlam hle]
+    with T h1 h2 h3 h4 h5 h6
+  exact ⟨h1, h2, h3, h4, h5, L_le_l P hle (by linarith), h6⟩
 
 /-! ### The assembly -/
 
+section assemblyBase
+variable {ell1f errTrace errEnds errPP errMuP errPPi : ℝ → ℝ} {D : Data P}
+variable (h : TraceFactsSpec ell1f errTrace errEnds errPP errMuP errPPi D)
+include h
+
+/-- From [eq:RvM]: eventually `T l /(4π) ≤ N(T,2T)` (and hence `N > 0`). -/
+lemma TraceFactsSpec.Ncnt_lower : ∀ᶠ T in atTop, T * l T / (4 * π) ≤ D.Ncnt T :=
+  Ncnt_lower_of h.rvm h.ell1_ge
+
+/-- eventually `T ≤ 4π N(T,2T)`. -/
+lemma TraceFactsSpec.T_le_Ncnt : ∀ᶠ T in atTop, T ≤ 4 * π * D.Ncnt T :=
+  T_le_Ncnt_of h.Ncnt_lower
+
+lemma TraceFactsSpec.Ncnt_pos : ∀ᶠ T in atTop, 0 < D.Ncnt T :=
+  Ncnt_pos_of h.Ncnt_lower
+
+/-- The common regime `T ≥ 1, l ≥ 1, log l ≥ 1, L ≥ 1, X ≥ 1, L ≤ l, X ≤ T` (eventually). -/
+lemma TraceFactsSpec.regime : ∀ᶠ T in atTop, 1 ≤ T ∧ 1 ≤ l T ∧ 1 ≤ Real.log (l T) ∧ 1 ≤ P.L T ∧
+    1 ≤ P.X T ∧ P.L T ≤ l T ∧ P.X T ≤ T :=
+  regime_of P h.lam_pos h.lam_le_one
+
+/-- Generic combination of the bilinear `Msplit` remainders into `O(errEnds)`. -/
+theorem TraceFactsSpec.tr2_first_of
+    (dom : ∀ᶠ T in atTop,
+      l T ^ 2 * Real.log (P.L T) ≤ 1 * errEnds T ∧
+      errPP T ≤ 1 * errEnds T ∧
+      errMuP T ≤ 1 * errEnds T ∧
+      l T * P.L T * Real.sqrt (P.X T) ≤ 1 * errEnds T ∧
+      errPPi T ≤ 1 * errEnds T ∧
+      P.L T * P.X T / T ≤ 1 * errEnds T) :
+    EvBound (fun T => D.trG2 T - (2 * π * D.bT T * P.L T * D.intMu2 T + T / π * D.sumL2g T))
+      errEnds := by
+  have e3 := h.prop_mumu.mono_right' one_pos (dom.mono fun _ h => h.1)
+  have e4 := h.prop_PP.mono_right' one_pos (dom.mono fun _ h => h.2.1)
+  have e5 := h.cross_muP.mono_right' one_pos (dom.mono fun _ h => h.2.2.1)
+  have e6 := h.cross_muPi.mono_right' one_pos (dom.mono fun _ h => h.2.2.2.1)
+  have e7 := h.cross_PPi.mono_right' one_pos (dom.mono fun _ h => h.2.2.2.2.1)
+  have e8 := h.cross_PiPi.mono_right' one_pos (dom.mono fun _ h => h.2.2.2.2.2)
+  have S := h.lem_ends.add (e3.add (e4.add (((e5.const_mul 2).add (e6.const_mul 2)).add
+    ((e7.const_mul 2).add e8))))
+  refine S.congr_left ?_
+  filter_upwards [h.Msplit] with T hM
+  rw [hM]; ring
+
+end assemblyBase
+
+/-- Shared 6-way dominance helper for `tr2_first` (used in `PrimeSideB` and `XiPrime/PrimeSide/Traces`). -/
+lemma tr2_dom_of {T lT L X errPP errMuP errPPi R : ℝ}
+    (hT : 1 ≤ T) (hl : 1 ≤ lT) (hL : 1 ≤ L) (hX : 1 ≤ X) (hLl : L ≤ lT)
+    (h1 : lT ^ 2 * Real.log lT ≤ R) (h2 : L * lT * X ≤ R)
+    (hPP : errPP ≤ R) (hMuP : errMuP ≤ R) (hPPi : errPPi ≤ R) :
+    lT ^ 2 * Real.log L ≤ 1 * R ∧ errPP ≤ 1 * R ∧ errMuP ≤ 1 * R ∧
+      lT * L * Real.sqrt X ≤ 1 * R ∧ errPPi ≤ 1 * R ∧ L * X / T ≤ 1 * R := by
+  have hlogL : Real.log L ≤ Real.log lT := Real.log_le_log (by linarith) hLl
+  have hsX : Real.sqrt X ≤ X := by rw [Real.sqrt_le_left (by linarith)]; nlinarith
+  have hLX : L * X ≤ L * lT * X := by calc L * X = L * 1 * X := by ring
+    _ ≤ L * lT * X := by gcongr
+  rw [one_mul]
+  exact ⟨(mul_le_mul_of_nonneg_left hlogL (sq_nonneg _)).trans h1, hPP, hMuP,
+    le_trans (show lT * L * Real.sqrt X ≤ L * lT * X by
+      calc lT * L * Real.sqrt X ≤ lT * L * X := by gcongr
+        _ = L * lT * X := by ring) h2,
+    hPPi, ((div_le_self (by positivity) hT).trans hLX).trans h2⟩
+
+/-- [eq:tr2], first form (shared by flat-top `FactsG` and window-general `ThmD.FactsDG`):
+  `tr G̃² = 2π b L ∫_T^{2T} μ² + (T/π) Σ a_n² g(log n) + O(L l log l (l²+X))`. -/
+theorem TraceFactsSpec.tr2_first {ell1f : ℝ → ℝ} {D : Data P} (h : TraceFactsBase ell1f D) :
+    EvBound
+      (fun T => D.trG2 T - (2 * π * D.bT T * P.L T * D.intMu2 T + T / π * D.sumL2g T))
+      (fun T => P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T)) := by
+  refine h.tr2_first_of ?_
+  filter_upwards [h.regime] with T ⟨hT, hl, hlog, hL, hX, hLl, _⟩
+  have hsX : Real.sqrt (P.X T) ≤ P.X T := by rw [Real.sqrt_le_left (by linarith)]; nlinarith
+  have h2 : P.L T * l T * P.X T ≤ P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T) := by
+    calc P.L T * l T * P.X T = P.L T * l T * 1 * (0 + P.X T) := by ring
+      _ ≤ P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T) := by gcongr; nlinarith
+  exact tr2_dom_of hT hl hL hX hLl
+    (by calc l T ^ 2 * Real.log (l T) = 1 * l T * Real.log (l T) * l T := by ring
+          _ ≤ P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T) := by gcongr; nlinarith)
+    h2
+    (le_trans (show P.L T ^ 2 * P.X T ≤ P.L T * l T * P.X T by
+      calc P.L T ^ 2 * P.X T = P.L T * P.L T * P.X T := by ring
+        _ ≤ P.L T * l T * P.X T := by gcongr) h2)
+    (le_trans (show l T * Real.sqrt (P.X T) ≤ P.L T * l T * P.X T by
+      calc l T * Real.sqrt (P.X T) = 1 * l T * Real.sqrt (P.X T) := by ring
+        _ ≤ P.L T * l T * P.X T := by gcongr) h2)
+    (le_trans (show P.L T * P.X T ≤ P.L T * l T * P.X T by
+      calc P.L T * P.X T = P.L T * 1 * P.X T := by ring
+        _ ≤ P.L T * l T * P.X T := by gcongr) h2)
+
 section assembly
-variable {D} (h : Facts D)
+variable {ell1f : ℝ → ℝ} {D} (h : FactsG ell1f D)
 include h
 
 /-- [eq:tr1], first equality — this is [prop:trace] verbatim. -/
 theorem tr1 : EvBound (fun T => D.trG T - D.aT T * P.L T * D.Ncnt T)
     (fun T => P.L T * Real.sqrt (P.X T)) := h.prop_trace
 
-/-- From [eq:RvM]: eventually `T l /(4π) ≤ N(T,2T)` (and hence `N > 0`). -/
-lemma Ncnt_lower : ∀ᶠ T in atTop, T * l T / (4 * π) ≤ D.Ncnt T := by
-  obtain ⟨A, hA, hN⟩ := h.rvm.eventually_le
-  filter_upwards [hN, eventually_ge_atTop (4 * π * A), eventually_l_ge 0] with T hN hTA hl
-  have hπ := Real.pi_pos
-  have h1 : -(A * l T) ≤ D.Ncnt T - T * ell1 T / (2 * π) := (abs_le.mp hN).1
-  have h2 : T * l T ≤ T * ell1 T := mul_le_mul_of_nonneg_left (l_le_ell1 T) (by nlinarith)
-  have h3 : T * l T / (2 * π) ≤ T * ell1 T / (2 * π) := div_le_div_of_nonneg_right h2 (by positivity)
-  have h4 : T * l T / (4 * π) = T * l T / (2 * π) - T * l T / (4 * π) := by ring
-  have h5 : A * l T ≤ T * l T / (4 * π) := by
-    rw [le_div_iff₀ (by positivity)]; nlinarith
-  linarith
-
-/-- eventually `T ≤ 4π N(T,2T)`. -/
-lemma T_le_Ncnt : ∀ᶠ T in atTop, T ≤ 4 * π * D.Ncnt T := by
-  filter_upwards [Ncnt_lower h, eventually_l_ge 1, eventually_ge_atTop 0] with T hN hl hT
-  have hπ := Real.pi_pos
-  have : T * l T ≤ 4 * π * D.Ncnt T := by rw [div_le_iff₀ (by positivity)] at hN; linarith
-  nlinarith
-
-lemma Ncnt_pos : ∀ᶠ T in atTop, 0 < D.Ncnt T := by
-  filter_upwards [Ncnt_lower h, eventually_l_ge 1, eventually_ge_atTop 1] with T hN hl hT
-  have hπ := Real.pi_pos
-  exact lt_of_lt_of_le (by positivity) (le_trans (by gcongr : T * 1 / (4 * π) ≤ _) hN)
-    |> fun h => by simpa using h
-
-/-- [eq:tr1], second equality: `tr G̃ = L N(T,2T)(1 + O(𝓔_T))`.
-  Paper: from `1 − 2w/L ≤ a ≤ 1`, `L N ≫ L T l` and `√X ≤ T^{λ/2}`. -/
+/-- [eq:tr1], second equality: `tr G̃ = L N(T,2T)(1 + O(𝓔_T))`. -/
 theorem tr1' : EvBound (fun T => D.trG T - P.L T * D.Ncnt T)
     (fun T => P.calE T * (P.L T * D.Ncnt T)) := by
   obtain ⟨C₁, hC₁, h1⟩ := h.prop_trace.eventually_le
@@ -439,7 +537,7 @@ theorem tr1' : EvBound (fun T => D.trG T - P.L T * D.Ncnt T)
   have hw : 0 ≤ P.w := by linarith [h.one_le_w]
   refine EvBound.of_eventually_le (c := 4 * π * C₁ + 2) (by positivity) ?_
   filter_upwards [h1, h.abdef, calE_ge_w_div_L hlam hw, calE_ge_rpow hlam hw,
-    calE_nonneg_eventually hlam hw, T_le_Ncnt h, Ncnt_pos h, eventually_ge_atTop 1,
+    calE_nonneg_eventually hlam hw, h.T_le_Ncnt, h.Ncnt_pos, eventually_ge_atTop 1,
     eventually_L_ge P hlam 1] with T h1 hab hEw hEr hE0 hTN hN0 hT1 hL1
   obtain ⟨hb1, hba, ha1⟩ := hab
   have hT0 : 0 < T := by linarith
@@ -448,7 +546,6 @@ theorem tr1' : EvBound (fun T => D.trG T - P.L T * D.Ncnt T)
   set L := P.L T
   set E := P.calE T
   have hLN : 0 ≤ L * N := mul_nonneg hL0 hN0.le
-  -- the taper discrepancy (1 - a) L N ≤ (2w/L) L N ≤ 2 E L N
   have hA : |D.aT T * L * N - L * N| ≤ 2 * E * (L * N) := by
     have : D.aT T * L * N - L * N = -((1 - D.aT T) * (L * N)) := by ring
     rw [this, abs_neg, abs_of_nonneg (mul_nonneg (by linarith) hLN)]
@@ -456,7 +553,6 @@ theorem tr1' : EvBound (fun T => D.trG T - P.L T * D.Ncnt T)
       have : 2 * P.w / L = 2 * (P.w / L) := by ring
       linarith
     exact mul_le_mul_of_nonneg_right h2 hLN
-  -- the √X term: C₁ L √X ≤ C₁ L T^{λ/2} = C₁ L T^{λ/2-1} T ≤ C₁ L E (4π N)
   have hB : C₁ * (L * Real.sqrt (P.X T)) ≤ 4 * π * C₁ * (E * (L * N)) := by
     have hs : Real.sqrt (P.X T) ≤ T ^ (P.lam / 2 - 1) * T := by
       rw [rpow_half_sub_one_mul hT0]; exact sqrt_X_le_rpow P hlam hT0
@@ -471,73 +567,87 @@ theorem tr1' : EvBound (fun T => D.trG T - P.L T * D.Ncnt T)
     _ ≤ 4 * π * C₁ * (E * (L * N)) + 2 * E * (L * N) := by linarith
     _ = (4 * π * C₁ + 2) * (E * (L * N)) := by ring
 
-/-- The common regime `T ≥ 1, l ≥ 1, log l ≥ 1, L ≥ 1, X ≥ 1, L ≤ l, X ≤ T` (eventually). -/
-lemma regime : ∀ᶠ T in atTop, 1 ≤ T ∧ 1 ≤ l T ∧ 1 ≤ Real.log (l T) ∧ 1 ≤ P.L T ∧ 1 ≤ P.X T ∧
-    P.L T ≤ l T ∧ P.X T ≤ T := by
-  have hlam := h.lam_pos
-  filter_upwards [eventually_ge_atTop 1, eventually_l_ge 1, eventually_log_l_ge 1,
-    eventually_L_ge P hlam 1, eventually_one_le_X P hlam, eventually_X_le_T P hlam h.lam_le_one]
-    with T h1 h2 h3 h4 h5 h6
-  exact ⟨h1, h2, h3, h4, h5, L_le_l P h.lam_le_one (by linarith), h6⟩
-
-/-- [eq:tr2], first form:
-  `tr G̃² = 2π b L ∫_T^{2T} μ² + (T/π) Σ Λ(n)²/n g(log n) + O(L l log l (l²+X))`. -/
-theorem tr2_first : EvBound
-    (fun T => D.trG2 T - (2 * π * D.bT T * P.L T * D.intMu2 T + T / π * D.sumL2g T))
-    (fun T => P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T)) := by
-  -- every secondary error term is ≤ R := L l log l (l² + X) in the regime
-  have e3 : EvBound (fun T => D.Mmumu T - 2 * π * D.bT T * P.L T * D.intMu2 T)
-      (fun T => P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T)) := by
-    refine h.prop_mumu.mono_right' one_pos ?_
-    filter_upwards [regime h] with T ⟨hT, hl, hlog, hL, hX, hLl, hXT⟩
-    have hlogL : Real.log (P.L T) ≤ Real.log (l T) := Real.log_le_log (by linarith) hLl
-    have hlogL0 : 0 ≤ Real.log (P.L T) := Real.log_nonneg hL
-    calc l T ^ 2 * Real.log (P.L T) ≤ l T ^ 2 * Real.log (l T) := by gcongr
-      _ = 1 * l T * Real.log (l T) * l T := by ring
-      _ ≤ P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T) := by gcongr; nlinarith
-      _ = _ := (one_mul _).symm
-  have e4 : EvBound (fun T => D.MPP T - T / π * D.sumL2g T)
-      (fun T => P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T)) := by
-    refine h.prop_PP.mono_right' one_pos ?_
-    filter_upwards [regime h] with T ⟨hT, hl, hlog, hL, hX, hLl, hXT⟩
-    calc P.L T ^ 2 * P.X T = P.L T * P.L T * 1 * P.X T := by ring
-      _ ≤ P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T) := by gcongr; nlinarith
-      _ = 1 * (P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T)) := (one_mul _).symm
-  have hsqrtX : ∀ᶠ T in atTop, Real.sqrt (P.X T) ≤ P.X T := by
-    filter_upwards [regime h] with T ⟨hT, hl, hlog, hL, hX, hLl, hXT⟩
-    rw [Real.sqrt_le_left (by linarith)]; nlinarith
-  have e5 : EvBound D.MmuP (fun T => P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T)) := by
-    refine h.cross_muP.mono_right' one_pos ?_
-    filter_upwards [regime h, hsqrtX] with T ⟨hT, hl, hlog, hL, hX, hLl, hXT⟩ hs
-    calc l T * Real.sqrt (P.X T) ≤ l T * P.X T := by gcongr
-      _ = 1 * l T * 1 * (0 + P.X T) := by ring
-      _ ≤ P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T) := by gcongr; nlinarith
-      _ = _ := (one_mul _).symm
-  have e6 : EvBound D.MmuPi (fun T => P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T)) := by
-    refine h.cross_muPi.mono_right' one_pos ?_
-    filter_upwards [regime h, hsqrtX] with T ⟨hT, hl, hlog, hL, hX, hLl, hXT⟩ hs
-    calc l T * P.L T * Real.sqrt (P.X T) ≤ l T * P.L T * P.X T := by gcongr
-      _ = P.L T * l T * 1 * (0 + P.X T) := by ring
-      _ ≤ P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T) := by gcongr; nlinarith
-      _ = _ := (one_mul _).symm
-  have e7 : EvBound D.MPPi (fun T => P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T)) := by
-    refine h.cross_PPi.mono_right' one_pos ?_
-    filter_upwards [regime h] with T ⟨hT, hl, hlog, hL, hX, hLl, hXT⟩
-    calc P.L T * P.X T = P.L T * 1 * 1 * (0 + P.X T) := by ring
-      _ ≤ P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T) := by gcongr; nlinarith
-      _ = _ := (one_mul _).symm
-  have e8 : EvBound D.MPiPi (fun T => P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T)) := by
-    refine h.cross_PiPi.mono_right' one_pos ?_
-    filter_upwards [regime h] with T ⟨hT, hl, hlog, hL, hX, hLl, hXT⟩
-    calc P.L T * P.X T / T ≤ P.L T * P.X T := div_le_self (by nlinarith) hT
-      _ = P.L T * 1 * 1 * (0 + P.X T) := by ring
-      _ ≤ P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T) := by gcongr; nlinarith
-      _ = _ := (one_mul _).symm
-  have S := h.lem_ends.add (e3.add (e4.add (((e5.const_mul 2).add (e6.const_mul 2)).add
-    ((e7.const_mul 2).add e8))))
-  refine S.congr_left ?_
-  filter_upwards [h.Msplit] with T hM
-  rw [hM]; ring
+omit h in
+/-- Generic pointwise core behind `[eq:tr2]` and `[eq:ratio-general]`: given `κ > 0` with
+`T L ℓ²/(2πκ) ≤ M₂`, bounds `|G2 − (b·TLℓ²/(2π) + T/π·S0)|` by `(2πκ CR + κ Cμ + 2κ CS)·E·M₂`. -/
+lemma tr2_pointwise_of (T L ℓ lT X E S S0 I2 b M₂ G2 w κ CR Cμ CS : ℝ)
+    (hT : 1 ≤ T) (hL : 1 ≤ L) (hl : 1 ≤ lT) (hlog : 1 ≤ Real.log lT) (hX : 1 ≤ X)
+    (hℓl : lT ≤ ℓ) (hLl : L ≤ lT) (hw : 1 ≤ w) (hκ : 0 < κ) (hb0 : 0 ≤ b) (hble1 : b ≤ 1)
+    (hMa : T * L * ℓ ^ 2 / (2 * π * κ) ≤ M₂)
+    (hE0 : 0 ≤ E) (hEw : w / L ≤ E) (hEmid : (lT ^ 2 + X) * Real.log lT / (T * lT) ≤ E)
+    (hCR : 0 ≤ CR) (hCμ : 0 ≤ Cμ) (hCS : 0 ≤ CS)
+    (hR : |G2 - (2 * π * b * L * I2 + T / π * S)| ≤ CR * (L * lT * Real.log lT * (lT ^ 2 + X)))
+    (hμ : |I2 - T * ℓ ^ 2 / (4 * π ^ 2)| ≤ Cμ * (T * ℓ ^ 2 / (4 * π ^ 2) / lT ^ 2))
+    (hS : |S - S0| ≤ CS * L ^ 2) :
+    |G2 - (b * (T * L * ℓ ^ 2 / (2 * π)) + T / π * S0)|
+      ≤ (2 * π * κ * CR + κ * Cμ + 2 * κ * CS) * (E * M₂) := by
+  have hπ : 0 < π := Real.pi_pos
+  have hT0 : 0 < T := by linarith
+  have hL0 : 0 < L := by linarith
+  have hl0 : 0 < lT := by linarith
+  have hℓ0 : 0 < ℓ := by linarith
+  have hlog0 : 0 ≤ Real.log lT := by linarith
+  have hX0 : 0 ≤ X := by linarith
+  have hM0 : 0 ≤ M₂ := le_trans (by positivity) hMa
+  have hE_L : 1 / L ≤ E := le_trans (by gcongr) hEw
+  have hE_l2 : 1 / lT ^ 2 ≤ E := by
+    refine le_trans ?_ hE_L
+    rw [div_le_div_iff₀ (by positivity) hL0, one_mul, one_mul]
+    calc L ≤ lT := hLl
+      _ = lT * 1 := (mul_one _).symm
+      _ ≤ lT * lT := by gcongr
+      _ = lT ^ 2 := (sq lT).symm
+  -- Piece A: R ≤ 2πκ E M₂
+  have hA : L * lT * Real.log lT * (lT ^ 2 + X) ≤ 2 * π * κ * (E * M₂) := by
+    have h1 : (lT ^ 2 + X) * Real.log lT / (T * lT) * (T * L * ℓ ^ 2 / (2 * π * κ)) ≤ E * M₂ :=
+      mul_le_mul hEmid hMa (by positivity) hE0
+    have h2 : 2 * π * κ * ((lT ^ 2 + X) * Real.log lT / (T * lT) * (T * L * ℓ ^ 2 / (2 * π * κ)))
+        = L * Real.log lT * (lT ^ 2 + X) * ℓ ^ 2 / lT := by
+      field_simp
+    have h3 : L * lT * Real.log lT * (lT ^ 2 + X) ≤ L * Real.log lT * (lT ^ 2 + X) * ℓ ^ 2 / lT := by
+      rw [le_div_iff₀ hl0]
+      have hll : lT * lT ≤ ℓ ^ 2 := by rw [sq]; exact mul_le_mul hℓl hℓl hl0.le hℓ0.le
+      have h0 : 0 ≤ L * Real.log lT * (lT ^ 2 + X) := by positivity
+      calc L * lT * Real.log lT * (lT ^ 2 + X) * lT = L * Real.log lT * (lT ^ 2 + X) * (lT * lT) := by
+            ring
+        _ ≤ L * Real.log lT * (lT ^ 2 + X) * ℓ ^ 2 := by gcongr
+    calc L * lT * Real.log lT * (lT ^ 2 + X)
+        ≤ L * Real.log lT * (lT ^ 2 + X) * ℓ ^ 2 / lT := h3
+      _ = 2 * π * κ * ((lT ^ 2 + X) * Real.log lT / (T * lT) * (T * L * ℓ ^ 2 / (2 * π * κ))) :=
+            h2.symm
+      _ ≤ 2 * π * κ * (E * M₂) := by gcongr
+  -- Piece B1: |2π b L (I2 − Tℓ²/(4π²))| ≤ κ Cμ E M₂
+  have hB1 : |2 * π * b * L * (I2 - T * ℓ ^ 2 / (4 * π ^ 2))| ≤ κ * Cμ * (E * M₂) := by
+    rw [abs_mul, abs_of_nonneg (by positivity : 0 ≤ 2 * π * b * L)]
+    calc 2 * π * b * L * |I2 - T * ℓ ^ 2 / (4 * π ^ 2)|
+        ≤ 2 * π * 1 * L * (Cμ * (T * ℓ ^ 2 / (4 * π ^ 2) / lT ^ 2)) := by gcongr
+      _ = κ * Cμ * ((1 / lT ^ 2) * (T * L * ℓ ^ 2 / (2 * π * κ))) := by field_simp; ring
+      _ ≤ κ * Cμ * (E * M₂) := by gcongr
+  -- Piece B3: |T/π (S − S0)| ≤ 2κ CS E M₂
+  have hB3 : |T / π * (S - S0)| ≤ 2 * κ * CS * (E * M₂) := by
+    rw [abs_mul, abs_of_nonneg (by positivity : 0 ≤ T / π)]
+    have hLℓ2 : L / ℓ ^ 2 ≤ 1 / L := by
+      rw [div_le_div_iff₀ (by positivity) hL0]
+      have hLℓ : L ≤ ℓ := le_trans hLl hℓl
+      nlinarith
+    calc T / π * |S - S0| ≤ T / π * (CS * L ^ 2) := by gcongr
+      _ = 2 * κ * CS * ((L / ℓ ^ 2) * (T * L * ℓ ^ 2 / (2 * π * κ))) := by field_simp
+      _ ≤ 2 * κ * CS * ((1 / L) * M₂) := by
+          apply mul_le_mul_of_nonneg_left _ (by positivity)
+          exact mul_le_mul hLℓ2 hMa (by positivity) (by positivity)
+      _ ≤ 2 * κ * CS * (E * M₂) := by gcongr
+  have hsplit : (2 * π * b * L * I2 + T / π * S) - (b * (T * L * ℓ ^ 2 / (2 * π)) + T / π * S0)
+      = 2 * π * b * L * (I2 - T * ℓ ^ 2 / (4 * π ^ 2)) + T / π * (S - S0) := by
+    field_simp; ring
+  calc |G2 - (b * (T * L * ℓ ^ 2 / (2 * π)) + T / π * S0)|
+      ≤ |G2 - (2 * π * b * L * I2 + T / π * S)|
+        + |(2 * π * b * L * I2 + T / π * S) - (b * (T * L * ℓ ^ 2 / (2 * π)) + T / π * S0)| :=
+        abs_sub_le _ _ _
+    _ ≤ CR * (L * lT * Real.log lT * (lT ^ 2 + X))
+        + (|2 * π * b * L * (I2 - T * ℓ ^ 2 / (4 * π ^ 2))| + |T / π * (S - S0)|) := by
+        gcongr; rw [hsplit]; exact abs_add_le _ _
+    _ ≤ CR * (2 * π * κ * (E * M₂)) + (κ * Cμ * (E * M₂) + 2 * κ * CS * (E * M₂)) := by gcongr
+    _ = (2 * π * κ * CR + κ * Cμ + 2 * κ * CS) * (E * M₂) := by ring
 
 omit h in
 /-- The pointwise inequality behind [eq:tr2] (second form), with every quantity a real variable:
@@ -555,65 +665,16 @@ lemma tr2_pointwise (T L ℓ lT X E S I2 b G2 w CR Cμ Cu Cl : ℝ)
   have hπ : 0 < π := Real.pi_pos
   have hT0 : 0 < T := by linarith
   have hL0 : 0 < L := by linarith
-  have hl0 : 0 < lT := by linarith
-  have hℓ0 : 0 < ℓ := by linarith
-  have hlog0 : 0 ≤ Real.log lT := by linarith
-  have hX0 : 0 ≤ X := by linarith
   have hw0 : 0 ≤ w := by linarith
   have hb0 : 0 ≤ b := by
     have : 2 * w / L ≤ 1 := by rw [div_le_one hL0]; linarith only [hL2w]
     linarith only [this, hb1]
-  -- the main term and its two lower bounds
   set M₂ := T * L / (2 * π) * (ℓ ^ 2 + L ^ 2 / 3) with hM₂def
-  have hM : M₂ = T * L * ℓ ^ 2 / (2 * π) + T * L ^ 3 / (6 * π) := by rw [hM₂def]; ring
-  have hMa : T * L * ℓ ^ 2 / (2 * π) ≤ M₂ := by
-    rw [hM]; linarith only [show 0 ≤ T * L ^ 3 / (6 * π) by positivity]
-  have hMb : T * L ^ 3 / (6 * π) ≤ M₂ := by
-    rw [hM]; linarith only [show 0 ≤ T * L * ℓ ^ 2 / (2 * π) by positivity]
-  have hM0 : 0 ≤ M₂ := le_trans (by positivity) hMb
-  have hEM0 : 0 ≤ E * M₂ := mul_nonneg hE0 hM0
-  -- 1/L ≤ E and 1/l² ≤ E
-  have hE_L : 1 / L ≤ E := le_trans (by gcongr) hEw
-  have hE_l2 : 1 / lT ^ 2 ≤ E := by
-    refine le_trans ?_ hE_L
-    rw [div_le_div_iff₀ (by positivity) hL0, one_mul, one_mul]
-    calc L ≤ lT := hLl
-      _ = lT * 1 := (mul_one _).symm
-      _ ≤ lT * lT := by gcongr
-      _ = lT ^ 2 := (sq lT).symm
-  -- Piece A: R ≤ 2π E M₂
-  have hA : L * lT * Real.log lT * (lT ^ 2 + X) ≤ 2 * π * (E * M₂) := by
-    have h1 : (lT ^ 2 + X) * Real.log lT / (T * lT) * (T * L * ℓ ^ 2 / (2 * π)) ≤ E * M₂ :=
-      mul_le_mul hEmid hMa (by positivity) hE0
-    have h2 : 2 * π * ((lT ^ 2 + X) * Real.log lT / (T * lT) * (T * L * ℓ ^ 2 / (2 * π)))
-        = L * Real.log lT * (lT ^ 2 + X) * ℓ ^ 2 / lT := by
-      field_simp
-    have h3 : L * lT * Real.log lT * (lT ^ 2 + X) ≤ L * Real.log lT * (lT ^ 2 + X) * ℓ ^ 2 / lT := by
-      rw [le_div_iff₀ hl0]
-      have hll : lT * lT ≤ ℓ ^ 2 := by rw [sq]; exact mul_le_mul hℓl hℓl hl0.le hℓ0.le
-      have h0 : 0 ≤ L * Real.log lT * (lT ^ 2 + X) := by positivity
-      calc L * lT * Real.log lT * (lT ^ 2 + X) * lT = L * Real.log lT * (lT ^ 2 + X) * (lT * lT) := by
-            ring
-        _ ≤ L * Real.log lT * (lT ^ 2 + X) * ℓ ^ 2 := by gcongr
-    calc L * lT * Real.log lT * (lT ^ 2 + X)
-        ≤ L * Real.log lT * (lT ^ 2 + X) * ℓ ^ 2 / lT := h3
-      _ = 2 * π * ((lT ^ 2 + X) * Real.log lT / (T * lT) * (T * L * ℓ ^ 2 / (2 * π))) := h2.symm
-      _ ≤ 2 * π * (E * M₂) := by gcongr
-  -- Piece B1: |2π b L (I2 − Tℓ²/(4π²))| ≤ Cμ E M₂
-  have hB1 : |2 * π * b * L * (I2 - T * ℓ ^ 2 / (4 * π ^ 2))| ≤ Cμ * (E * M₂) := by
-    rw [abs_mul, abs_of_nonneg (by positivity : 0 ≤ 2 * π * b * L)]
-    calc 2 * π * b * L * |I2 - T * ℓ ^ 2 / (4 * π ^ 2)|
-        ≤ 2 * π * 1 * L * (Cμ * (T * ℓ ^ 2 / (4 * π ^ 2) / lT ^ 2)) := by gcongr
-      _ = Cμ * ((1 / lT ^ 2) * (T * L * ℓ ^ 2 / (2 * π))) := by field_simp; ring
-      _ ≤ Cμ * (E * M₂) := by gcongr
-  -- Piece B2: |(b − 1) T L ℓ²/(2π)| ≤ 2 E M₂
-  have hB2 : |(b - 1) * (T * L * ℓ ^ 2 / (2 * π))| ≤ 2 * (E * M₂) := by
-    rw [abs_mul, abs_of_nonpos (by linarith only [hble1]), abs_of_nonneg (by positivity)]
-    calc -(b - 1) * (T * L * ℓ ^ 2 / (2 * π)) ≤ (2 * w / L) * M₂ := by
-          apply mul_le_mul (by linarith only [hb1]) hMa (by positivity) (by positivity)
-      _ = 2 * ((w / L) * M₂) := by ring
-      _ ≤ 2 * (E * M₂) := by gcongr
-  -- Piece B3: |T/π (S − L³/6)| ≤ 6 (Cu + Cl + 2w) E M₂
+  have hMa : T * L * ℓ ^ 2 / (2 * π * 1) ≤ M₂ := by
+    rw [hM₂def, mul_one]
+    have : T * L / (2 * π) * (ℓ ^ 2 + L ^ 2 / 3) = T * L * ℓ ^ 2 / (2 * π) + T * L ^ 3 / (6 * π) := by ring
+    linarith only [this, show 0 ≤ T * L ^ 3 / (6 * π) by positivity]
+  have hM0 : 0 ≤ M₂ := le_trans (by positivity) hMa
   have hSlo' : -((Cl + 2 * w) * L ^ 2) ≤ S - L ^ 3 / 6 := by
     have h2 : -(2 * w * L ^ 2) ≤ (L - 2 * w) ^ 3 / 6 - L ^ 3 / 6 := by
       have e : (L - 2 * w) ^ 3 / 6 - L ^ 3 / 6 - (-(2 * w * L ^ 2))
@@ -623,57 +684,161 @@ lemma tr2_pointwise (T L ℓ lT X E S I2 b G2 w CR Cμ Cu Cl : ℝ)
         mul_nonneg hw0 (by linarith only [hsq, mul_nonneg hw0 hL0.le, sq_nonneg w])
       linarith only [e, this]
     linarith only [h2, hSlo]
-  have hB3 : |T / π * (S - L ^ 3 / 6)| ≤ 6 * (Cu + Cl + 2 * w) * (E * M₂) := by
-    rw [abs_mul, abs_of_nonneg (by positivity : 0 ≤ T / π)]
-    have hS : |S - L ^ 3 / 6| ≤ (Cu + Cl + 2 * w) * L ^ 2 := by
-      rw [abs_le]
-      constructor <;> linarith only [hSlo', hSup, mul_nonneg hCu (sq_nonneg L),
-        mul_nonneg hCl (sq_nonneg L), mul_nonneg hw0 (sq_nonneg L)]
-    calc T / π * |S - L ^ 3 / 6| ≤ T / π * ((Cu + Cl + 2 * w) * L ^ 2) := by gcongr
-      _ = 6 * (Cu + Cl + 2 * w) * ((1 / L) * (T * L ^ 3 / (6 * π))) := by
-          field_simp
-      _ ≤ 6 * (Cu + Cl + 2 * w) * (E * M₂) := by gcongr
-  -- assemble
-  have hsplit : (2 * π * b * L * I2 + T / π * S) - M₂
-      = 2 * π * b * L * (I2 - T * ℓ ^ 2 / (4 * π ^ 2)) + (b - 1) * (T * L * ℓ ^ 2 / (2 * π))
-        + T / π * (S - L ^ 3 / 6) := by
-    rw [hM]; field_simp; ring
+  have hS : |S - L ^ 3 / 6| ≤ (Cu + Cl + 2 * w) * L ^ 2 := by
+    rw [abs_le]
+    constructor <;> linarith only [hSlo', hSup, mul_nonneg hCu (sq_nonneg L),
+      mul_nonneg hCl (sq_nonneg L), mul_nonneg hw0 (sq_nonneg L)]
+  have hcore := tr2_pointwise_of T L ℓ lT X E S (L ^ 3 / 6) I2 b M₂ G2 w 1 CR Cμ (Cu + Cl + 2 * w)
+    hT hL hl hlog hX hℓl hLl hw one_pos hb0 hble1 hMa hE0 hEw hEmid hCR hCμ (by positivity)
+    hR hμ hS
+  have hB2 : |(b - 1) * (T * L * ℓ ^ 2 / (2 * π))| ≤ 2 * (E * M₂) := by
+    rw [abs_mul, abs_of_nonpos (by linarith only [hble1]), abs_of_nonneg (by positivity)]
+    have hMa' : T * L * ℓ ^ 2 / (2 * π) ≤ M₂ := by simpa using hMa
+    calc -(b - 1) * (T * L * ℓ ^ 2 / (2 * π)) ≤ (2 * w / L) * M₂ :=
+          mul_le_mul (by linarith only [hb1]) hMa' (by positivity) (by positivity)
+      _ = 2 * ((w / L) * M₂) := by ring
+      _ ≤ 2 * (E * M₂) := by gcongr
+  have hdiff : (b * (T * L * ℓ ^ 2 / (2 * π)) + T / π * (L ^ 3 / 6)) - M₂
+      = (b - 1) * (T * L * ℓ ^ 2 / (2 * π)) := by rw [hM₂def]; ring
   calc |G2 - M₂|
-      ≤ |G2 - (2 * π * b * L * I2 + T / π * S)| + |(2 * π * b * L * I2 + T / π * S) - M₂| :=
-        abs_sub_le _ _ _
-    _ ≤ CR * (L * lT * Real.log lT * (lT ^ 2 + X))
-        + (|2 * π * b * L * (I2 - T * ℓ ^ 2 / (4 * π ^ 2))| + |(b - 1) * (T * L * ℓ ^ 2 / (2 * π))|
-          + |T / π * (S - L ^ 3 / 6)|) := by
-        gcongr
-        rw [hsplit]; exact abs_add_three _ _ _
-    _ ≤ CR * (2 * π * (E * M₂)) + (Cμ * (E * M₂) + 2 * (E * M₂)
-          + 6 * (Cu + Cl + 2 * w) * (E * M₂)) := by gcongr
-    _ = (2 * π * CR + Cμ + 2 + 6 * (Cu + Cl + 2 * w)) * (E * M₂) := by ring
+      ≤ |G2 - (b * (T * L * ℓ ^ 2 / (2 * π)) + T / π * (L ^ 3 / 6))|
+        + |(b * (T * L * ℓ ^ 2 / (2 * π)) + T / π * (L ^ 3 / 6)) - M₂| := abs_sub_le _ _ _
+    _ ≤ (2 * π * 1 * CR + 1 * Cμ + 2 * 1 * (Cu + Cl + 2 * w)) * (E * M₂) + 2 * (E * M₂) := by
+        rw [hdiff]; exact add_le_add hcore hB2
+    _ ≤ (2 * π * CR + Cμ + 2 + 6 * (Cu + Cl + 2 * w)) * (E * M₂) := by
+        have hEM0 : 0 ≤ E * M₂ := mul_nonneg hE0 hM0
+        nlinarith
 
-/-- [eq:tr2], second form: `tr G̃² = (T L/2π)(ℓ₁² + L²/3)(1 + O(𝓔_T))`. -/
-theorem tr2 : EvBound (fun T => D.trG2 T - P.mainTr2 T) (fun T => P.calE T * P.mainTr2 T) := by
-  have hlam := h.lam_pos
-  have hw1 := h.one_le_w
+omit h in
+/-- Generic `[eq:tr2]` second-form assembly over an arbitrary density-log `ℓ ≥ l`. -/
+theorem tr2_of (P : Params) {ℓ bT trG2 intMu2 sumL2g : ℝ → ℝ}
+    (hlam : 0 < P.lam) (hlam1 : P.lam ≤ 1) (hw1 : 1 ≤ P.w)
+    (hℓ : ∀ᶠ T in atTop, l T ≤ ℓ T)
+    (hab : ∀ᶠ T in atTop, 1 - 2 * P.w / P.L T ≤ bT T ∧ bT T ≤ 1)
+    (hR : EvBound (fun T => trG2 T - (2 * π * bT T * P.L T * intMu2 T + T / π * sumL2g T))
+        (fun T => P.L T * l T * Real.log (l T) * (l T ^ 2 + P.X T)))
+    (hμ : EvBound (fun T => intMu2 T - T * ℓ T ^ 2 / (4 * π ^ 2))
+        (fun T => T * ℓ T ^ 2 / (4 * π ^ 2) / l T ^ 2))
+    (hSup : EvBound (fun T => max (sumL2g T - P.L T ^ 3 / 6) 0) (fun T => P.L T ^ 2))
+    (hSlo : EvBound (fun T => min (sumL2g T - (P.L T - 2 * P.w) ^ 3 / 6) 0) (fun T => P.L T ^ 2)) :
+    EvBound (fun T => trG2 T - T * P.L T / (2 * π) * (ℓ T ^ 2 + P.L T ^ 2 / 3))
+      (fun T => P.calE T * (T * P.L T / (2 * π) * (ℓ T ^ 2 + P.L T ^ 2 / 3))) := by
   have hw : 0 ≤ P.w := by linarith
-  obtain ⟨CR, hCR, hR⟩ := (tr2_first h).eventually_le
-  obtain ⟨Cμ, hCμ, hμ⟩ := h.muints2.eventually_le
-  obtain ⟨Cu, hCu, hu⟩ := h.sum_upper.eventually_le
-  obtain ⟨Cl, hCl, hlo⟩ := h.sum_lower.eventually_le
+  obtain ⟨CR, hCR, hR⟩ := hR.eventually_le
+  obtain ⟨Cμ, hCμ, hμ⟩ := hμ.eventually_le
+  obtain ⟨Cu, hCu, hu⟩ := hSup.eventually_le
+  obtain ⟨Cl, hCl, hlo⟩ := hSlo.eventually_le
   refine EvBound.of_eventually_le
     (c := 2 * π * CR + Cμ + 2 + 6 * (Cu + Cl + 2 * P.w)) (by positivity) ?_
-  filter_upwards [hR, hμ, hu, hlo, h.abdef, regime h, calE_ge_w_div_L hlam hw,
+  filter_upwards [hR, hμ, hu, hlo, hab, hℓ, regime_of P hlam hlam1, calE_ge_w_div_L hlam hw,
     calE_ge_mid hlam hw, calE_nonneg_eventually hlam hw, eventually_L_ge P hlam (2 * P.w)]
-    with T hR hμ hu hlo hab hreg hEw hEmid hE0 hL2w
+    with T hR hμ hu hlo hab hle hreg hEw hEmid hE0 hL2w
   obtain ⟨hT, hl, hlog, hL, hX, hLl, hXT⟩ := hreg
-  obtain ⟨hb1, hba, ha1⟩ := hab
-  have hSup : D.sumL2g T - P.L T ^ 3 / 6 ≤ Cu * P.L T ^ 2 := by
+  obtain ⟨hb1, hble1⟩ := hab
+  have hSup' : sumL2g T - P.L T ^ 3 / 6 ≤ Cu * P.L T ^ 2 := by
     rw [abs_of_nonneg (le_max_right _ _)] at hu
     exact (le_max_left _ _).trans hu
-  have hSlo : -(Cl * P.L T ^ 2) ≤ D.sumL2g T - (P.L T - 2 * P.w) ^ 3 / 6 :=
+  have hSlo' : -(Cl * P.L T ^ 2) ≤ sumL2g T - (P.L T - 2 * P.w) ^ 3 / 6 :=
     (abs_le.mp hlo).1.trans (min_le_left _ _)
-  exact tr2_pointwise T (P.L T) (ell1 T) (l T) (P.X T) (P.calE T) (D.sumL2g T) (D.intMu2 T)
-    (D.bT T) (D.trG2 T) P.w CR Cμ Cu Cl hT hL hl hlog hX (l_le_ell1 T) hLl hw1 hL2w hb1 (hba.trans ha1)
-    hE0 hEw hEmid hCR.le hCμ.le hCu.le hCl.le hR hμ hSup hSlo
+  exact tr2_pointwise T (P.L T) (ℓ T) (l T) (P.X T) (P.calE T) (sumL2g T) (intMu2 T)
+    (bT T) (trG2 T) P.w CR Cμ Cu Cl hT hL hl hlog hX hle hLl hw1 hL2w hb1 hble1
+    hE0 hEw hEmid hCR.le hCμ.le hCu.le hCl.le hR hμ hSup' hSlo'
+
+/-- [eq:tr2], second form over an arbitrary density log `ell1f ≥ l`. -/
+theorem tr2 : EvBound (fun T => D.trG2 T - T * P.L T / (2 * π) * (ell1f T ^ 2 + P.L T ^ 2 / 3))
+    (fun T => P.calE T * (T * P.L T / (2 * π) * (ell1f T ^ 2 + P.L T ^ 2 / 3))) :=
+  tr2_of P h.lam_pos h.lam_le_one h.one_le_w h.ell1_ge
+    (h.abdef.mono fun _ ⟨hb1, hba, ha1⟩ => ⟨hb1, hba.trans ha1⟩)
+    h.toTraceFactsBase.tr2_first h.muints2 h.sum_upper h.sum_lower
+
+omit h in
+/-- Generic pointwise inequality behind `[eq:ratio]` and `[eq:ratio-general]`: given any positive
+`cR`, `M₂`, `aa` satisfying the key identity `cR * M₂ = (aa * L)² * (Tℓ/(2π))`, controls
+`|G²/G2 − cR·N| ≤ 2(2πA + 5C₁ + C₂)·E·(cR·N)`. -/
+lemma ratio_pointwise_of (T L ℓ lT E N G G2 M₂ aa cR A C₁ C₂ : ℝ)
+    (hT : 1 ≤ T) (hL : 0 < L) (hℓ1 : 1 ≤ ℓ) (hℓl : lT ≤ ℓ) (hN0 : 0 < N) (hE0 : 0 ≤ E)
+    (hET : 1 / T ≤ E) (hA : 0 ≤ A) (hC₁ : 0 ≤ C₁) (hC₂ : 0 ≤ C₂)
+    (ha0 : 0 < aa) (hM0 : 0 < M₂) (hcR0 : 0 < cR)
+    (hs1 : C₁ * E ≤ 1 / 2) (hs2 : C₂ * E ≤ 1 / 2) (hTA : 2 * π * A ≤ T)
+    (hkey : cR * M₂ = (aa * L) ^ 2 * (T * ℓ / (2 * π)))
+    (h1 : |G - aa * L * N| ≤ C₁ * (E * (aa * L * N)))
+    (h2 : |G2 - M₂| ≤ C₂ * (E * M₂))
+    (hN : |N - T * ℓ / (2 * π)| ≤ A * lT) :
+    |G ^ 2 / G2 - cR * N| ≤ 2 * (2 * π * A + 5 * C₁ + C₂) * (E * (cR * N)) := by
+  have hπ : 0 < π := Real.pi_pos
+  have hT0 : 0 < T := by linarith only [hT]
+  have hℓ0 : 0 < ℓ := by linarith only [hℓ1]
+  set Φ₀ := cR * N with hΦ₀def
+  have hΦ0 : 0 < Φ₀ := mul_pos hcR0 hN0
+  have key : Φ₀ * M₂ = (aa * L) ^ 2 * N * (T * ℓ / (2 * π)) := by
+    rw [hΦ₀def]; linear_combination N * hkey
+  set α := G - aa * L * N with hαdef
+  set bb := G2 - M₂ with hbbdef
+  set δ := N - T * ℓ / (2 * π) with hδdef
+  have hbb : |bb| ≤ C₂ * (E * M₂) := h2
+  have hG2low : M₂ / 2 ≤ G2 := by
+    have hx1 : -(C₂ * (E * M₂)) ≤ bb := (abs_le.mp hbb).1
+    have hx2 : C₂ * (E * M₂) ≤ 1 / 2 * M₂ := by
+      rw [← mul_assoc]; exact mul_le_mul_of_nonneg_right hs2 hM0.le
+    linarith only [hx1, hx2, hbbdef]
+  have hG2pos : 0 < G2 := lt_of_lt_of_le (by positivity) hG2low
+  have hid : G ^ 2 - Φ₀ * G2 = (aa * L) ^ 2 * N * δ + 2 * (aa * L * N) * α + α ^ 2 - Φ₀ * bb := by
+    have hG : G = aa * L * N + α := by rw [hαdef]; ring
+    have hG2 : G2 = M₂ + bb := by rw [hbbdef]; ring
+    rw [hG, hG2, hδdef]
+    linear_combination (-1 : ℝ) * key
+  have hLN0 : 0 ≤ aa * L * N := by positivity
+  have hNup : N ≤ T * ℓ / (2 * π) + A * ℓ := by
+    have := (abs_le.mp hN).2
+    nlinarith only [this, hℓl, hA]
+  have hLN2 : (aa * L * N) ^ 2 ≤ 2 * (Φ₀ * M₂) := by
+    rw [key]
+    have h' : (aa * L * N) ^ 2 = (aa * L) ^ 2 * N * N := by ring
+    rw [h']
+    have hc : (aa * L) ^ 2 * N * N ≤ (aa * L) ^ 2 * N * (T * ℓ / (2 * π) + A * ℓ) :=
+      mul_le_mul_of_nonneg_left hNup (by positivity)
+    have hd : (aa * L) ^ 2 * N * (A * ℓ) ≤ (aa * L) ^ 2 * N * (T * ℓ / (2 * π)) := by
+      apply mul_le_mul_of_nonneg_left _ (by positivity)
+      rw [le_div_iff₀ (by positivity)]
+      nlinarith only [hTA, hℓ0, hA]
+    nlinarith only [hc, hd]
+  have t1 : |(aa * L) ^ 2 * N * δ| ≤ 2 * π * A * (E * (Φ₀ * M₂)) := by
+    rw [abs_mul, abs_of_nonneg (by positivity : 0 ≤ (aa * L) ^ 2 * N)]
+    calc (aa * L) ^ 2 * N * |δ| ≤ (aa * L) ^ 2 * N * (A * ℓ) := by
+          apply mul_le_mul_of_nonneg_left _ (by positivity)
+          exact hN.trans (mul_le_mul_of_nonneg_left hℓl hA)
+      _ = 2 * π * A * ((1 / T) * (Φ₀ * M₂)) := by rw [key]; field_simp
+      _ ≤ 2 * π * A * (E * (Φ₀ * M₂)) := by gcongr
+  have t2 : |2 * (aa * L * N) * α| ≤ 4 * C₁ * (E * (Φ₀ * M₂)) := by
+    rw [abs_mul, abs_of_nonneg (by positivity : 0 ≤ 2 * (aa * L * N))]
+    calc 2 * (aa * L * N) * |α| ≤ 2 * (aa * L * N) * (C₁ * (E * (aa * L * N))) := by gcongr
+      _ = 2 * C₁ * E * (aa * L * N) ^ 2 := by ring
+      _ ≤ 2 * C₁ * E * (2 * (Φ₀ * M₂)) := by gcongr
+      _ = 4 * C₁ * (E * (Φ₀ * M₂)) := by ring
+  have t3 : |α ^ 2| ≤ C₁ * (E * (Φ₀ * M₂)) := by
+    rw [abs_pow]
+    calc |α| ^ 2 ≤ (C₁ * (E * (aa * L * N))) ^ 2 := by gcongr
+      _ = (C₁ * E) * (C₁ * E) * (aa * L * N) ^ 2 := by ring
+      _ ≤ (C₁ * E) * (1 / 2) * (2 * (Φ₀ * M₂)) := by gcongr
+      _ = C₁ * (E * (Φ₀ * M₂)) := by ring
+  have t4 : |Φ₀ * bb| ≤ C₂ * (E * (Φ₀ * M₂)) := by
+    rw [abs_mul, abs_of_pos hΦ0]
+    calc Φ₀ * |bb| ≤ Φ₀ * (C₂ * (E * M₂)) := by gcongr
+      _ = C₂ * (E * (Φ₀ * M₂)) := by ring
+  have hnum : |G ^ 2 - Φ₀ * G2| ≤ (2 * π * A + 5 * C₁ + C₂) * (E * (Φ₀ * M₂)) := by
+    rw [hid]
+    calc |(aa * L) ^ 2 * N * δ + 2 * (aa * L * N) * α + α ^ 2 - Φ₀ * bb|
+        ≤ |(aa * L) ^ 2 * N * δ| + |2 * (aa * L * N) * α| + |α ^ 2| + |Φ₀ * bb| := by
+          refine (abs_sub _ _).trans ?_
+          linarith only [abs_add_three ((aa * L) ^ 2 * N * δ) (2 * (aa * L * N) * α) (α ^ 2)]
+      _ ≤ 2 * π * A * (E * (Φ₀ * M₂)) + 4 * C₁ * (E * (Φ₀ * M₂)) + C₁ * (E * (Φ₀ * M₂))
+          + C₂ * (E * (Φ₀ * M₂)) := by gcongr
+      _ = (2 * π * A + 5 * C₁ + C₂) * (E * (Φ₀ * M₂)) := by ring
+  have hq : G ^ 2 / G2 - Φ₀ = (G ^ 2 - Φ₀ * G2) / G2 := by field_simp
+  rw [hq, abs_div, abs_of_pos hG2pos, div_le_iff₀ hG2pos]
+  calc |G ^ 2 - Φ₀ * G2| ≤ (2 * π * A + 5 * C₁ + C₂) * (E * (Φ₀ * M₂)) := hnum
+    _ = 2 * (2 * π * A + 5 * C₁ + C₂) * (E * Φ₀) * (M₂ / 2) := by ring
+    _ ≤ 2 * (2 * π * A + 5 * C₁ + C₂) * (E * Φ₀) * G2 := by gcongr
 
 omit h in
 /-- The pointwise inequality behind [eq:ratio], every quantity a real variable.  Here
@@ -690,129 +855,103 @@ lemma ratio_pointwise (T L ℓ lT E N G G2 A C₁ C₂ : ℝ)
   have hπ : 0 < π := Real.pi_pos
   have hT0 : 0 < T := by linarith only [hT]
   have hℓ0 : 0 < ℓ := by linarith only [hℓ1]
-  set M₂ := T * L / (2 * π) * (ℓ ^ 2 + L ^ 2 / 3) with hM₂def
-  have hM0 : 0 < M₂ := by positivity
-  set Φ₀ := Ffun (L / ℓ) * N with hΦ₀def
+  have hM0 : 0 < T * L / (2 * π) * (ℓ ^ 2 + L ^ 2 / 3) := by positivity
   have hF0 : 0 < Ffun (L / ℓ) := by unfold Ffun; positivity
-  have hΦ0 : 0 < Φ₀ := mul_pos hF0 hN0
-  have key : Φ₀ * M₂ = L ^ 2 * N * (T * ℓ / (2 * π)) := by
-    simp only [hΦ₀def, hM₂def, Ffun]
-    field_simp
-  set a := G - L * N with hadef
-  set bb := G2 - M₂ with hbbdef
-  set δ := N - T * ℓ / (2 * π) with hδdef
-  have hbb : |bb| ≤ C₂ * (E * M₂) := h2
-  have hG2low : M₂ / 2 ≤ G2 := by
-    have : -(C₂ * (E * M₂)) ≤ bb := (abs_le.mp hbb).1
-    have : C₂ * (E * M₂) ≤ 1 / 2 * M₂ := by
-      rw [← mul_assoc]; exact mul_le_mul_of_nonneg_right hs2 hM0.le
-    linarith only [‹-(C₂ * (E * M₂)) ≤ bb›, this, hbbdef]
-  have hG2pos : 0 < G2 := lt_of_lt_of_le (by positivity) hG2low
-  -- the algebraic identity
-  have hid : G ^ 2 - Φ₀ * G2 = L ^ 2 * N * δ + 2 * (L * N) * a + a ^ 2 - Φ₀ * bb := by
-    have hG : G = L * N + a := by rw [hadef]; ring
-    have hG2 : G2 = M₂ + bb := by rw [hbbdef]; ring
-    rw [hG, hG2, hδdef]
-    linear_combination (-1 : ℝ) * key
-  -- (L N)² ≤ 2 Φ₀ M₂
-  have hLN0 : 0 ≤ L * N := by positivity
-  have hNup : N ≤ T * ℓ / (2 * π) + A * ℓ := by
-    have := (abs_le.mp hN).2
-    nlinarith only [this, hℓl, hA]
-  have hLN2 : (L * N) ^ 2 ≤ 2 * (Φ₀ * M₂) := by
-    rw [key]
-    have h' : (L * N) ^ 2 = L ^ 2 * N * N := by ring
-    rw [h']
-    have hc : L ^ 2 * N * N ≤ L ^ 2 * N * (T * ℓ / (2 * π) + A * ℓ) :=
-      mul_le_mul_of_nonneg_left hNup (by positivity)
-    have hd : L ^ 2 * N * (A * ℓ) ≤ L ^ 2 * N * (T * ℓ / (2 * π)) := by
-      apply mul_le_mul_of_nonneg_left _ (by positivity)
-      rw [le_div_iff₀ (by positivity)]
-      nlinarith only [hTA, hℓ0, hA]
-    nlinarith only [hc, hd]
-  -- the four bounds
-  have t1 : |L ^ 2 * N * δ| ≤ 2 * π * A * (E * (Φ₀ * M₂)) := by
-    rw [abs_mul, abs_of_nonneg (by positivity : 0 ≤ L ^ 2 * N)]
-    calc L ^ 2 * N * |δ| ≤ L ^ 2 * N * (A * ℓ) := by
-          apply mul_le_mul_of_nonneg_left _ (by positivity)
-          exact hN.trans (mul_le_mul_of_nonneg_left hℓl hA)
-      _ = 2 * π * A * ((1 / T) * (Φ₀ * M₂)) := by rw [key]; field_simp
-      _ ≤ 2 * π * A * (E * (Φ₀ * M₂)) := by gcongr
-  have t2 : |2 * (L * N) * a| ≤ 4 * C₁ * (E * (Φ₀ * M₂)) := by
-    rw [abs_mul, abs_of_nonneg (by positivity : 0 ≤ 2 * (L * N))]
-    calc 2 * (L * N) * |a| ≤ 2 * (L * N) * (C₁ * (E * (L * N))) := by gcongr
-      _ = 2 * C₁ * E * (L * N) ^ 2 := by ring
-      _ ≤ 2 * C₁ * E * (2 * (Φ₀ * M₂)) := by gcongr
-      _ = 4 * C₁ * (E * (Φ₀ * M₂)) := by ring
-  have t3 : |a ^ 2| ≤ C₁ * (E * (Φ₀ * M₂)) := by
-    rw [abs_pow]
-    calc |a| ^ 2 ≤ (C₁ * (E * (L * N))) ^ 2 := by gcongr
-      _ = (C₁ * E) * (C₁ * E) * (L * N) ^ 2 := by ring
-      _ ≤ (C₁ * E) * (1 / 2) * (2 * (Φ₀ * M₂)) := by gcongr
-      _ = C₁ * (E * (Φ₀ * M₂)) := by ring
-  have t4 : |Φ₀ * bb| ≤ C₂ * (E * (Φ₀ * M₂)) := by
-    rw [abs_mul, abs_of_pos hΦ0]
-    calc Φ₀ * |bb| ≤ Φ₀ * (C₂ * (E * M₂)) := by gcongr
-      _ = C₂ * (E * (Φ₀ * M₂)) := by ring
-  have hnum : |G ^ 2 - Φ₀ * G2| ≤ (2 * π * A + 5 * C₁ + C₂) * (E * (Φ₀ * M₂)) := by
-    rw [hid]
-    calc |L ^ 2 * N * δ + 2 * (L * N) * a + a ^ 2 - Φ₀ * bb|
-        ≤ |L ^ 2 * N * δ| + |2 * (L * N) * a| + |a ^ 2| + |Φ₀ * bb| := by
-          refine (abs_sub _ _).trans ?_
-          linarith only [abs_add_three (L ^ 2 * N * δ) (2 * (L * N) * a) (a ^ 2)]
-      _ ≤ 2 * π * A * (E * (Φ₀ * M₂)) + 4 * C₁ * (E * (Φ₀ * M₂)) + C₁ * (E * (Φ₀ * M₂))
-          + C₂ * (E * (Φ₀ * M₂)) := by gcongr
-      _ = (2 * π * A + 5 * C₁ + C₂) * (E * (Φ₀ * M₂)) := by ring
-  -- divide by G2 ≥ M₂/2
-  have hq : G ^ 2 / G2 - Φ₀ = (G ^ 2 - Φ₀ * G2) / G2 := by
-    field_simp
-  rw [hq, abs_div, abs_of_pos hG2pos, div_le_iff₀ hG2pos]
-  calc |G ^ 2 - Φ₀ * G2| ≤ (2 * π * A + 5 * C₁ + C₂) * (E * (Φ₀ * M₂)) := hnum
-    _ = 2 * (2 * π * A + 5 * C₁ + C₂) * (E * Φ₀) * (M₂ / 2) := by ring
-    _ ≤ 2 * (2 * π * A + 5 * C₁ + C₂) * (E * Φ₀) * G2 := by gcongr
+  have hkey : Ffun (L / ℓ) * (T * L / (2 * π) * (ℓ ^ 2 + L ^ 2 / 3))
+      = (1 * L) ^ 2 * (T * ℓ / (2 * π)) := by unfold Ffun; field_simp
+  exact ratio_pointwise_of T L ℓ lT E N G G2 (T * L / (2 * π) * (ℓ ^ 2 + L ^ 2 / 3)) 1
+    (Ffun (L / ℓ)) A C₁ C₂ hT hL hℓ1 hℓl hN0 hE0 hET hA hC₁ hC₂ one_pos hM0 hF0 hs1 hs2 hTA
+    hkey (by simpa using h1) h2 hN
 
-/-- [eq:ratio]: `(tr G̃)²/tr G̃² = F(λ₁) N(T,2T)(1 + O(𝓔_T))`, `λ₁ = L/ℓ₁`. -/
-theorem ratio : EvBound (fun T => D.trG T ^ 2 / D.trG2 T - Ffun (P.lam1 T) * D.Ncnt T)
-    (fun T => P.calE T * (Ffun (P.lam1 T) * D.Ncnt T)) := by
-  have hlam := h.lam_pos
-  have hlam1 := h.lam_le_one
-  have hw : 0 ≤ P.w := by linarith [h.one_le_w]
-  obtain ⟨C₁, hC₁, h1⟩ := (tr1' h).eventually_le
-  obtain ⟨C₂, hC₂, h2⟩ := (tr2 h).eventually_le
-  obtain ⟨A, hA, hN⟩ := h.rvm.eventually_le
+omit h in
+/-- Generic `[eq:ratio]` assembly over an arbitrary density-log `ℓ ≥ l`, window coefficient `aT`,
+main term `M₂`, and ratio constant `cR` satisfying `cR * M₂ = (aT * L)² * (Tℓ/(2π))`. -/
+theorem ratio_of (P : Params) {ℓ aT trG trG2 Ncnt M₂ cR : ℝ → ℝ}
+    (hlam : 0 < P.lam) (hlam1 : P.lam ≤ 1) (hw : 0 ≤ P.w)
+    (hℓ : ∀ᶠ T in atTop, l T ≤ ℓ T)
+    (hN0 : ∀ᶠ T in atTop, 0 < Ncnt T)
+    (ha0 : ∀ᶠ T in atTop, 0 < aT T)
+    (hM0 : ∀ᶠ T in atTop, 0 < M₂ T)
+    (hcR0 : ∀ᶠ T in atTop, 0 < cR T)
+    (hkey : ∀ᶠ T in atTop, cR T * M₂ T = (aT T * P.L T) ^ 2 * (T * ℓ T / (2 * π)))
+    (h1 : EvBound (fun T => trG T - aT T * P.L T * Ncnt T)
+        (fun T => P.calE T * (aT T * P.L T * Ncnt T)))
+    (h2 : EvBound (fun T => trG2 T - M₂ T) (fun T => P.calE T * M₂ T))
+    (hrvm : EvBound (fun T => Ncnt T - T * ℓ T / (2 * π)) l) :
+    EvBound (fun T => trG T ^ 2 / trG2 T - cR T * Ncnt T)
+      (fun T => P.calE T * (cR T * Ncnt T)) := by
+  obtain ⟨C₁, hC₁, h1⟩ := h1.eventually_le
+  obtain ⟨C₂, hC₂, h2⟩ := h2.eventually_le
+  obtain ⟨A, hA, hN⟩ := hrvm.eventually_le
   have hcal := calE_tendsto_zero hlam hlam1 hw
   have hs1 : ∀ᶠ T in atTop, C₁ * P.calE T ≤ 1 / 2 := by
     filter_upwards [hcal.eventually (Iio_mem_nhds (show (0:ℝ) < 1 / (2 * C₁) by positivity))]
       with T hT
-    rw [lt_div_iff₀ (by positivity)] at hT
-    linarith
+    rw [lt_div_iff₀ (by positivity)] at hT; linarith
   have hs2 : ∀ᶠ T in atTop, C₂ * P.calE T ≤ 1 / 2 := by
     filter_upwards [hcal.eventually (Iio_mem_nhds (show (0:ℝ) < 1 / (2 * C₂) by positivity))]
       with T hT
-    rw [lt_div_iff₀ (by positivity)] at hT
-    linarith
+    rw [lt_div_iff₀ (by positivity)] at hT; linarith
   refine EvBound.of_eventually_le (c := 2 * (2 * π * A + 5 * C₁ + C₂)) (by positivity) ?_
-  filter_upwards [h1, h2, hN, hs1, hs2, regime h, calE_ge_rpow hlam hw,
-    calE_nonneg_eventually hlam hw, Ncnt_pos h, eventually_ge_atTop (2 * π * A)]
-    with T h1 h2 hN hs1 hs2 hreg hEr hE0 hN0 hTA
+  filter_upwards [h1, h2, hN, hs1, hs2, regime_of P hlam hlam1, hℓ, ha0, hM0, hcR0, hkey,
+    calE_ge_rpow hlam hw, calE_nonneg_eventually hlam hw, hN0, eventually_ge_atTop (2 * π * A)]
+    with T h1 h2 hN hs1 hs2 hreg hle ha0 hM0 hcR0 hkey hEr hE0 hN0 hTA
   obtain ⟨hT, hl, hlog, hL, hX, hLl, hXT⟩ := hreg
   have hET : 1 / T ≤ P.calE T := by
     refine le_trans ?_ hEr
     rw [one_div, ← Real.rpow_neg_one]
     exact Real.rpow_le_rpow_of_exponent_le hT (by linarith)
-  exact ratio_pointwise T (P.L T) (ell1 T) (l T) (P.calE T) (D.Ncnt T) (D.trG T) (D.trG2 T)
-    A C₁ C₂ hT (by linarith) (hl.trans (l_le_ell1 T)) (l_le_ell1 T) hN0 hE0 hET hA.le hC₁.le
-    hC₂.le hs1 hs2 hTA h1 h2 hN
+  exact ratio_pointwise_of T (P.L T) (ℓ T) (l T) (P.calE T) (Ncnt T) (trG T) (trG2 T)
+    (M₂ T) (aT T) (cR T) A C₁ C₂ hT (by linarith) (hl.trans hle) hle hN0 hE0 hET hA.le hC₁.le
+    hC₂.le ha0 hM0 hcR0 hs1 hs2 hTA hkey h1 h2 hN
 
-/-- **Theorem [thm:traces]** (§5 of the paper, "Summary"), assembled: the content
-`TracesBounds` holds for the data `D` under `Facts D`. -/
-theorem tracesBounds_of_facts : TracesBounds P D.aT D.trG D.trG2 D.Ncnt where
+omit h in
+/-- Specialisation of `ratio_of` to `aT = 1`, `cR = Ffun (L / ℓ)`, `M₂ = (TL/2π)(ℓ² + L²/3)`. -/
+theorem ratio_Ffun_of (P : Params) {ℓ trG trG2 Ncnt : ℝ → ℝ}
+    (hlam : 0 < P.lam) (hlam1 : P.lam ≤ 1) (hw : 0 ≤ P.w)
+    (hℓ : ∀ᶠ T in atTop, l T ≤ ℓ T)
+    (hN0 : ∀ᶠ T in atTop, 0 < Ncnt T)
+    (h1 : EvBound (fun T => trG T - P.L T * Ncnt T) (fun T => P.calE T * (P.L T * Ncnt T)))
+    (h2 : EvBound (fun T => trG2 T - T * P.L T / (2 * π) * (ℓ T ^ 2 + P.L T ^ 2 / 3))
+        (fun T => P.calE T * (T * P.L T / (2 * π) * (ℓ T ^ 2 + P.L T ^ 2 / 3))))
+    (hrvm : EvBound (fun T => Ncnt T - T * ℓ T / (2 * π)) l) :
+    EvBound (fun T => trG T ^ 2 / trG2 T - Ffun (P.L T / ℓ T) * Ncnt T)
+      (fun T => P.calE T * (Ffun (P.L T / ℓ T) * Ncnt T)) := by
+  have hreg := regime_of P hlam hlam1
+  refine ratio_of P (aT := fun _ => 1) hlam hlam1 hw hℓ hN0 (Eventually.of_forall fun _ => one_pos)
+    ?_ ?_ ?_ (by simpa using h1) h2 hrvm
+  · filter_upwards [hreg, hℓ] with T ⟨hT, hl, _, hL, _, _, _⟩ hle
+    have : 0 < π := Real.pi_pos; have : 0 < ℓ T := by linarith
+    positivity
+  · filter_upwards [hreg, hℓ] with T ⟨_, hl, _, hL, _, _, _⟩ hle
+    have : 0 < ℓ T := by linarith
+    unfold Ffun; positivity
+  · filter_upwards [hreg, hℓ] with T ⟨hT, hl, _, hL, _, _, _⟩ hle
+    have : 0 < π := Real.pi_pos; have : 0 < ℓ T := by linarith
+    unfold Ffun; field_simp
+
+/-- [eq:ratio] over an arbitrary density log `ell1f ≥ l`. -/
+theorem ratio : EvBound (fun T => D.trG T ^ 2 / D.trG2 T - Ffun (P.L T / ell1f T) * D.Ncnt T)
+    (fun T => P.calE T * (Ffun (P.L T / ell1f T) * D.Ncnt T)) :=
+  ratio_Ffun_of P h.lam_pos h.lam_le_one (by linarith [h.one_le_w])
+    h.ell1_ge h.Ncnt_pos (tr1' h) (tr2 h) h.rvm
+
+/-- **Theorem [thm:traces]** assembled over an arbitrary density log `ell1f ≥ l`
+(shared by `ζ` and `L(s, χ)`). -/
+theorem tracesBoundsG_of_factsG :
+    TracesBoundsG P P.calE D.aT D.trG D.trG2
+      (fun T => T * P.L T / (2 * π) * (ell1f T ^ 2 + P.L T ^ 2 / 3)) ell1f D.Ncnt where
   tr1 := tr1 h
   tr1' := tr1' h
   tr2 := tr2 h
   ratio := ratio h
 
 end assembly
+
+/-- **Theorem [thm:traces]** for `ζ` (`ell1f = ell1`). -/
+theorem tracesBounds_of_facts {D : Data P} (h : Facts D) :
+    TracesBounds P D.aT D.trG D.trG2 D.Ncnt :=
+  tracesBoundsG_of_factsG h
 
 end PrimeSide
 

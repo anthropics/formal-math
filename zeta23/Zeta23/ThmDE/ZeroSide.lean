@@ -37,18 +37,8 @@ theorem eventually_tailPackageD_of_localCount (Z : ZeroConfig) {P : Params} (hP 
     {A₀ : ℝ} (hA₀ : 1 ≤ A₀)
     (hloc : ∀ t : ℝ, (Z.N t (t + 1) : ℝ) ≤ A₀ * Real.log (|t| + 3)) :
     ∃ θ₀ : ℝ → ℝ, (∀ᶠ T in atTop, Assembly.TailInputs Z (P.atD T) T (θ₀ T)) ∧
-      ∃ C : ℝ, ∀ᶠ T in atTop, θ₀ T ≤ C * l T * T ^ (P.lam / 2 - 1) := by
-  refine ⟨fun T => Tail.theta0 A₀ (Real.exp (P.L T / 4) * C1D P T) T, ?_, ?_⟩
-  · have hL2 : ∀ᶠ T in atTop, 2 ≤ P.L T := (tendsto_L hP).eventually_ge_atTop 2
-    filter_upwards [eventually_ge_atTop Tail.T₀, hL2, eventually_w8 hP, eventually_w4pi hP]
-      with T hT hL h8 h4π
-    have HT : Tail.TailHyp Z (P.atD T) T A₀ (C1D P T) :=
-      { hT := hT, hL := hL, hA₀ := hA₀, hloc := hloc, hC₁ := C1D_nonneg P T,
-        hdecay := fun r y hy hz => hdecayD hP h8 r y hy hz }
-    have ha : 0 < (P.atD T).a T := by linarith [(aD_range_of hP h8 h4π).1]
-    exact HT.tailInputs ha (fun z => GzGp.phiHat_conj _ T z)
-  · exact Tail.eventually_theta0_le P hP hA₀ (C1D P) (C1D_nonneg P) (R := cDT P.ϱ P.lam / 2)
-      ((eventually_w8 hP).mono fun T h8 => by linarith [C1D_le hP h8])
+      ∃ C : ℝ, ∀ᶠ T in atTop, θ₀ T ≤ C * l T * T ^ (P.lam / 2 - 1) :=
+  ThmD.eventually_tailPackageD_of_localCount Z hP hA₀ hloc
 
 /-! ### The H-EF(χ) bridge for φ_D -/
 

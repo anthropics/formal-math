@@ -47,14 +47,17 @@ namespace Taper
 
 open Real Complex Filter Topology Set Metric MeasureTheory intervalIntegral
 
-/-- Gevrey-s derivative bounds in the (weaker-than-usual) form
-sup|ϱ^{(k)}| ≤ B·A^k·k^{sk} for all k ≥ 1, on top of the paper's TaperProfile and C^∞. -/
-structure GevreyProfile (s A B : ℝ) (ϱ : ℝ → ℝ) : Prop where
-  taper : TaperProfile ϱ
-  smooth : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) ϱ
+/-- Shared Gevrey parameter validity `(s > 1, A > 0, B > 0)`. -/
+structure GevreyParams (s A B : ℝ) : Prop where
   one_lt : 1 < s
   A_pos : 0 < A
   B_pos : 0 < B
+
+/-- Gevrey-s derivative bounds in the (weaker-than-usual) form
+sup|ϱ^{(k)}| ≤ B·A^k·k^{sk} for all k ≥ 1, on top of the paper's TaperProfile and C^∞. -/
+structure GevreyProfile (s A B : ℝ) (ϱ : ℝ → ℝ) : Prop extends GevreyParams s A B where
+  taper : TaperProfile ϱ
+  smooth : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) ϱ
   bound : ∀ k : ℕ, 1 ≤ k → ∀ x : ℝ, |iteratedDeriv k ϱ x| ≤ B * A ^ k * (k : ℝ) ^ (s * k)
 
 /-- the bump θ(x) = g(x) g(1−x), g = expNegInvGlue. -/
@@ -339,7 +342,7 @@ lemma Theta_of_one_le {x : ℝ} (hx : 1 ≤ x) : Theta x = Theta 1 := by
   simp
 
 lemma Theta_one_pos : 0 < Theta 1 :=
-  intervalIntegral_pos_of_pos_on (theta_continuous.intervalIntegrable _ _) (fun x hx => theta_pos hx.1 hx.2)
+  intervalIntegral_pos_of_pos_on (theta_continuous.intervalIntegrable _ _) (fun _x hx => theta_pos hx.1 hx.2)
     zero_lt_one
 
 /-- ∫_0^1 θ ≥ e^{−8}/2 (θ ≥ e^{−8} on [1/4, 3/4]). -/

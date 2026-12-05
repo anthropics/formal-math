@@ -61,18 +61,6 @@ theorem D1coeff_succ (k : ℕ) :
   field_simp
   ring
 
-/-- the ratio is at most 1/3 (its value at k = 0). -/
-theorem D1coeff_succ_le_third (k : ℕ) : D1coeff (k + 1) ≤ D1coeff k / 3 := by
-  rw [D1coeff_succ]
-  have hk : (0 : ℝ) ≤ k := Nat.cast_nonneg k
-  have hpos : (0 : ℝ) < (k + 2) * (2 * k + 3) := by positivity
-  have hr : 2 * ((k : ℝ) + 1) / ((k + 2) * (2 * k + 3)) ≤ 1 / 3 := by
-    rw [div_le_div_iff₀ hpos (by norm_num)]
-    nlinarith
-  calc D1coeff k * (2 * (k + 1) / ((k + 2) * (2 * k + 3)))
-      ≤ D1coeff k * (1 / 3) := mul_le_mul_of_nonneg_left hr (D1coeff_nonneg k)
-    _ = D1coeff k / 3 := by ring
-
 /-- for k ≥ 9 the ratio is at most 20/231 (its value at k = 9; the ratio decreases in k). -/
 theorem D1coeff_succ_le (k : ℕ) (hk : 9 ≤ k) : D1coeff (k + 1) ≤ D1coeff k * (20 / 231) := by
   rw [D1coeff_succ]
@@ -212,20 +200,11 @@ theorem D1_nonneg {s : ℝ} (hs : 0 ≤ s) : 0 ≤ D1 s := by
   rw [D1trunc_one] at h
   exact le_trans (by positivity) h
 
-theorem D1_zero : D1 0 = 0 := by
-  rw [D1_eq_trunc_add_tail 0]
-  simp [D1trunc_eq, D1term]
-
 /-- the certified tail constant ε₉ := D1coeff 9 · Σ_j (20/231)^j = (1024/3273645375)·(231/211). -/
 def eps9 : ℝ := 1024 / 2990212875
 
 theorem eps9_eq : eps9 = D1coeff 9 * (1 - 20 / 231)⁻¹ := by
   rw [D1coeff_nine, eps9]; norm_num
-
-theorem eps9_pos : 0 < eps9 := by unfold eps9; norm_num
-
-/-- ε₉ < 3.425·10⁻⁷ (the paper quotes ε₉ ≤ 3.43·10⁻⁷). -/
-theorem eps9_lt : eps9 < 3425 / 10 ^ 10 := by unfold eps9; norm_num
 
 /-- on [0,1] the tail from k = 9 on is at most ε₉. -/
 theorem D1tail9_le {s : ℝ} (hs0 : 0 ≤ s) (hs1 : s ≤ 1) : ∑' k, D1term (k + 9) s ≤ eps9 := by
@@ -249,10 +228,6 @@ theorem D1tail9_le {s : ℝ} (hs0 : 0 ≤ s) (hs1 : s ≤ 1) : ∑' k, D1term (k
 theorem D1_le_D1trunc9_add {s : ℝ} (hs0 : 0 ≤ s) (hs1 : s ≤ 1) : D1 s ≤ D1trunc 9 s + eps9 := by
   rw [D1_eq_trunc_add_tail 9]
   linarith [D1tail9_le hs0 hs1]
-
-theorem D1_mem_Icc {s : ℝ} (hs0 : 0 ≤ s) (hs1 : s ≤ 1) :
-    D1 s ∈ Icc (D1trunc 9 s) (D1trunc 9 s + eps9) :=
-  ⟨D1trunc_le_D1 9 hs0, D1_le_D1trunc9_add hs0 hs1⟩
 
 /-- D1trunc K is a polynomial, hence continuous. -/
 theorem continuous_D1trunc (K : ℕ) : Continuous (D1trunc K) := by
@@ -304,7 +279,7 @@ theorem integral_D1trunc (K : ℕ) (s : ℝ) :
   have hint : ∀ k, IntervalIntegrable (fun u => D1term k u) MeasureTheory.volume 0 s := fun k => by
     unfold D1term; exact (continuous_const.mul (continuous_pow _)).intervalIntegrable _ _
   simp only [D1trunc_eq]
-  rw [intervalIntegral.integral_add, intervalIntegral.integral_sub, intervalIntegral.integral_finset_sum]
+  rw [intervalIntegral.integral_add, intervalIntegral.integral_sub, intervalIntegral.integral_finsetSum]
   · simp only [integral_D1term, integral_id, intervalIntegral.integral_const_mul, integral_pow]
     norm_num
     ring
@@ -313,7 +288,7 @@ theorem integral_D1trunc (K : ℕ) (s : ℝ) :
   · exact (continuous_const.mul (continuous_pow 2)).intervalIntegrable _ _
   · exact (continuous_id.intervalIntegrable _ _).sub
       ((continuous_const.mul (continuous_pow 2)).intervalIntegrable _ _)
-  · exact (continuous_finset_sum _ fun k _ =>
+  · exact (continuous_finsetSum _ fun k _ =>
       (continuous_const.mul (continuous_pow _))).intervalIntegrable _ _
 
 /-- **uniform diagonal-law main term:** for s ∈ [0,1],

@@ -48,15 +48,6 @@ def PosDefOn (A : Matrix n n 𝕜) (W : Submodule 𝕜 (n → 𝕜)) : Prop :=
   ∀ x ∈ W, x ≠ 0 → 0 < hermForm A x
 
 omit [DecidableEq n] in
-lemma hermForm_conj {m : Type*} [Fintype m] [DecidableEq m]
-    (Q : Matrix n n 𝕜) (B : Matrix n m 𝕜) (x : m → 𝕜) :
-    hermForm (Bᴴ * Q * B) x = hermForm Q (B *ᵥ x) := by
-  unfold hermForm
-  congr 2
-  rw [← mulVec_mulVec, ← mulVec_mulVec, dotProduct_mulVec (star x) Bᴴ,
-    ← star_mulVec]
-
-omit [DecidableEq n] in
 lemma hermForm_add (A B : Matrix n n 𝕜) (x : n → 𝕜) :
     hermForm (A + B) x = hermForm A x + hermForm B x := by
   unfold hermForm
@@ -131,12 +122,12 @@ theorem posDefOn_range_hermPosPart {A : Matrix n n 𝕜} (hA : A.IsHermitian) :
   -- `c := Uᴴ · z = Uᴴ·U·diag(λ⁺)·Uᴴ·y = diag(λ⁺)·d`, so `cᵢ = λᵢ⁺·dᵢ`.
   have hc_eq : star U *ᵥ z = fun i => (((hA.eigenvalues i)⁺ : ℝ) : 𝕜) * d i := by
     have hz' : z = hermPosPart hA *ᵥ y := rfl
-    rw [hz']; unfold hermPosPart specMap
+    rw [hz']; unfold hermPosPart specMap Matrix.IsHermitian.cfc
     rw [conjStarAlgAut_apply, Matrix.mulVec_mulVec, ← mul_assoc, ← mul_assoc,
       Unitary.star_mul_self_of_mem hA.eigenvectorUnitary.2, one_mul,
       ← Matrix.mulVec_mulVec, ← hd_def]
     funext i
-    simp only [mulVec, diagonal_dotProduct]
+    simp only [mulVec, diagonal_dotProduct, Function.comp_apply]
   -- `hermForm A z = ∑ᵢ λᵢ · ‖(Uᴴz)ᵢ‖² = ∑ᵢ λᵢ · (λᵢ⁺)² · ‖dᵢ‖²`.
   have hformA : hermForm A z
       = ∑ i, hA.eigenvalues i * ((hA.eigenvalues i)⁺) ^ 2 * ‖d i‖ ^ 2 := by
@@ -193,7 +184,7 @@ lemma sum_normSq_unitary_mulVec {A : Matrix n n 𝕜} (hA : A.IsHermitian)
   simp only [Pi.one_apply, one_mul] at h
   rw [← h, ← hermForm_one x]
   unfold hermForm
-  rw [show specMap hA 1 = (1 : Matrix n n 𝕜) by unfold specMap; simp]
+  rw [show specMap hA 1 = (1 : Matrix n n 𝕜) by rw [specMap, ← hA.cfc_eq, cfc_one ℝ A]]
 
 /-- `hermForm A x ≤ θ · ‖x‖²` whenever every eigenvalue of `A` is `≤ θ`.
 Equivalently, `A ⪯ θ·I`. -/
@@ -225,12 +216,12 @@ theorem hermForm_gt_on_range_truncPos {A : Matrix n n 𝕜} (hA : A.IsHermitian)
   -- `c := Uᴴz = diag(g∘λ)·d`, so `cᵢ = g(λᵢ)·dᵢ`, vanishing where `λᵢ ≤ θ`.
   have hc_eq : star U *ᵥ z = fun i => ((g (hA.eigenvalues i) : ℝ) : 𝕜) * d i := by
     have hz' : z = specMap hA g *ᵥ y := rfl
-    rw [hz']; unfold specMap
+    rw [hz']; unfold specMap Matrix.IsHermitian.cfc
     rw [conjStarAlgAut_apply, Matrix.mulVec_mulVec, ← mul_assoc, ← mul_assoc,
       Unitary.star_mul_self_of_mem hA.eigenvectorUnitary.2, one_mul,
       ← Matrix.mulVec_mulVec, ← hd_def]
     funext i
-    simp only [mulVec, diagonal_dotProduct]
+    simp only [mulVec, diagonal_dotProduct, Function.comp_apply]
   -- `hermForm A z = ∑ᵢ λᵢ·(g(λᵢ))²·‖dᵢ‖²` and `‖z‖² = ∑ᵢ (g(λᵢ))²·‖dᵢ‖²`.
   have hformA : hermForm A z
       = ∑ i, hA.eigenvalues i * (g (hA.eigenvalues i)) ^ 2 * ‖d i‖ ^ 2 := by

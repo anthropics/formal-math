@@ -36,68 +36,17 @@ open Finset Real
 namespace Zeta23
 namespace Tail
 
-/-! #### Telescoping sums replacing ∫ x⁻³ and ∫ x⁻² -/
-
-lemma inv_pow_three_step {a : ℝ} (ha : 0 < a) :
-    ((a + 1) ^ 3)⁻¹ ≤ ((a ^ 2)⁻¹ - ((a + 1) ^ 2)⁻¹) / 2 := by
-  rw [← sub_nonneg]
-  have key : ((a ^ 2)⁻¹ - ((a + 1) ^ 2)⁻¹) / 2 - ((a + 1) ^ 3)⁻¹
-      = (3 * a + 1) / (2 * a ^ 2 * (a + 1) ^ 3) := by
-    field_simp; ring
-  rw [key]; positivity
-
-lemma inv_pow_two_step {a : ℝ} (ha : 0 < a) :
-    ((a + 1) ^ 2)⁻¹ ≤ a⁻¹ - (a + 1)⁻¹ := by
-  rw [← sub_nonneg]
-  have key : a⁻¹ - (a + 1)⁻¹ - ((a + 1) ^ 2)⁻¹ = 1 / (a * (a + 1) ^ 2) := by
-    field_simp; ring
-  rw [key]; positivity
-
-lemma sum_inv_pow_three_le_telescope {D : ℝ} (hD : 0 < D) (n : ℕ) :
-    ∑ i ∈ range (n + 1), ((D + i) ^ 3)⁻¹ ≤ (D ^ 3)⁻¹ + ((D ^ 2)⁻¹ - ((D + n) ^ 2)⁻¹) / 2 := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [sum_range_succ]
-    have hstep := inv_pow_three_step (a := D + n) (by positivity)
-    have e : (D + ((n + 1 : ℕ) : ℝ)) = D + n + 1 := by push_cast; ring
-    rw [e]
-    calc _ ≤ (D ^ 3)⁻¹ + ((D ^ 2)⁻¹ - ((D + n) ^ 2)⁻¹) / 2
-          + (((D + n) ^ 2)⁻¹ - ((D + n + 1) ^ 2)⁻¹) / 2 := add_le_add ih hstep
-      _ = _ := by ring
-
-lemma sum_inv_pow_two_le_telescope {D : ℝ} (hD : 0 < D) (n : ℕ) :
-    ∑ i ∈ range (n + 1), ((D + i) ^ 2)⁻¹ ≤ (D ^ 2)⁻¹ + (D⁻¹ - (D + n)⁻¹) := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [sum_range_succ]
-    have hstep := inv_pow_two_step (a := D + n) (by positivity)
-    have e : (D + ((n + 1 : ℕ) : ℝ)) = D + n + 1 := by push_cast; ring
-    rw [e]
-    calc _ ≤ (D ^ 2)⁻¹ + (D⁻¹ - (D + n)⁻¹) + ((D + n)⁻¹ - (D + n + 1)⁻¹) :=
-          add_le_add ih hstep
-      _ = _ := by ring
+/-! #### Telescoping sums replacing ∫ x⁻³ and ∫ x⁻² (via `Tail.sum_inv_affine_pow_le`) -/
 
 /-- ∑_{i<n} (D + i)⁻³ ≤ D⁻³ + D⁻²/2 for D > 0 (any n). -/
 lemma sum_inv_pow_three_le {D : ℝ} (hD : 0 < D) (n : ℕ) :
     ∑ i ∈ range n, ((D + i) ^ 3)⁻¹ ≤ (D ^ 3)⁻¹ + (D ^ 2)⁻¹ / 2 := by
-  cases n with
-  | zero => simp only [range_zero, sum_empty]; positivity
-  | succ n =>
-    refine (sum_inv_pow_three_le_telescope hD n).trans ?_
-    have : 0 ≤ ((D + n) ^ 2)⁻¹ := by positivity
-    linarith
+  simpa using sum_inv_affine_pow_le (p := 2) (by norm_num) hD one_pos n
 
 /-- ∑_{i<n} (D + i)⁻² ≤ D⁻² + D⁻¹ for D > 0 (any n). -/
 lemma sum_inv_pow_two_le {D : ℝ} (hD : 0 < D) (n : ℕ) :
     ∑ i ∈ range n, ((D + i) ^ 2)⁻¹ ≤ (D ^ 2)⁻¹ + D⁻¹ := by
-  cases n with
-  | zero => simp only [range_zero, sum_empty]; positivity
-  | succ n =>
-    refine (sum_inv_pow_two_le_telescope hD n).trans ?_
-    have : 0 ≤ (D + n)⁻¹ := by positivity
-    linarith
+  simpa using sum_inv_affine_pow_le (p := 1) le_rfl hD one_pos n
 
 /-- log(B + j) ≤ log B + j/B. -/
 lemma log_add_le_log_add_div {B j : ℝ} (hB : 0 < B) (hj : 0 ≤ j) :

@@ -26,17 +26,5 @@ lemma norm_LT_ge (T : ℝ) : l T / 2 ≤ ‖LT T‖ := by
   calc l T / 2 ≤ |(LT T).re| := by rw [re_LT]; exact le_abs_self _
     _ ≤ ‖LT T‖ := Complex.abs_re_le_norm _
 
-lemma LT_ne_zero {T : ℝ} (hl : 0 < l T) : LT T ≠ 0 := by
-  intro h
-  have := congrArg Complex.re h
-  rw [re_LT, Complex.zero_re] at this
-  linarith
-
-lemma LT_add_ne_zero {T δ : ℝ} (hl : 0 < l T) (hδ : 0 ≤ δ) : LT T + (δ : ℂ) ≠ 0 := by
-  intro h
-  have := congrArg Complex.re h
-  rw [Complex.add_re, re_LT, Complex.ofReal_re, Complex.zero_re] at this
-  linarith
-
 end XiPrime
 end Zeta23

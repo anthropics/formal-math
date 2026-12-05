@@ -70,17 +70,6 @@ theorem sum_Ioc_mul_apply (f g : ArithmeticFunction R) (h : ℕ → R) (X : ℕ)
     obtain ⟨_, hab, _⟩ := hx
     simp [hab, mul_assoc]
 
-/-- Same with the factors swapped: Σ_{N≤X} (f∗g)(N) h(N) = Σ_{e≤X} g(e) Σ_{d≤X/e} f(d) h(de). -/
-theorem sum_Ioc_mul_apply' (f g : ArithmeticFunction R) (h : ℕ → R) (X : ℕ) :
-    ∑ N ∈ Ioc 0 X, (f * g) N * h N =
-      ∑ e ∈ Ioc 0 X, g e * ∑ d ∈ Ioc 0 (X / e), f d * h (d * e) := by
-  rw [mul_comm f g, sum_Ioc_mul_apply]
-  refine sum_congr rfl fun e _ => ?_
-  congr 1
-  refine sum_congr rfl fun d _ => ?_
-  rw [mul_comm e d]
-
-
 /-- A nonnegative weight with w(de) ≤ w(d)·w(e) (e.g. N ↦ N^{-σ}, or N ↦ g(N)/N with g submultiplicative). -/
 structure SubmultWeight (w : ℕ → ℝ) : Prop where
   nonneg : ∀ n, 0 ≤ w n
@@ -136,7 +125,6 @@ theorem sum_Ioc_pow_apply_le {f : ArithmeticFunction ℝ} {w : ℕ → ℝ} (hw 
         _ ≤ (∑ n ∈ Ioc 0 X, f n * w n) ^ (m + 1) * (∑ e ∈ Ioc 0 X, f e * w e) :=
             mul_le_mul_of_nonneg_right (sum_Ioc_pow_apply_le hw hf X m) h0
         _ = (∑ n ∈ Ioc 0 X, f n * w n) ^ (m + 1 + 1) := by ring
-
 
 end Swap
 
@@ -277,21 +265,6 @@ lemma lamLogPow_nonneg (k n : ℕ) : 0 ≤ (lamLog ^ k) n := pow_apply_nonneg la
 
 @[simp] lemma xiCoeff_one (Λs : ℂ) : xiCoeff Λs 1 = 0 := by
   simp [xiCoeff, ArithmeticFunction.vonMangoldt_apply_one]
-
-/-- the j-sum may be taken over any range ⊇ range (Ω N): the extra terms vanish. -/
-lemma xiCoeff_eq_sum_range_of_le (Λs : ℂ) {N M : ℕ} (hM : Ω N ≤ M) :
-    xiCoeff Λs N = -((Λ N : ℝ) : ℂ) +
-      ∑ j ∈ Finset.range M, (Λs⁻¹) ^ (j + 1) * ((lamLogConv j N : ℝ) : ℂ) := by
-  unfold xiCoeff
-  congr 1
-  refine (sum_subset (range_subset_range.mpr hM) fun j _ hj => ?_)
-  have : Ω N ≤ j := by simpa using hj
-  rw [lamLogConv_eq_zero_of_le this]; simp
-
-/-- C(N; conj Λ⋆) = conj C(N; Λ⋆)  (C is a real polynomial in Λ⋆⁻¹). -/
-lemma xiCoeff_conj (Λs : ℂ) (N : ℕ) : xiCoeff (conj Λs) N = conj (xiCoeff Λs N) := by
-  unfold xiCoeff
-  simp [map_sum, map_neg, map_add, map_mul, map_pow, map_inv₀, Complex.conj_ofReal]
 
 /-- the "j-part" of C:  C_J(N;Λ⋆) := Σ_{j<Ω N} Λ⋆^{-(j+1)}·lamLogConv j N, so that C = −Λ + C_J.
 This is the coefficient sequence met by the explicit formula: its L-series is B/(Λ⋆ − A). -/

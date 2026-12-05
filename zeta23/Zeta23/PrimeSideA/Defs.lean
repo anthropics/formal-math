@@ -47,7 +47,6 @@ functions ℝ → ℝ (= `phiHatR`, `PhiR` of Defs.lean).
 import Mathlib
 import Zeta23.Hypotheses
 
-
 noncomputable section
 
 open MeasureTheory Real Set Finset
@@ -103,6 +102,13 @@ def primeRange (X : ℝ) : Finset ℕ := Finset.Ioc 0 ⌊X⌋₊
 lemma PX_eq (X τ : ℝ) :
     Zeta23.PX X τ = -(1 / Real.pi) * ∑ n ∈ primeRange X, acoef n * Real.cos (τ * ycoef n) := rfl
 
+/-- General complex-coefficient Dirichlet polynomial:
+`P_c(X; τ) = (1/π) Σ_{N ≤ X} (Re c_N cos(τ log N) + Im c_N sin(τ log N)) / √N`.
+Definitionally equal to `Zeta23.XiPrime.Pc X c τ`. -/
+def PcDir (X : ℝ) (c : ℕ → ℂ) (τ : ℝ) : ℝ :=
+  (1 / Real.pi) * ∑ N ∈ Finset.Ioc 0 ⌊X⌋₊,
+    ((c N).re * Real.cos (τ * Real.log N) + (c N).im * Real.sin (τ * Real.log N)) / Real.sqrt N
+
 /-! ## Abstract functional data
 
 In the concrete instantiation `phiHat, Phi, Aphi, g, a, b` are Zeta23/Defs.lean's `P.phiHatR T`,
@@ -130,10 +136,6 @@ variable (p : Setting) (F : LocalFun)
 (same shape as `Zeta23.Params.Gentry`, which is the case `F.phiHat := P.phiHatR T`). -/
 def GentryA (k l : ℤ) : ℝ :=
   ∫ τ, F.phiHat (τ - p.tau k) * F.phiHat (τ - p.tau l) * Zeta23.nuX p.X τ
-
-/-- `G̃ := G/L` as a `d × d` real matrix, indices `0 ≤ k,l < d` [eq:Gdef]. -/
-def GtildeA : Matrix (Fin p.d) (Fin p.d) ℝ :=
-  fun k l => GentryA p F (k : ℤ) (l : ℤ) / p.L
 
 /-- `tr G̃ = L⁻¹ Σ_{k<d} G_{kk}` [§5.2 "L tr G̃ = Σ_{k<d} G_kk"] (same shape as
 `Zeta23.Params.trGtilde`: `L⁻¹ * Σ_{k : Fin d}`). -/

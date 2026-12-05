@@ -19,10 +19,7 @@ is O(log T) (ZeroCount/Sides.lean: horizontals by Landau's partial fraction, ver
 pieces).  (F2) enters only through the ZeroConfig (window geometry / no zeros on Re s = −1, 2).
 -/
 import Zeta23.XiPrime.ZeroCount.Sides
-import Zeta23.XiPrime.ZeroCount.Contour
 import Zeta23.XiPrime.ZeroCount.GenericRvM
-import Zeta23.RvM.GammaSide
-import Zeta23.GammaFacts.Complete
 
 open Complex Set Filter Topology MeasureTheory intervalIntegral Metric
 open scoped ComplexConjugate
@@ -164,11 +161,6 @@ end ZeroCount
 both the main count N_{ξ′}(T,2T) = (T/2π)ℓ₁(T) + O(log T) and the two-sided local count. -/
 theorem xiDeriv_riemannVonMangoldt (hF2 : XiDerivZerosInStrip) (hs : XiDerivSeam) : XiDerivRvM hF2 hs :=
   ⟨ZeroCount.xiDeriv_rvM_main hF2 hs, ZeroCount.xiDeriv_local_count hF2 hs⟩
-
-/-- the same, with the seam discharged: only (F2) remains as a hypothesis. -/
-theorem xiDeriv_riemannVonMangoldt' (hF2 : XiDerivZerosInStrip) :
-    RiemannVonMangoldt (xiDerivZeros hF2 (xiDerivSeam_of_strip hF2)) :=
-  xiDeriv_riemannVonMangoldt hF2 (xiDerivSeam_of_strip hF2)
 
 end XiPrime
 end Zeta23

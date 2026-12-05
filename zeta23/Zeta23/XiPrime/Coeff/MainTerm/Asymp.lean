@@ -34,8 +34,6 @@ def Tk (k : ℕ) (u : ℝ) : ℝ := Sdiv (lamLog ^ k) u
 def Wk (k : ℕ) (u : ℝ) : ℝ :=
   ∑ N ∈ Finset.Ioc 0 ⌊Real.exp u⌋₊, (lamLog ^ k) N * Real.log N ^ 2 / N
 
-lemma Tk_def (k : ℕ) (u : ℝ) : Tk k u = ∑ N ∈ Finset.Ioc 0 ⌊Real.exp u⌋₊, (lamLog ^ k) N / N := rfl
-
 lemma Wk_def (k : ℕ) (u : ℝ) :
     Wk k u = ∑ N ∈ Finset.Ioc 0 ⌊Real.exp u⌋₊, (lamLog ^ k) N * Real.log N ^ 2 / N := rfl
 
@@ -50,8 +48,6 @@ lemma Tk_succ (k : ℕ) (u : ℝ) :
 
 lemma Tk_mono (k : ℕ) : Monotone (Tk k) := Sdiv_mono (lamLogPow_nonneg k)
 
-lemma Tk_nonneg (k : ℕ) (u : ℝ) : 0 ≤ Tk k u := Sdiv_nonneg (lamLogPow_nonneg k) u
-
 /-- Σ_{d ≤ e^u} Λ(d) log d / d ≤ u·(u + K). -/
 lemma sum_lam_log_div_le {u : ℝ} (hu : 0 ≤ u) :
     ∑ d ∈ Ioc 0 ⌊Real.exp u⌋₊, Λ d * Real.log d / d ≤ u * (u + KM) := by
@@ -64,41 +60,6 @@ lemma sum_lam_log_div_le {u : ℝ} (hu : 0 ≤ u) :
           _ ≤ u * (Λ d / d) := mul_le_mul_of_nonneg_right hlog h0
     _ = u * Sdiv Λ u := by rw [← mul_sum]; rfl
     _ ≤ u * (u + KM) := mul_le_mul_of_nonneg_left (Sdiv_lam_le hu) hu
-
-/-- **the one-variable Mertens sums**  Σ_{n ≤ e^u} Λ(n)/n·(log n)^j = u^{j+1}/(j+1) + O((1+u)^j)
-(mertens_step with f(v) = v^j; j = 1 is Tk 1, and j = 1, 2, 3 are the three sums of the k = 1 (prime) term). -/
-theorem sum_vonMangoldt_div_mul_log_pow (j : ℕ) {u : ℝ} (hu : 0 ≤ u) :
-    |(∑ n ∈ Ioc 0 ⌊Real.exp u⌋₊, Λ n / n * Real.log n ^ j) - u ^ (j + 1) / (j + 1)|
-      ≤ KM * (j + 1) * (1 + u) ^ j := by
-  have hK := KM_nonneg
-  have hderiv : ∀ v ∈ Set.Icc 0 u, HasDerivAt (fun v : ℝ => v ^ j) ((fun v : ℝ => (j : ℝ) * v ^ (j - 1)) v) v :=
-    fun v _ => by simpa using (hasDerivAt_id' v).fun_pow j
-  have hcont : ContinuousOn (fun v : ℝ => (j : ℝ) * v ^ (j - 1)) (Set.Icc 0 u) := by fun_prop
-  have hstep := mertens_step hu hderiv hcont
-  rw [integral_pow] at hstep
-  simp only [zero_pow (Nat.succ_ne_zero j), sub_zero] at hstep
-  have h1 : |u ^ j| ≤ (1 + u) ^ j := by
-    rw [abs_of_nonneg (pow_nonneg hu j)]; exact pow_le_pow_left₀ hu (by linarith) j
-  have h2 : ∫ v in (0:ℝ)..u, |(j : ℝ) * v ^ (j - 1)| ≤ j * (1 + u) ^ j := by
-    have hint : IntervalIntegrable (fun v : ℝ => |(j : ℝ) * v ^ (j - 1)|) MeasureTheory.volume 0 u := by
-      apply Continuous.intervalIntegrable; fun_prop
-    calc ∫ v in (0:ℝ)..u, |(j : ℝ) * v ^ (j - 1)| ≤ ∫ _ in (0:ℝ)..u, (j : ℝ) * (1 + u) ^ (j - 1) := by
-          refine intervalIntegral.integral_mono_on hu hint intervalIntegrable_const fun v hv => ?_
-          rw [abs_of_nonneg (mul_nonneg (Nat.cast_nonneg j) (pow_nonneg hv.1 _))]
-          exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hv.1 (by linarith [hv.2]) _) (Nat.cast_nonneg j)
-      _ = (j : ℝ) * (u * (1 + u) ^ (j - 1)) := by
-          rw [intervalIntegral.integral_const, smul_eq_mul, sub_zero]; ring
-      _ ≤ j * (1 + u) ^ j := by
-          rcases j with _ | m
-          · simp
-          · refine mul_le_mul_of_nonneg_left ?_ (Nat.cast_nonneg _)
-            rw [Nat.add_sub_cancel, pow_succ' (1 + u) m]
-            exact mul_le_mul_of_nonneg_right (by linarith) (by positivity)
-  have e : ((j : ℝ) + 1) = ((j + 1 : ℕ) : ℝ) := by push_cast; ring
-  calc |(∑ n ∈ Ioc 0 ⌊Real.exp u⌋₊, Λ n / n * Real.log n ^ j) - u ^ (j + 1) / (j + 1)|
-      ≤ KM * (|u ^ j| + ∫ v in (0:ℝ)..u, |(j : ℝ) * v ^ (j - 1)|) := by exact_mod_cast hstep
-    _ ≤ KM * ((1 + u) ^ j + j * (1 + u) ^ j) := mul_le_mul_of_nonneg_left (add_le_add h1 h2) hK
-    _ = KM * (j + 1) * (1 + u) ^ j := by ring
 
 /-! ### the Mertens induction for Tk -/
 

@@ -15,7 +15,6 @@ Also: 1/2 ≤ bv (indeed 3/4 ≤ b, Zeta23/Taper/Params.lean three_quarters_le_b
 AdmWindow.localFun (P.phi T) (P.L T) = P.localFun T is Zeta23/ThmD/ParamsD.lean's localFun_eq_admWindow.
 -/
 import Zeta23.ThmD.WindowCore
-import Zeta23.Taper
 import Zeta23.Assembly
 
 open Set Filter
@@ -52,10 +51,7 @@ theorem admWindow_taper {P : Params} (hP : P.Valid) {T : ℝ} (hwL : 8 * P.w ≤
 /- the abstract local data of the taper ARE P's, field by field: Zeta23/ThmD/ParamsD.lean
 `localFun_eq_admWindow (Q : Params) (T) : Q.localFun T = AdmWindow.localFun (Q.phi T) (Q.L T) := rfl`. -/
 
-theorem av_taper (P : Params) (T : ℝ) : AdmWindow.av (P.phi T) (P.L T) = P.a T := rfl
 theorem bv_taper (P : Params) (T : ℝ) : AdmWindow.bv (P.phi T) (P.L T) = P.b T := rfl
-theorem gv_taper (P : Params) (T : ℝ) : AdmWindow.gv (P.phi T) = P.g T := rfl
-
 /-- 1/2 ≤ bv for the taper (in fact 3/4 ≤ b). -/
 theorem half_le_bv_taper {P : Params} (hP : P.Valid) {T : ℝ} (hwL : 8 * P.w ≤ P.L T) :
     1 / 2 ≤ AdmWindow.bv (P.phi T) (P.L T) := by

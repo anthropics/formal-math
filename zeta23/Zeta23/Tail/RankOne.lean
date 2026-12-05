@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 Zeta23/Tail/RankOne.lean — the linear-algebra step of [prop:tail] (the paper §4.2):
 eigenvalue bounds for a (possibly infinite) sum of rank-one matrices m_ρ u_ρ u_ρᵀ.
 
-
 Paper, verbatim (proof of [prop:tail]): "Since E = ∑_{γ∉I'} m_ρ u_ρ u_ρᵀ and
 ‖uuᵀ‖ = ‖u‖₂², ‖E‖ ≤ ∑_{γ∉I'} m_ρ ‖u_ρ‖₂²  [eq:Enormsum]" … "The trace-norm bound follows
 from the same chain, since ‖uuᵀ‖₁ = ‖u‖₂² as well".
@@ -42,10 +41,6 @@ variable {n : Type*} [Fintype n] [DecidableEq n]
 for Hermitian E). Paper: "the trace norm ‖Ê‖₁" in [prop:tail]; consumed in
 [prop:zeroside-rank] via |tr Ê| ≤ ‖Ê‖₁ and ‖Ê‖_F ≤ ‖Ê‖₁ (both proved below). -/
 def traceNorm {E : Matrix n n ℂ} (hE : E.IsHermitian) : ℝ := ∑ i, |hE.eigenvalues i|
-
-omit [DecidableEq n] in
-lemma traceNorm_def [DecidableEq n] {E : Matrix n n ℂ} (hE : E.IsHermitian) :
-    traceNorm hE = ∑ i, |hE.eigenvalues i| := rfl
 
 lemma traceNorm_nonneg {E : Matrix n n ℂ} (hE : E.IsHermitian) : 0 ≤ traceNorm hE :=
   sum_nonneg fun _ _ => abs_nonneg _
@@ -162,17 +157,6 @@ theorem traceNorm_le_of_hasSum_vecMulVec {ι : Type*} {E : Matrix n n ℂ}
     _ = ∑' ρ, ∑ i, F i ρ := (Summable.tsum_finsetSum (fun i _ => hF_summable i)).symm
     _ = ∑' ρ, c ρ * ∑ k, ‖u ρ k‖ ^ 2 := tsum_congr hF_sum
     _ = S := hS.tsum_eq
-
-/-- **[eq:Enormsum], operator-norm form** (the shape RHLinalg.weyl_posIndexAbove_le wants):
-under the same hypotheses every eigenvalue satisfies |λᵢ(E)| ≤ S, i.e. ‖E‖ ≤ S.
-Paper: "‖E‖ ≤ ∑_{γ∉I'} m_ρ ‖u_ρ‖₂²". -/
-theorem abs_eigenvalues_le_of_hasSum_vecMulVec {ι : Type*} {E : Matrix n n ℂ}
-    (hE : E.IsHermitian) (c : ι → ℝ) (hc : ∀ ρ, 0 ≤ c ρ) (u : ι → n → ℂ) {S : ℝ}
-    (hS : HasSum (fun ρ => c ρ * ∑ k, ‖u ρ k‖ ^ 2) S)
-    (hEsum : HasSum (fun ρ => ((c ρ : ℝ) : ℂ) • vecMulVec (u ρ) (u ρ)) E) (i : n) :
-    |hE.eigenvalues i| ≤ S :=
-  (abs_eigenvalues_le_traceNorm hE i).trans
-    (traceNorm_le_of_hasSum_vecMulVec hE c hc u hS hEsum)
 
 end Tail
 end Zeta23

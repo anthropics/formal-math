@@ -17,24 +17,8 @@ namespace Zeta23
 namespace Params
 variable (P : Params) (T : ℝ)
 
-/-- Q_{kl}(e) := ∫ φ̂(τ−τ_k) φ̂(τ−τ_l) P_e(X; τ) dτ — the P-part Gram entry for an arbitrary coefficient
-sequence e : ℕ → ℂ ([XF′ Lemma 6.1]: "Q^{(r)} = the PP-part of the paper's Gram matrix for
-coefficients e_r").  ONE parenthesised product under the binder.  Equals
-PrimeSide.GentryNu (XiPrime.Pc p.X e) p F k l at p = P.toSetting T, F = P.localFun T, by rfl
-(QpEntry_eq_GentryNu below). -/
-def QpEntry (e : ℕ → ℂ) (k l : ℤ) : ℝ :=
-  ∫ τ : ℝ, (P.phiHatR T (τ - P.tau T k) * P.phiHatR T (τ - P.tau T l) * XiPrime.Pc (P.X T) e τ)
-
-/-- the d×d matrix (Q_{kl}(e))_{0≤k,l<d} as a complex matrix (real entries), same typing as GpC. -/
-def QpMat (e : ℕ → ℂ) : Matrix (Fin (P.d T)) (Fin (P.d T)) ℂ :=
-  fun k l => (P.QpEntry T e (k : ℤ) (l : ℤ) : ℂ)
-
 /-- δ_{kl} := ½ log(τ⋆_{kl}/T)  [XF′ Lemma 6.1]: L⋆^{kl} = L_T + δ_{kl}, δ_{kl} ∈ [0, ½ log 2]. -/
 def deltaKL (k l : ℤ) : ℝ := Real.log (P.tauStar T k l / T) / 2
-
-lemma QpEntry_eq_GentryNu (e : ℕ → ℂ) (k l : ℤ) :
-    P.QpEntry T e k l
-      = PrimeSide.GentryNu (XiPrime.Pc (P.toSetting T).X e) (P.toSetting T) (P.localFun T) k l := rfl
 
 lemma GentryC_eq_GentryW (c : ℕ → ℂ) (k l : ℤ) :
     P.GentryC T c k l = XiPrime.GentryW 1 c (P.toSetting T) (P.localFun T) k l := rfl

@@ -29,22 +29,12 @@ namespace Zeta23
 
 /-- **≥ 2/3 of ζ's nontrivial zeros are on the critical line** (dyadic windows (T, 2T]). -/
 theorem two_thirds_on_critical_line :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (2 / 3 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0star T (2 * T) :=
+    DyadicLowerBound (2 / 3) (fun T => N0star T (2 * T)) (fun T => Ncount T (2 * T)) :=
   thmA₀
 
 /-- cumulative form: liminf_{T→∞} N₀*(T)/N(T) ≥ 2/3. -/
 theorem two_thirds_on_critical_line_cumulative :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (2 / 3 - ε) * (Ncount 0 T : ℝ) ≤ N0star 0 T :=
+    DyadicLowerBound (2 / 3) (fun T => N0star 0 T) (fun T => Ncount 0 T) :=
   thmA₀_cumulative
-
-/-- **≥ 1/2 of the zeros are simple and on the critical line.** -/
-theorem half_simple_on_critical_line :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (1 / 2 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0simple T (2 * T) :=
-  thmB₀
-
-/-- **≥ 3/4 of the zeros are distinct.** -/
-theorem three_quarters_distinct :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (3 / 4 - ε) * (Ncount T (2 * T) : ℝ) ≤ Ndist T (2 * T) :=
-  thmC₀
 
 end Zeta23

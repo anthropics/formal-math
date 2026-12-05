@@ -40,8 +40,6 @@ INPUTS of the theorem xiTraceTransfer_of (§5), all named hypotheses:
   0 ≤ ρ₀, Reexpansion F e ρ₀ A T₀  ([XF′ §6] e_r(N), the δ-expansion identity, H1–H3-type bounds)
   PPUpper cϱ P.lam                 (frobSq_Ppart_le, [prop:PP] upper bound, general coefficients)
 -/
-import Zeta23.XiPrime.Transfer.Inputs
-import Zeta23.XiPrime.Transfer.Abstract
 import Zeta23.XiPrime.Transfer.Dependence
 import Zeta23.PrimeSideA.Bridge
 
@@ -162,40 +160,8 @@ HatNegligible then XiTraceTransfer holds. -/
 theorem xiTraceTransfer_of_negligible (Z : ZeroConfig) (Pf : ℝ → Params) (F : CoeffFamily)
     (hE : HatNegligible Z Pf (fun T => Z.Gz (Pf T) T - (Pf T).Gp1 T))
     (hD : HatNegligible Z Pf (fun T => (Pf T).Gp1 T - (Pf T).GpC T (F.c T))) :
-    XiTraceTransfer Z Pf F := by
-  constructor
-  · intro δ hδ
-    filter_upwards [hE (δ / 2) (by positivity), hD (δ / 2) (by positivity)] with T hET hDT
-    set P := Pf T
-    have hdec : P.hat T (Z.Gz P T) = P.hat T (P.GpC T (F.c T))
-        + P.hat T (P.Gp1 T - P.GpC T (F.c T)) + P.hat T (Z.Gz P T - P.Gp1 T) := by
-      rw [hat_sub', hat_sub']; abel
-    have := Transfer.rtrace_sub_of_decomp hdec
-    rw [this]
-    calc |rtrace (P.hat T (P.Gp1 T - P.GpC T (F.c T))) + rtrace (P.hat T (Z.Gz P T - P.Gp1 T))|
-        ≤ |rtrace (P.hat T (P.Gp1 T - P.GpC T (F.c T)))| + |rtrace (P.hat T (Z.Gz P T - P.Gp1 T))| :=
-          abs_add_le _ _
-      _ ≤ δ / 2 * (Z.N T (2 * T) : ℝ) + δ / 2 * (Z.N T (2 * T) : ℝ) := add_le_add hDT.1 hET.1
-      _ = δ * (Z.N T (2 * T) : ℝ) := by ring
-  · intro δ hδ
-    set η : ℝ := min (δ / 4) (1 / 4) with hη
-    have hη0 : 0 < η := lt_min (by positivity) (by norm_num)
-    have hηδ : η ≤ δ / 4 := min_le_left _ _
-    have hη1 : η ≤ 1 / 4 := min_le_right _ _
-    filter_upwards [hE η hη0, hD η hη0] with T hET hDT
-    set P := Pf T
-    have hdec : P.hat T (Z.Gz P T) = P.hat T (P.GpC T (F.c T))
-        + P.hat T (P.Gp1 T - P.GpC T (F.c T)) + P.hat T (Z.Gz P T - P.Gp1 T) := by
-      rw [hat_sub', hat_sub']; abel
-    have hN : (0:ℝ) ≤ (Z.N T (2 * T) : ℝ) := Nat.cast_nonneg _
-    have h := Transfer.frobSq_le_of_decomp hdec hN hη0.le hη0.le hDT.2 hET.2
-    have hm : 0 ≤ frobSq (P.hat T (P.GpC T (F.c T))) := Assembly.frobSq_nonneg _
-    have h1 : 1 + (η + η) ≤ 1 + δ := by linarith
-    have h2 : (η + η) + (η + η) ^ 2 ≤ δ := by nlinarith
-    calc frobSq (P.hat T (Z.Gz P T))
-        ≤ (1 + (η + η)) * frobSq (P.hat T (P.GpC T (F.c T))) + ((η + η) + (η + η) ^ 2) * (Z.N T (2 * T) : ℝ) := h
-      _ ≤ (1 + δ) * frobSq (P.hat T (P.GpC T (F.c T))) + δ * (Z.N T (2 * T) : ℝ) := by
-          gcongr
+    XiTraceTransfer Z Pf F :=
+  xiTraceTransfer_of_negligible₁ Z Pf F ((hE.add hD).congr fun _ => by abel)
 
 /-! ## §2. [XF′ Lemma 5.1]: the entry errors E = G¹ − M are HatNegligible -/
 
@@ -205,14 +171,6 @@ variable {Pf : ℝ → Params} {P : Params}
 /-- scalars of the family that depend only on (λ, T) agree with those of P. -/
 lemma fam_L (hPf : ∀ T, (Pf T).lam = P.lam ∧ (Pf T).w = P.w) (T : ℝ) : (Pf T).L T = P.L T := by
   simp [Params.L, (hPf T).1]
-lemma fam_d (hPf : ∀ T, (Pf T).lam = P.lam ∧ (Pf T).w = P.w) (T : ℝ) : (Pf T).d T = P.d T := by
-  simp [Params.d, fam_L hPf]
-lemma fam_hgrid (hPf : ∀ T, (Pf T).lam = P.lam ∧ (Pf T).w = P.w) (T : ℝ) :
-    (Pf T).hgrid T = P.hgrid T := by
-  simp [Params.hgrid, fam_L hPf]
-lemma fam_tau (hPf : ∀ T, (Pf T).lam = P.lam ∧ (Pf T).w = P.w) (T : ℝ) (k : ℤ) :
-    (Pf T).tau T k = P.tau T k := by
-  simp [Params.tau, fam_hgrid hPf]
 lemma fam_X (hPf : ∀ T, (Pf T).lam = P.lam ∧ (Pf T).w = P.w) (T : ℝ) : (Pf T).X T = P.X T := by
   simp [Params.X, fam_L hPf]
 
@@ -293,7 +251,31 @@ lemma frobSq_hat' (P : Params) (T : ℝ) {m : Type*} [Fintype m] (M : Matrix m m
     frobSq (P.hat T M) = ((P.a T * P.L T ^ 2)⁻¹) ^ 2 * frobSq M := by
   rw [Assembly.hat_eq, Assembly.frobSq_smul_ofReal]
 
-set_option maxHeartbeats 400000 in
+/-- Shared eventual environment for transfer theorems (`hatNegligible_of_entryBound` / `hatNegligible_of_geom`). -/
+private lemma eventually_transferEnv (Z : ZeroConfig) (Pf : ℝ → Params) (P : Params) (hP : P.Valid)
+    (hPf : ∀ T, (Pf T).lam = P.lam ∧ (Pf T).w = P.w)
+    {a₀ : ℝ} (ha₀ : 0 < a₀) (ha : ∀ᶠ T in atTop, a₀ ≤ (Pf T).a T)
+    (hR : RiemannVonMangoldt Z) (Lmin : ℝ) (hLmin : 0 < Lmin) :
+    ∀ᶠ T in atTop,
+      1 ≤ T ∧ 1 ≤ l T ∧ Lmin ≤ P.L T ∧ a₀ ≤ (Pf T).a T ∧
+      T * l T / (4 * π) ≤ (Z.N T (2 * T) : ℝ) ∧
+      0 < (Pf T).a T * (Pf T).L T ^ 2 ∧
+      ((Pf T).a T * (Pf T).L T ^ 2)⁻¹ ≤ (a₀ * P.L T ^ 2)⁻¹ := by
+  filter_upwards [eventually_ge_atTop (1:ℝ), Assembly.eventually_one_le_l,
+    (Assembly.tendsto_L_atTop P hP.lam_pos).eventually_ge_atTop Lmin, ha,
+    Assembly.eventually_N_ge Z hR] with T hT1 hl hL haT hN
+  have hLf : (Pf T).L T = P.L T := fam_L hPf T
+  have hL0 : 0 < P.L T := hLmin.trans_le hL
+  have haT0 : 0 < (Pf T).a T := ha₀.trans_le haT
+  refine ⟨hT1, hl, hL, haT, hN, by rw [hLf]; positivity, ?_⟩
+  rw [hLf]; exact inv_anti₀ (by positivity) (by gcongr)
+
+private lemma X_le_T_of_valid {P : Params} (hP : P.Valid) {T : ℝ} (hT : 0 < T) (hl : 0 ≤ l T) :
+    P.X T ≤ T := by
+  have h1 : P.X T ≤ Real.exp (l T) := Real.exp_le_exp.2 (by unfold Params.L; nlinarith [hP.lam_le_one])
+  rw [l, Real.exp_log (by positivity)] at h1
+  exact h1.trans (div_le_self hT.le (by linarith [Real.pi_gt_three]))
+
 /-- **[XF′ Lemma 5.1], for any entrywise main term** M_T with the XiEF/WEF error shape:
 ‖G_{kl} − M_{kl}‖ ≤ C T^{−δ}(1/max(1,Δ²_{kl}) + 1/T) for T ≥ T₀  ⇒  G − M is HatNegligible. -/
 theorem hatNegligible_of_entryBound (Z : ZeroConfig) (Pf : ℝ → Params) (P : Params) (hP : P.Valid)
@@ -307,121 +289,78 @@ theorem hatNegligible_of_entryBound (Z : ZeroConfig) (Pf : ℝ → Params) (P : 
     HatNegligible Z Pf (fun T => Z.Gz (Pf T) T - M T) := by
   obtain ⟨C₀, δ, T₀, hδ, hEF⟩ := hEF
   obtain ⟨a₀, ha₀, ha⟩ := ha
-  set C := max C₀ 1 with hCdef
+  set C := max C₀ 1
   have hC : 0 < C := lt_of_lt_of_le one_pos (le_max_right _ _)
   intro η hη
-  have hπ2 : 9 < π ^ 2 := by have := Real.pi_gt_three; nlinarith
-  have h13 : 4 * π ≤ 13 := by have := Real.pi_lt_d2; norm_num at this ⊢; linarith
-  have c1 : 4 / π ^ 2 ≤ (1:ℝ) / 2 := by
-    rw [div_le_div_iff₀ (by positivity) two_pos]; linarith only [hπ2]
-  have c2 : 1 / (4 * π ^ 2) ≤ (1:ℝ) / 2 := by
-    rw [div_le_div_iff₀ (by positivity) two_pos]; linarith only [hπ2]
-  -- smallness: T^{-δ} ≤ ε
-  set ε : ℝ := min 1 (min (η * a₀ / (4 * C)) (η ^ 2 * a₀ ^ 2 / (26 * C ^ 2))) with hεdef
+  have hπ2 : 9 < π ^ 2 := by nlinarith [Real.pi_gt_three]
+  have h13 : 4 * π ≤ 13 := by linarith [Real.pi_lt_d2]
+  set ε : ℝ := min 1 (min (η * a₀ / (4 * C)) (η ^ 2 * a₀ ^ 2 / (26 * C ^ 2)))
   have hε0 : 0 < ε := by positivity
   have hsmall : ∀ᶠ T : ℝ in atTop, T ^ (-δ) ≤ ε :=
-    ((tendsto_rpow_neg_atTop hδ).eventually (eventually_le_nhds hε0))
-  have hLtop := Assembly.tendsto_L_atTop P hP.lam_pos
-  filter_upwards [eventually_ge_atTop T₀, eventually_ge_atTop (1:ℝ), ha, Assembly.eventually_N_ge Z hR,
-    Assembly.eventually_one_le_l, hLtop.eventually_ge_atTop (2 * π), hsmall]
-    with T hT₀ hT1 haT hN hl hL hTδ
+    (tendsto_rpow_neg_atTop hδ).eventually (eventually_le_nhds hε0)
+  filter_upwards [eventually_ge_atTop T₀,
+    eventually_transferEnv Z Pf P hP hPf ha₀ ha hR (2 * π) (by positivity), hsmall]
+    with T hT₀ ⟨hT1, hl, hL, _, hN, haL, hinv⟩ hTδ
   have hT : 0 < T := by linarith
-  have hπ := Real.pi_pos
   have hLf : (Pf T).L T = P.L T := fam_L hPf T
-  have hL0 : 0 < P.L T := by nlinarith [Real.pi_gt_three]
-  have hh : (Pf T).hgrid T = 2 * π / P.L T := by simp [Params.hgrid, hLf]
-  have hhpos : 0 < (Pf T).hgrid T := by rw [hh]; positivity
-  have hinvh : 1 / (Pf T).hgrid T = P.L T / (2 * π) := by rw [hh]; field_simp
+  have hL0 : 0 < P.L T := by linarith [Real.pi_gt_three]
+  have hhpos : 0 < (Pf T).hgrid T := by unfold Params.hgrid; rw [hLf]; positivity
   have hdle : ((Pf T).d T : ℝ) ≤ P.L T * T / (2 * π) := by
     have := d_le (Pf T) T (by rw [hLf]; positivity); rwa [hLf] at this
-  have hd0 : (0:ℝ) ≤ ((Pf T).d T : ℝ) := Nat.cast_nonneg _
   have hTδ0 : 0 ≤ T ^ (-δ) := Real.rpow_nonneg hT.le _
-  have hε1 : ε ≤ 1 := min_le_left _ _
-  have hε2 : ε ≤ η * a₀ / (4 * C) := (min_le_right _ _).trans (min_le_left _ _)
-  have hε3 : ε ≤ η ^ 2 * a₀ ^ 2 / (26 * C ^ 2) := (min_le_right _ _).trans (min_le_right _ _)
-  -- the entrywise bound with C in place of C₀
   have hEF' : ∀ k l : Fin ((Pf T).d T), ‖Z.Gz (Pf T) T k l - M T k l‖
-      ≤ C * T ^ (-δ) * (1 / max 1 (((Pf T).tau T k - (Pf T).tau T l) ^ 2) + 1 / T) := by
-    intro k l
-    refine (hEF T hT₀ k l).trans ?_
-    have h0 : 0 ≤ T ^ (-δ) * (1 / max 1 (((Pf T).tau T k - (Pf T).tau T l) ^ 2) + 1 / T) := by
-      positivity
-    have := mul_le_mul_of_nonneg_right (le_max_left C₀ 1) h0
-    simpa only [mul_assoc] using this
+      ≤ C * T ^ (-δ) * (1 / max 1 (((Pf T).tau T k - (Pf T).tau T l) ^ 2) + 1 / T) := fun k l =>
+    (hEF T hT₀ k l).trans (by gcongr; exact le_max_left _ _)
   obtain ⟨htr, hfr⟩ := entryError_bounds Z (Pf T) T (M T) hC.le hT hhpos hEF'
-  have haT0 : 0 < (Pf T).a T := ha₀.trans_le haT
-  have haL : 0 < (Pf T).a T * (Pf T).L T ^ 2 := by rw [hLf]; positivity
-  have ha₀L : 0 < a₀ * P.L T ^ 2 := by positivity
-  have hinv : ((Pf T).a T * (Pf T).L T ^ 2)⁻¹ ≤ (a₀ * P.L T ^ 2)⁻¹ := by
-    rw [hLf]; exact inv_anti₀ ha₀L (by gcongr)
   constructor
   · rw [rtrace_hat', abs_mul, abs_of_pos (inv_pos.2 haL)]
-    have hT1' : 1 + 1 / T ≤ 2 := by
-      have : 1 / T ≤ 1 := by rw [div_le_one hT]; exact hT1
-      linarith
+    have hT1' : 1 + 1 / T ≤ 2 := by have : 1 / T ≤ 1 := (div_le_one hT).mpr hT1; linarith
+    have hCε : C * ε ≤ η * a₀ / 4 :=
+      (mul_le_mul_of_nonneg_left ((min_le_right _ _).trans (min_le_left _ _)) hC.le).trans_eq (by field_simp)
     calc ((Pf T).a T * (Pf T).L T ^ 2)⁻¹ * |rtrace (Z.Gz (Pf T) T - M T)|
-        ≤ (a₀ * P.L T ^ 2)⁻¹ * (((Pf T).d T : ℝ) * (C * T ^ (-δ) * (1 + 1 / T))) :=
-          mul_le_mul hinv htr (abs_nonneg _) (inv_nonneg.2 ha₀L.le)
-      _ ≤ (a₀ * P.L T ^ 2)⁻¹ * ((P.L T * T / (2 * π)) * (C * T ^ (-δ) * 2)) := by gcongr
+        ≤ (a₀ * P.L T ^ 2)⁻¹ * ((P.L T * T / (2 * π)) * (C * T ^ (-δ) * 2)) :=
+          mul_le_mul hinv (htr.trans (by gcongr)) (abs_nonneg _) (by positivity)
       _ = (C * T ^ (-δ)) * T / (π * a₀ * P.L T) := by field_simp
-      _ ≤ (C * ε) * T / (π * a₀ * P.L T) := by gcongr
-      _ ≤ (η * a₀ / 4) * T / (π * a₀ * P.L T) := by
-          gcongr
-          calc C * ε ≤ C * (η * a₀ / (4 * C)) := by gcongr
-            _ = η * a₀ / 4 := by field_simp
+      _ ≤ (η * a₀ / 4) * T / (π * a₀ * P.L T) := by gcongr; exact (mul_le_mul_of_nonneg_left hTδ hC.le).trans hCε
       _ = η * (T / (4 * π)) * (1 / P.L T) := by field_simp
       _ ≤ η * (T / (4 * π)) * l T := by
-          gcongr
-          calc 1 / P.L T ≤ 1 := by rw [div_le_one hL0]; linarith [Real.pi_gt_three]
-            _ ≤ l T := hl
-      _ = η * (T * l T / (4 * π)) := by ring
-      _ ≤ η * (Z.N T (2 * T) : ℝ) := by gcongr
+          gcongr; exact ((div_le_one hL0).mpr (by linarith [Real.pi_gt_three])).trans hl
+      _ ≤ η * (Z.N T (2 * T) : ℝ) := by rw [show η * (T / (4 * π)) * l T = η * (T * l T / (4 * π)) by ring]; gcongr
   · rw [frobSq_hat']
     have hbr : ((Pf T).d T : ℝ) * (8 * (1 + 1 / (Pf T).hgrid T)) + ((Pf T).d T : ℝ) ^ 2 / T ^ 2
         ≤ P.L T ^ 2 * T := by
+      have hinvh : 1 / (Pf T).hgrid T = P.L T / (2 * π) := by simp [Params.hgrid, hLf]
       rw [hinvh]
-      have hL2π : 1 ≤ P.L T / (2 * π) := by rw [le_div_iff₀ (by positivity)]; linarith
-      have h1 : ((Pf T).d T : ℝ) * (8 * (1 + P.L T / (2 * π)))
-          ≤ (P.L T * T / (2 * π)) * (8 * (P.L T / π)) := by
-        gcongr
-        calc 1 + P.L T / (2 * π) ≤ P.L T / (2 * π) + P.L T / (2 * π) := by linarith
-          _ = P.L T / π := by ring
-      have h2 : ((Pf T).d T : ℝ) ^ 2 / T ^ 2 ≤ (P.L T * T / (2 * π)) ^ 2 / T ^ 2 := by gcongr
-      have e1 : (P.L T * T / (2 * π)) * (8 * (P.L T / π)) = (4 / π ^ 2) * (P.L T ^ 2 * T) := by
-        (field_simp; ring)
-      have e2 : (P.L T * T / (2 * π)) ^ 2 / T ^ 2 = (1 / (4 * π ^ 2)) * P.L T ^ 2 := by
-        (field_simp; ring)
-      have hLT0 : 0 ≤ P.L T ^ 2 * T := by positivity
-      have hLT : P.L T ^ 2 ≤ P.L T ^ 2 * T := le_mul_of_one_le_right (sq_nonneg _) hT1
-      have i1 : (4 / π ^ 2) * (P.L T ^ 2 * T) ≤ (1 / 2) * (P.L T ^ 2 * T) :=
-        mul_le_mul_of_nonneg_right c1 hLT0
-      have i2 : (1 / (4 * π ^ 2)) * P.L T ^ 2 ≤ (1 / 2) * (P.L T ^ 2 * T) :=
-        mul_le_mul c2 hLT (sq_nonneg _) (by norm_num)
-      linarith only [h1, h2, e1, e2, i1, i2]
-    have hfr' : frobSq (Z.Gz (Pf T) T - M T) ≤ 2 * (C * T ^ (-δ)) ^ 2 * (P.L T ^ 2 * T) :=
-      hfr.trans (mul_le_mul_of_nonneg_left hbr (by positivity))
-    have hinv2 : (((Pf T).a T * (Pf T).L T ^ 2)⁻¹) ^ 2 ≤ ((a₀ * P.L T ^ 2)⁻¹) ^ 2 :=
-      pow_le_pow_left₀ (inv_nonneg.2 haL.le) hinv 2
-    have hTδ2 : (T ^ (-δ)) ^ 2 ≤ ε := by
-      calc (T ^ (-δ)) ^ 2 = T ^ (-δ) * T ^ (-δ) := sq _
-        _ ≤ ε * 1 := mul_le_mul hTδ (hTδ.trans hε1) hTδ0 hε0.le
-        _ = ε := mul_one _
+      have h1 : ((Pf T).d T : ℝ) * (8 * (1 + P.L T / (2 * π))) ≤ (4 / π ^ 2) * (P.L T ^ 2 * T) := by
+        have hL2π : 1 ≤ P.L T / (2 * π) := (le_div_iff₀ (by positivity)).mpr (by linarith)
+        calc _ ≤ (P.L T * T / (2 * π)) * (8 * (P.L T / π)) := by
+              gcongr; linarith [show P.L T / (2 * π) + P.L T / (2 * π) = P.L T / π by ring]
+          _ = (4 / π ^ 2) * (P.L T ^ 2 * T) := by field_simp; ring
+      have h2 : ((Pf T).d T : ℝ) ^ 2 / T ^ 2 ≤ (1 / (4 * π ^ 2)) * (P.L T ^ 2 * T) := by
+        calc _ ≤ (P.L T * T / (2 * π)) ^ 2 / T ^ 2 := by gcongr
+          _ = (1 / (4 * π ^ 2)) * P.L T ^ 2 := by field_simp; ring
+          _ ≤ (1 / (4 * π ^ 2)) * (P.L T ^ 2 * T) := by gcongr; exact le_mul_of_one_le_right (sq_nonneg _) hT1
+      have c1 : 4 / π ^ 2 ≤ 1 / 2 := (div_le_div_iff₀ (by positivity) two_pos).mpr (by linarith)
+      have c2 : 1 / (4 * π ^ 2) ≤ 1 / 2 := (div_le_div_iff₀ (by positivity) two_pos).mpr (by linarith)
+      nlinarith [show 0 ≤ P.L T ^ 2 * T by positivity]
+    have hTδ2 : (T ^ (-δ)) ^ 2 ≤ η ^ 2 * a₀ ^ 2 / (26 * C ^ 2) := by
+      have : (T ^ (-δ)) ^ 2 ≤ ε := by
+        rw [sq]; exact (mul_le_mul hTδ (hTδ.trans (min_le_left _ _)) hTδ0 hε0.le).trans_eq (mul_one _)
+      exact this.trans ((min_le_right _ _).trans (min_le_right _ _))
     calc (((Pf T).a T * (Pf T).L T ^ 2)⁻¹) ^ 2 * frobSq (Z.Gz (Pf T) T - M T)
         ≤ ((a₀ * P.L T ^ 2)⁻¹) ^ 2 * (2 * (C * T ^ (-δ)) ^ 2 * (P.L T ^ 2 * T)) :=
-          mul_le_mul hinv2 hfr' (Assembly.frobSq_nonneg _) (sq_nonneg _)
+          mul_le_mul (pow_le_pow_left₀ (inv_nonneg.2 haL.le) hinv 2)
+            (hfr.trans (mul_le_mul_of_nonneg_left hbr (by positivity))) (Assembly.frobSq_nonneg _) (sq_nonneg _)
       _ = 2 * C ^ 2 * (T ^ (-δ)) ^ 2 * T / (a₀ ^ 2 * P.L T ^ 2) := by field_simp
-      _ ≤ 2 * C ^ 2 * ε * T / (a₀ ^ 2 * P.L T ^ 2) := by gcongr
       _ ≤ 2 * C ^ 2 * (η ^ 2 * a₀ ^ 2 / (26 * C ^ 2)) * T / (a₀ ^ 2 * P.L T ^ 2) := by gcongr
-      _ = η ^ 2 * (T / 13) * (1 / P.L T ^ 2) := by (field_simp; ring)
-      _ ≤ η ^ 2 * (T / 13) * 1 := by
-          gcongr
-          rw [div_le_one (by positivity)]; nlinarith [Real.pi_gt_three]
+      _ = η ^ 2 * (T / 13) * (1 / P.L T ^ 2) := by field_simp; ring
       _ ≤ η ^ 2 * (T * l T / (4 * π)) := by
-          rw [mul_one]
-          gcongr η ^ 2 * ?_
-          calc T / 13 ≤ T / (4 * π) := div_le_div_of_nonneg_left hT.le (by positivity) h13
-            _ ≤ T * l T / (4 * π) :=
-                div_le_div_of_nonneg_right (le_mul_of_one_le_right hT.le hl) (by positivity)
+          have hL2 : 1 / P.L T ^ 2 ≤ 1 := (div_le_one (by positivity)).mpr (by nlinarith [Real.pi_gt_three])
+          have hT13 : T / 13 ≤ T * l T / (4 * π) :=
+            (div_le_div_of_nonneg_left hT.le (by positivity) h13).trans
+              (div_le_div_of_nonneg_right (le_mul_of_one_le_right hT.le hl) (by positivity))
+          calc _ ≤ η ^ 2 * (T / 13) * 1 := by gcongr
+            _ ≤ η ^ 2 * (T * l T / (4 * π)) := by rw [mul_one]; gcongr
       _ ≤ η ^ 2 * (Z.N T (2 * T) : ℝ) := by gcongr
 
 /-- **[XF′ Lemma 5.1]**: from XiEF, E = G¹ − M is HatNegligible. -/
@@ -582,7 +521,6 @@ lemma Gp1_sub_GpC_apply (P : Params) (T : ℝ) {cϱ : ℝ} (hΓ : GammaFacts)
   rw [← Complex.ofReal_sub, Params.GentryC_eq_GentryW, Params.GentryC_eq_GentryW,
     Transfer.gentryW_one_sub hΓ hF hX _ _ hk hl]
 
-set_option maxHeartbeats 800000 in
 /-- **[XF′ Lemma 6.1], base-generic engine**: a matrix family D whose entries are the P-part entries of the
 coefficient differences C(·; Λ₀(T)+δ_{kl}) − c(T) is HatNegligible, given the geometric re-expansion input at Λ₀. -/
 theorem hatNegligible_of_geom (Z : ZeroConfig) (Pf : ℝ → Params)
@@ -602,185 +540,104 @@ theorem hatNegligible_of_geom (Z : ZeroConfig) (Pf : ℝ → Params)
   obtain ⟨a₀, ha₀, ha⟩ := ha
   intro η hη
   have hlog2 : 0 < Real.log 2 := Real.log_pos one_lt_two
-  have hπ3 := Real.pi_gt_three
-  -- thresholds
-  set κtr : ℝ := 2 / Real.log 2 * A * ρ₀ / a₀ with hκtr      -- |tr D̂| ≤ κtr √X
-  have hκtr0 : 0 ≤ κtr := by positivity
-  set ε : ℝ := a₀ ^ 2 * η ^ 2 / (32 * π * (A + 1)) with hεdef
+  set κtr : ℝ := 2 / Real.log 2 * A * ρ₀ / a₀
+  set ε : ℝ := a₀ ^ 2 * η ^ 2 / (32 * π * (A + 1))
   have hε : 0 < ε := by positivity
   have hsmallX : ∀ᶠ T : ℝ in atTop, l T ^ 4 * P.X T / T ≤ ε :=
     (tendsto_lpow_mul_X_div P hlam1 4).eventually (eventually_le_nhds hε)
-  have hsmall0 : ∀ᶠ T : ℝ in atTop, l T ^ 4 * 1 / T ≤ ε := by
-    have : Tendsto (fun T => l T ^ 4 * 1 / T) atTop (𝓝 0) := by
-      refine squeeze_zero' ?_ ?_ (tendsto_lpow_mul_X_div P hlam1 4)
-      · filter_upwards [Assembly.eventually_l_pos, eventually_gt_atTop (0:ℝ)] with T hl hT
-        positivity
-      · filter_upwards [Assembly.eventually_l_pos, eventually_gt_atTop (0:ℝ)] with T hl hT
-        have hX1 : 1 ≤ P.X T := by
-          unfold Params.X; exact Real.one_le_exp (by unfold Params.L; nlinarith [hP.lam_pos])
-        gcongr
-    exact this.eventually (eventually_le_nhds hε)
-  have hLtop := Assembly.tendsto_L_atTop P hP.lam_pos
-  filter_upwards [eventually_ge_atTop T₀, eventually_ge_atTop T₁, eventually_gt_atTop (0:ℝ), ha,
-    Assembly.eventually_N_ge Z hR, Assembly.eventually_one_le_l, hLtop.eventually_ge_atTop 1,
+  have hsmall0 : ∀ᶠ T : ℝ in atTop, l T ^ 4 / T ≤ ε := by
+    filter_upwards [hsmallX, Assembly.eventually_l_pos, eventually_gt_atTop (0:ℝ)] with T hX hl hT
+    have hX1 : 1 ≤ P.X T := Real.one_le_exp (by unfold Params.L; nlinarith [hP.lam_pos])
+    exact (div_le_div_of_nonneg_right (le_mul_of_one_le_right (by positivity) hX1) hT.le).trans hX
+  filter_upwards [eventually_ge_atTop T₀, eventually_ge_atTop T₁,
+    eventually_transferEnv Z Pf P hP hPf ha₀ ha hR 1 one_pos,
     hsmallX, hsmall0, eventually_ge_atTop ((4 * π * κtr / η) ^ 2),
     Assembly.tendsto_l_atTop.eventually_ge_atTop (ρ₀ + 32 * π * A * ρ₀ ^ 2 / (a₀ ^ 2 * η ^ 2))]
-    with T hT₀ hT₁ hT haT hN hl1 hL1 hsX hs0 hTbig hlbig
-  set P' := Pf T with hP'
-  set p := P'.toSetting T with hp
-  set Fn := P'.localFun T with hFn
+    with T hT₀ hT₁ ⟨hT1, hl1, hL1, _, hN, haL, hinv⟩ hsX hs0 hTbig hlbig
+  set P' := Pf T; set p := P'.toSetting T; set Fn := P'.localFun T
+  have hT : 0 < T := by linarith
   have hF : LocalHypsCore cϱ p Fn := hcore T hT₁
   have hLf : P'.L T = P.L T := fam_L hPf T
   have hXf : P'.X T = P.X T := fam_X hPf T
-  have hL0 : 0 < P.L T := by linarith
-  have hX0 : 0 < P.X T := by unfold Params.X; exact Real.exp_pos _
   have hh0 : 0 ≤ P'.hgrid T := by unfold Params.hgrid; rw [hLf]; positivity
-  have hl0 : 0 < l T := by linarith
-  have hbig0 : (0:ℝ) ≤ 32 * π * A * ρ₀ ^ 2 / (a₀ ^ 2 * η ^ 2) := by positivity
-  set ρ : ℝ := ρ₀ / l T with hρ
-  have hρ0 : 0 ≤ ρ := by positivity
-  have hρ1 : ρ ≤ 1 := by rw [hρ, div_le_one hl0]; linarith
-  set g : ℕ → ℕ → ℕ → ℂ := fun k l' N => xiCoeff (Λ₀ T + ((P'.deltaKL T k l' : ℝ) : ℂ)) N - c T N with hg
-  -- δ ≥ 0 for all indices; capped weights
-  have hδnn : ∀ k l' : ℕ, 0 ≤ P'.deltaKL T k l' := by
-    intro k l'
-    have := tau_ge_T P' T (k := k) hh0
-    have := tau_ge_T P' T (k := l') hh0
+  set ρ : ℝ := ρ₀ / l T
+  have hρ1 : ρ ≤ 1 := (div_le_one (by linarith)).mpr (by linarith [show 0 ≤ 32 * π * A * ρ₀ ^ 2 / (a₀ ^ 2 * η ^ 2) by positivity])
+  set g : ℕ → ℕ → ℕ → ℂ := fun k l' N => xiCoeff (Λ₀ T + ((P'.deltaKL T k l' : ℝ) : ℂ)) N - c T N
+  have hδnn : ∀ k l' : ℕ, 0 ≤ P'.deltaKL T k l' := fun k l' => by
     simp only [Params.deltaKL, Params.tauStar]
-    have : 1 ≤ (P'.tau T k + P'.tau T l') / 2 / T := by rw [le_div_iff₀ hT]; linarith
-    have := Real.log_nonneg this
-    linarith
-  set δm : ℕ → ℕ → ℝ := fun k l' => min (P'.deltaKL T k l') (1 / 2) with hδm
-  have hδm0 : ∀ k l', 0 ≤ δm k l' := fun k l' => le_min (hδnn k l') (by norm_num)
-  have hδm1 : ∀ k l', δm k l' ≤ 1 / 2 := fun k l' => min_le_right _ _
-  have hδm_eq : ∀ k, k < P'.d T → ∀ l', l' < P'.d T → δm k l' = P'.deltaKL T k l' := by
-    intro k hk l' hl'
-    exact min_eq_left (deltaKL_mem P' T hk hl' (by rw [hLf]; exact hL0) hT).2
-  have hδv_mono : Monotone (fun k : ℕ => δm k k) :=
-    fun a b hab => min_le_min_right _ (deltaKL_diag_monotone P' T hT hh0 hab)
-  -- entries of D
-  have hDeq : D T = fun (k l' : Fin (P'.d T)) => ((GentryNu (Pc p.X (g k l')) p Fn k l' : ℝ) : ℂ) :=
-    hD T hT hF
-  -- expansions at the entries
+    have h1 : 1 ≤ (P'.tau T k + P'.tau T l') / 2 / T :=
+      (le_div_iff₀ hT).mpr (by linarith [tau_ge_T P' T (k := k) hh0, tau_ge_T P' T (k := l') hh0])
+    linarith [Real.log_nonneg h1]
+  set δm : ℕ → ℕ → ℝ := fun k l' => min (P'.deltaKL T k l') (1 / 2)
   have hexp2 : ∀ k, k < p.d → ∀ l', l' < p.d → ∀ N ∈ Finset.Ioc 0 ⌊p.X⌋₊,
-      HasSum (fun r : ℕ => e T (r + 1) N * (δm k l' : ℂ) ^ (r + 1)) (g k l' N) := by
-    intro k hk l' hl' N hN
-    have hmem := deltaKL_mem P' T hk hl' (by rw [hLf]; exact hL0) hT
-    have := hG.expand T hT₀ _ hmem N hN
-    rw [hδm_eq k hk l' hl', hg]
-    exact this
-  -- S1 and sumSq inputs
-  set σ : ℝ := A * (Real.sqrt (P.X T) * l T) with hσ
-  have hσ0 : 0 ≤ σ := by positivity
-  have hS1 : ∀ r : ℕ, 1 ≤ r → S1 (e T r) p.X ≤ σ * ρ ^ r := by
-    intro r hr
-    calc S1 (e T r) p.X = S1 (e T r) (P'.X T) := rfl
-      _ ≤ A * (ρ₀ / l T) ^ r * (Real.sqrt (P'.X T) * l T) := hG.S1_le T hT₀ r hr
-      _ = σ * ρ ^ r := by rw [hXf, hσ, hρ]; ring
-  set K₁ : ℝ := A * (P.L T ^ 4 * T * l T ^ 2) with hK₁
-  set K₀ : ℝ := A * (P.L T ^ 3 * l T ^ 4 * (1 + P.X T)) with hK₀
-  have hK₁0 : 0 ≤ K₁ := by positivity
-  have hK₀0 : 0 ≤ K₀ := by positivity
-  have hQ : ∀ r : ℕ, 1 ≤ r → (∑ k ∈ Finset.range p.d, ∑ l' ∈ Finset.range p.d,
-      GentryNu (Pc p.X (e T r)) p Fn k l' ^ 2) ≤ K₁ * ρ ^ (2 * r) + K₀ := by
-    intro r hr
-    calc _ = (∑ k ∈ Finset.range (P'.d T), ∑ l' ∈ Finset.range (P'.d T),
-          GentryNu (Pc (P'.X T) (e T r)) (P'.toSetting T) (P'.localFun T) k l' ^ 2) := rfl
-      _ ≤ A * (ρ₀ / l T) ^ (2 * r) * (P'.L T ^ 4 * T * l T ^ 2)
-          + A * (P'.L T ^ 3 * l T ^ 4 * (1 + P'.X T)) := hG.sumSq_le T hT₀ r hr
-      _ = K₁ * ρ ^ (2 * r) + K₀ := by rw [hLf, hXf, hK₁, hK₀, hρ]; ring
-  -- the two fixed-T conclusions
+      HasSum (fun r : ℕ => e T (r + 1) N * (δm k l' : ℂ) ^ (r + 1)) (g k l' N) := fun k hk l' hl' N hNm => by
+    have hmem := deltaKL_mem P' T hk hl' (by rw [hLf]; linarith) hT
+    simpa only [δm, min_eq_left hmem.2, g] using hG.expand T hT₀ (P'.deltaKL T k l') hmem N hNm
+  have hX0 : 0 ≤ P.X T := (Real.exp_pos _).le
+  set σ : ℝ := A * (Real.sqrt (P.X T) * l T)
+  set K₁ : ℝ := A * (P.L T ^ 4 * T * l T ^ 2)
+  set K₀ : ℝ := A * (P.L T ^ 3 * l T ^ 4 * (1 + P.X T))
   have hfrob := Transfer.dependence_frob hF (e := e T) (g := g) (δm := δm)
-    hδm0 hδm1 hexp2 hK₁0 hK₀0 hρ0 hρ1 hQ
+    (fun k l' => le_min (hδnn k l') (by norm_num)) (fun _ _ => min_le_right _ _) hexp2
+    (K₁ := K₁) (K₀ := K₀) (ρ := ρ)
+    (by dsimp only [K₁]; positivity) (by dsimp only [K₀]; positivity) (by dsimp only [ρ]; positivity)
+    hρ1 fun r hr => by
+      refine (hG.sumSq_le T hT₀ r hr).trans_eq ?_
+      rw [hLf, hXf]; dsimp only [K₁, K₀, ρ]; ring
   have htrace := Transfer.dependence_trace hF (e := e T) (hG.e_one T) (g := fun k => g k k)
-    (δv := fun k => δm k k) (fun k => hδm0 k k) (fun k => hδm1 k k) hδv_mono
-    (fun k hk => hexp2 k hk k hk) hσ0 hρ0 hρ1 hS1
-  -- hat units
-  have haT0 : 0 < P'.a T := ha₀.trans_le haT
-  have haL : 0 < P'.a T * P'.L T ^ 2 := by rw [hLf]; positivity
-  have ha₀L : 0 < a₀ * P.L T ^ 2 := by positivity
-  have hinv : (P'.a T * P'.L T ^ 2)⁻¹ ≤ (a₀ * P.L T ^ 2)⁻¹ := by
-    rw [hLf]; exact inv_anti₀ ha₀L (by gcongr)
-  have hXT : P.X T ≤ T := by
-    have h1 : P.X T ≤ Real.exp (l T) := by
-      unfold Params.X Params.L
-      exact Real.exp_le_exp.2 (by nlinarith [hP.lam_le_one])
-    rw [l, Real.exp_log (by positivity)] at h1
-    have : T / (2 * π) ≤ T := div_le_self hT.le (by linarith)
-    linarith
+    (δv := fun k => δm k k) (fun k => le_min (hδnn k k) (by norm_num)) (fun _ => min_le_right _ _)
+    (fun _ _ hab => min_le_min_right _ (deltaKL_diag_monotone P' T hT hh0 hab))
+    (fun k hk => hexp2 k hk k hk) (σ := σ) (ρ := ρ) (by dsimp only [σ]; positivity) (by dsimp only [ρ]; positivity)
+    hρ1 fun r hr => by
+      have h := hG.S1_le T hT₀ r hr
+      change S1 (e T r) (P'.X T) ≤ σ * ρ ^ r
+      rw [hXf] at h ⊢
+      exact h.trans_eq (by dsimp only [σ, ρ]; ring)
+  have hDeq : D T = fun (k l' : Fin (P'.d T)) => ((GentryNu (Pc p.X (g k l')) p Fn k l' : ℝ) : ℂ) := hD T hT hF
   constructor
-  · -- trace
-    rw [rtrace_hat', abs_mul, abs_of_pos (inv_pos.2 haL)]
-    have htrD : rtrace (D T)
-        = ∑ k ∈ Finset.range p.d, GentryNu (Pc p.X (g k k)) p Fn k k := by
-      rw [hDeq]
-      unfold rtrace
-      simp only [Matrix.trace, Matrix.diag_apply, map_sum, RCLike.re_to_complex, Complex.ofReal_re]
+  · rw [rtrace_hat', abs_mul, abs_of_pos (inv_pos.2 haL)]
+    have htrD : rtrace (D T) = ∑ k ∈ Finset.range p.d, GentryNu (Pc p.X (g k k)) p Fn k k := by
+      rw [hDeq]; unfold rtrace; simp only [Matrix.trace, map_sum, RCLike.re_to_complex]
       exact Fin.sum_univ_eq_sum_range (fun k => GentryNu (Pc p.X (g k k)) p Fn k k) _
     rw [htrD]
-    have hsqT : 4 * π * κtr / η ≤ Real.sqrt T := by
-      calc 4 * π * κtr / η = Real.sqrt ((4 * π * κtr / η) ^ 2) := (Real.sqrt_sq (by positivity)).symm
-        _ ≤ Real.sqrt T := Real.sqrt_le_sqrt hTbig
+    have hsqT : 4 * π * κtr / η ≤ Real.sqrt T :=
+      (Real.sqrt_sq (by positivity)).symm.trans_le (Real.sqrt_le_sqrt hTbig)
     calc (P'.a T * P'.L T ^ 2)⁻¹ * |∑ k ∈ Finset.range p.d, GentryNu (Pc p.X (g k k)) p Fn k k|
         ≤ (a₀ * P.L T ^ 2)⁻¹ * (2 / Real.log 2 * p.L ^ 2 * σ * ρ) :=
-          mul_le_mul hinv htrace (abs_nonneg _) (inv_nonneg.2 ha₀L.le)
+          mul_le_mul hinv htrace (abs_nonneg _) (by positivity)
       _ = κtr * Real.sqrt (P.X T) := by
-          rw [show p.L = P'.L T from rfl, hLf, hκtr, hσ, hρ]; field_simp
-      _ ≤ κtr * Real.sqrt T := by gcongr
+          rw [show p.L = P'.L T from rfl, hLf]
+          dsimp only [κtr, σ, ρ]; field_simp
+      _ ≤ κtr * Real.sqrt T := by gcongr; exact X_le_T_of_valid hP hT (by linarith)
       _ = η / (4 * π) * (4 * π * κtr / η) * Real.sqrt T := by field_simp
       _ ≤ η / (4 * π) * Real.sqrt T * Real.sqrt T := by gcongr
       _ = η * (T / (4 * π)) := by rw [mul_assoc, Real.mul_self_sqrt hT.le]; ring
-      _ ≤ η * (T * l T / (4 * π)) := by
-          gcongr
-          exact le_mul_of_one_le_right hT.le hl1
+      _ ≤ η * (T * l T / (4 * π)) := by gcongr; exact le_mul_of_one_le_right hT.le hl1
       _ ≤ η * (Z.N T (2 * T) : ℝ) := by gcongr
-  · -- Frobenius
-    rw [frobSq_hat']
-    have hfrD : frobSq (D T)
-        = ∑ k ∈ Finset.range p.d, ∑ l' ∈ Finset.range p.d, GentryNu (Pc p.X (g k l')) p Fn k l' ^ 2 := by
-      rw [hDeq]
-      exact Transfer.frobSq_ofReal_fin _ (fun k l' => GentryNu (Pc p.X (g k l')) p Fn k l')
-    rw [hfrD]
-    have hinv2 : ((P'.a T * P'.L T ^ 2)⁻¹) ^ 2 ≤ ((a₀ * P.L T ^ 2)⁻¹) ^ 2 :=
-      pow_le_pow_left₀ (inv_nonneg.2 haL.le) hinv 2
-    -- the two smallness facts
-    have hsX' : l T ^ 4 * P.X T ≤ ε * T := by
-      have := (div_le_iff₀ hT).1 hsX; linarith
-    have hs0' : l T ^ 4 ≤ ε * T := by
-      have := (div_le_iff₀ hT).1 hs0; linarith
+  · rw [frobSq_hat', hDeq, Transfer.frobSq_ofReal_fin (M := fun k l' => GentryNu (Pc p.X (g k l')) p Fn k l')]
     have i1 : 2 * A * ρ₀ ^ 2 / a₀ ^ 2 * T ≤ η ^ 2 / (8 * π) * (T * l T) := by
-      -- l ≥ 16πAρ₀²/(a₀²η²)
       have hl' : 16 * π * A * ρ₀ ^ 2 / (a₀ ^ 2 * η ^ 2) ≤ l T := by
-        have : 16 * π * A * ρ₀ ^ 2 / (a₀ ^ 2 * η ^ 2) ≤ 32 * π * A * ρ₀ ^ 2 / (a₀ ^ 2 * η ^ 2) := by
-          gcongr; norm_num
+        have : 16 * π * A * ρ₀ ^ 2 / (a₀ ^ 2 * η ^ 2) ≤ 32 * π * A * ρ₀ ^ 2 / (a₀ ^ 2 * η ^ 2) := by gcongr; norm_num
         linarith
-      have h2 : 2 * A * ρ₀ ^ 2 / a₀ ^ 2 = η ^ 2 / (8 * π) * (16 * π * A * ρ₀ ^ 2 / (a₀ ^ 2 * η ^ 2)) := by
-        field_simp; ring
-      rw [h2, mul_assoc]
-      gcongr η ^ 2 / (8 * π) * ?_
-      rw [mul_comm]
+      rw [show 2 * A * ρ₀ ^ 2 / a₀ ^ 2 * T = η ^ 2 / (8 * π) * (T * (16 * π * A * ρ₀ ^ 2 / (a₀ ^ 2 * η ^ 2))) by field_simp; ring]
       gcongr
     have i2 : 2 * A / a₀ ^ 2 * (l T ^ 4 * (1 + P.X T) / P.L T) ≤ η ^ 2 / (8 * π) * (T * l T) := by
-      have h1 : l T ^ 4 * (1 + P.X T) / P.L T ≤ l T ^ 4 * (1 + P.X T) :=
-        div_le_self (by positivity) hL1
-      have h2 : l T ^ 4 * (1 + P.X T) ≤ 2 * ε * T := by nlinarith
-      have h3 : 2 * A / a₀ ^ 2 * (2 * ε * T) = A / (A + 1) * (η ^ 2 / (8 * π) * T) := by
-        rw [hεdef]; field_simp; ring
-      have h4 : A / (A + 1) ≤ 1 := by rw [div_le_one (by positivity)]; linarith
-      calc 2 * A / a₀ ^ 2 * (l T ^ 4 * (1 + P.X T) / P.L T)
-          ≤ 2 * A / a₀ ^ 2 * (2 * ε * T) := by gcongr; exact h1.trans h2
-        _ = A / (A + 1) * (η ^ 2 / (8 * π) * T) := h3
-        _ ≤ 1 * (η ^ 2 / (8 * π) * T) := by gcongr
-        _ = η ^ 2 / (8 * π) * (T * 1) := by ring
-        _ ≤ η ^ 2 / (8 * π) * (T * l T) := by gcongr
+      have h2 : l T ^ 4 * (1 + P.X T) / P.L T ≤ 2 * ε * T := by
+        refine (div_le_self (by positivity) hL1).trans ?_
+        linarith [(div_le_iff₀ hT).1 hsX, (div_le_iff₀ hT).1 hs0]
+      calc _ ≤ 2 * A / a₀ ^ 2 * (2 * ε * T) := by gcongr
+        _ = A / (A + 1) * (η ^ 2 / (8 * π) * T) := by dsimp only [ε]; field_simp; ring
+        _ ≤ 1 * (η ^ 2 / (8 * π) * T) := by gcongr; exact (div_le_one (by positivity)).mpr (by linarith)
+        _ ≤ η ^ 2 / (8 * π) * (T * l T) := by rw [one_mul]; gcongr; exact le_mul_of_one_le_right hT.le hl1
     calc ((P'.a T * P'.L T ^ 2)⁻¹) ^ 2
           * ∑ k ∈ Finset.range p.d, ∑ l' ∈ Finset.range p.d, GentryNu (Pc p.X (g k l')) p Fn k l' ^ 2
         ≤ ((a₀ * P.L T ^ 2)⁻¹) ^ 2 * (2 * (K₁ * ρ ^ 2 + K₀)) :=
-          mul_le_mul hinv2 hfrob (by positivity) (sq_nonneg _)
+          mul_le_mul (pow_le_pow_left₀ (inv_nonneg.2 haL.le) hinv 2) hfrob (by positivity) (sq_nonneg _)
       _ = 2 * A * ρ₀ ^ 2 / a₀ ^ 2 * T + 2 * A / a₀ ^ 2 * (l T ^ 4 * (1 + P.X T) / P.L T) := by
-          rw [hK₁, hK₀, hρ]; field_simp
-      _ ≤ η ^ 2 / (8 * π) * (T * l T) + η ^ 2 / (8 * π) * (T * l T) := add_le_add i1 i2
-      _ = η ^ 2 * (T * l T / (4 * π)) := by ring
+          dsimp only [K₁, K₀, ρ]; field_simp
+      _ ≤ η ^ 2 * (T * l T / (4 * π)) := by
+          linarith [add_le_add i1 i2,
+            show η ^ 2 / (8 * π) * (T * l T) + η ^ 2 / (8 * π) * (T * l T) = η ^ 2 * (T * l T / (4 * π)) by ring]
       _ ≤ η ^ 2 * (Z.N T (2 * T) : ℝ) := by gcongr
 
 /-- **[XF′ Lemma 6.1]** for ξ′: D = M − Mᵀ (Gp1 vs GpC, base L_T) is HatNegligible. -/
@@ -816,7 +673,55 @@ lemma sum_fin_fin_eq (d : ℕ) (f : ℕ → ℕ → ℝ) :
     _ = ∑ k ∈ Finset.range d, ∑ l ∈ Finset.range d, f k l :=
         Fin.sum_univ_eq_sum_range (fun k => ∑ l ∈ Finset.range d, f k l) d
 
-set_option maxHeartbeats 800000 in
+/-- Pure-algebra step for `reexpansionGeom_of`: combines `PPUpper` with `H1/H2/H3` bounds. -/
+private lemma ppUpper_poly_bound {C C' A₁ T Lr lr Xr ρr S Ssq Sdiv : ℝ}
+    (hCC' : C ≤ C') (hC'1 : 1 ≤ C') (hA₁1 : 1 ≤ A₁) (hT : 0 < T) (hL1 : 1 ≤ Lr) (hl1 : 1 ≤ lr)
+    (hX0 : 0 ≤ Xr) (hXT : Xr ≤ T) (hρ0 : 0 ≤ ρr) (hρ1 : ρr ≤ 1)
+    (hS0 : 0 ≤ S) (hSsq0 : 0 ≤ Ssq) (hSdiv0 : 0 ≤ Sdiv)
+    (hH1 : S ≤ A₁ * ρr * Real.sqrt Xr * lr) (hH2 : Ssq ≤ A₁ * ρr ^ 2 * Xr * lr ^ 2)
+    (hH3 : Sdiv ≤ A₁ * ρr ^ 2 * lr ^ 2 * (1 + Lr)) :
+    C * Lr ^ 2 * (T * Lr * Sdiv + Lr * Ssq + Lr * S ^ 2 + Lr * lr * Real.log lr * (lr + S) ^ 2)
+      ≤ (4 * C' * A₁ ^ 2) * ρr ^ 2 * (Lr ^ 4 * T * lr ^ 2)
+        + (4 * C' * A₁ ^ 2) * (Lr ^ 3 * lr ^ 4 * (1 + Xr)) := by
+  have hsX : Real.sqrt Xr ^ 2 = Xr := Real.sq_sqrt hX0
+  have hSsq' : S ^ 2 ≤ A₁ ^ 2 * ρr ^ 2 * Xr * lr ^ 2 := by
+    calc S ^ 2 ≤ (A₁ * ρr * Real.sqrt Xr * lr) ^ 2 := pow_le_pow_left₀ hS0 hH1 2
+      _ = A₁ ^ 2 * ρr ^ 2 * Real.sqrt Xr ^ 2 * lr ^ 2 := by ring
+      _ = A₁ ^ 2 * ρr ^ 2 * Xr * lr ^ 2 := by rw [hsX]
+  have hend : (lr + S) ^ 2 ≤ 2 * A₁ ^ 2 * lr ^ 2 * (1 + Xr) := by
+    have hSle : S ^ 2 ≤ A₁ ^ 2 * Xr * lr ^ 2 :=
+      hSsq'.trans (by nlinarith [show ρr ^ 2 ≤ 1 by nlinarith, show 0 ≤ A₁ ^ 2 * Xr * lr ^ 2 by positivity])
+    nlinarith [sq_nonneg (lr - S), show 1 ≤ A₁ ^ 2 by nlinarith, sq_nonneg lr]
+  have hlogl : Real.log lr ≤ lr := by linarith [Real.log_le_sub_one_of_pos (by linarith : 0 < lr)]
+  have hlogl0 : 0 ≤ Real.log lr := Real.log_nonneg hl1
+  have hstep : C * Lr ^ 2 * (T * Lr * Sdiv + Lr * Ssq + Lr * S ^ 2 + Lr * lr * Real.log lr * (lr + S) ^ 2)
+      ≤ C' * Lr ^ 2 * (T * Lr * (A₁ * ρr ^ 2 * lr ^ 2 * (1 + Lr)) + Lr * (A₁ * ρr ^ 2 * Xr * lr ^ 2)
+          + Lr * (A₁ ^ 2 * ρr ^ 2 * Xr * lr ^ 2))
+        + C' * Lr ^ 2 * (Lr * lr * lr * (2 * A₁ ^ 2 * lr ^ 2 * (1 + Xr))) := by
+    have h1 : C * Lr ^ 2 * (T * Lr * Sdiv + Lr * Ssq + Lr * S ^ 2 + Lr * lr * Real.log lr * (lr + S) ^ 2)
+        ≤ C' * Lr ^ 2 * (T * Lr * Sdiv + Lr * Ssq + Lr * S ^ 2 + Lr * lr * Real.log lr * (lr + S) ^ 2) := by
+      gcongr
+    refine h1.trans ?_
+    rw [← mul_add]
+    gcongr
+  refine hstep.trans (add_le_add ?_ ?_)
+  · have i3 : A₁ * (T * (1 + Lr)) + (A₁ + A₁ ^ 2) * Xr ≤ 4 * A₁ ^ 2 * (Lr * T) := by
+      have hA2 : A₁ ≤ A₁ ^ 2 := by nlinarith
+      have hXle : Xr ≤ Lr * T := by nlinarith
+      have h1 : A₁ * (T * (1 + Lr)) ≤ 2 * A₁ ^ 2 * (Lr * T) := by
+        have : T * (1 + Lr) ≤ 2 * (Lr * T) := by nlinarith
+        nlinarith [show 0 ≤ Lr * T by positivity]
+      have h2 : (A₁ + A₁ ^ 2) * Xr ≤ 2 * A₁ ^ 2 * (Lr * T) := by
+        nlinarith [show 0 ≤ Lr * T by positivity]
+      linarith
+    calc C' * Lr ^ 2 * (T * Lr * (A₁ * ρr ^ 2 * lr ^ 2 * (1 + Lr)) + Lr * (A₁ * ρr ^ 2 * Xr * lr ^ 2)
+          + Lr * (A₁ ^ 2 * ρr ^ 2 * Xr * lr ^ 2))
+        = C' * ρr ^ 2 * lr ^ 2 * Lr ^ 3 * (A₁ * (T * (1 + Lr)) + (A₁ + A₁ ^ 2) * Xr) := by ring
+      _ ≤ C' * ρr ^ 2 * lr ^ 2 * Lr ^ 3 * (4 * A₁ ^ 2 * (Lr * T)) :=
+          mul_le_mul_of_nonneg_left i3 (by positivity)
+      _ = 4 * C' * A₁ ^ 2 * ρr ^ 2 * (Lr ^ 4 * T * lr ^ 2) := by ring
+  · nlinarith [show 0 ≤ C' * A₁ ^ 2 * (Lr ^ 3 * lr ^ 4 * (1 + Xr)) by positivity]
+
 /-- Reexpansion + PPUpper ⇒ the geometric form, with
 A' = 4·max(C,1)·max(A,1)² and T₀' large (L ≥ 1, l ≥ max(1,ρ₀), 2 ≤ X ≤ T, T past all thresholds). -/
 theorem reexpansionGeom_of (Pf : ℝ → Params) (P : Params) (hP : P.Valid)
@@ -827,178 +732,61 @@ theorem reexpansionGeom_of (Pf : ℝ → Params) (P : Params) (hP : P.Valid)
     ∃ A' T₀' : ℝ, 0 ≤ A' ∧ ReexpansionGeom Pf Λ₀ c e ρ₀ A' T₀' := by
   obtain ⟨T₁, hcore⟩ := hcore
   obtain ⟨C, T₂, hPP⟩ := hPP
-  set C' := max C 1 with hC'
-  set A₁ := max A 1 with hA₁
+  set C' := max C 1
+  set A₁ := max A 1
   have hC'1 : 1 ≤ C' := le_max_right _ _
   have hA₁1 : 1 ≤ A₁ := le_max_right _ _
-  have hCC' : C ≤ C' := le_max_left _ _
-  have hAA₁ : A ≤ A₁ := le_max_left _ _
-  have hC'0 : 0 ≤ C' := by linarith
-  have hA₁0 : 0 ≤ A₁ := by linarith
-  have hA₁sq : A₁ ≤ A₁ ^ 2 := by nlinarith
-  set A' := 4 * C' * A₁ ^ 2 with hA'
-  have hA'0 : 0 ≤ A' := by positivity
-  have hA₁A' : A₁ ≤ A' := by
-    rw [hA']; nlinarith [mul_nonneg hC'0 (sq_nonneg A₁)]
-  have hAA' : A ≤ A' := hAA₁.trans hA₁A'
+  set A' := 4 * C' * A₁ ^ 2
   have hLtop := Assembly.tendsto_L_atTop P hP.lam_pos
-  have hXtop : Tendsto (fun T => P.X T) atTop atTop := Real.tendsto_exp_atTop.comp hLtop
   have hev : ∀ᶠ T in atTop, T₀ ≤ T ∧ T₁ ≤ T ∧ T₂ ≤ T ∧ 0 < T ∧ 1 ≤ l T ∧ ρ₀ ≤ l T ∧ 1 ≤ P.L T ∧
       2 ≤ P.X T := by
     filter_upwards [eventually_ge_atTop T₀, eventually_ge_atTop T₁, eventually_ge_atTop T₂,
       eventually_gt_atTop (0:ℝ), Assembly.eventually_one_le_l,
       Assembly.tendsto_l_atTop.eventually_ge_atTop ρ₀, hLtop.eventually_ge_atTop 1,
-      hXtop.eventually_ge_atTop 2] with T h0 h1 h2 h3 h4 h5 h6 h7
+      (Real.tendsto_exp_atTop.comp hLtop).eventually_ge_atTop 2] with T h0 h1 h2 h3 h4 h5 h6 h7
     exact ⟨h0, h1, h2, h3, h4, h5, h6, h7⟩
   obtain ⟨T₀', hT₀'⟩ := Filter.eventually_atTop.1 hev
-  refine ⟨A', T₀', hA'0, ?_⟩
-  have hXexp : ∀ T, 0 ≤ l T → P.X T ≤ Real.exp (l T) := by
-    intro T hl
-    unfold Params.X Params.L
-    exact Real.exp_le_exp.2 (by nlinarith [hP.lam_le_one, hl])
+  refine ⟨A', T₀', by positivity, ?_⟩
+  have hXexp : ∀ T, 0 ≤ l T → P.X T ≤ Real.exp (l T) := fun T hl =>
+    Real.exp_le_exp.2 (by unfold Params.L; nlinarith [hP.lam_le_one])
   constructor
-  · intro T hT δ hδ N _
-    exact hE.expand T (hT₀' T hT).1 δ hδ N
+  · intro T hT δ hδ N _; exact hE.expand T (hT₀' T hT).1 δ hδ N
   · exact hE.e_one
   · intro T hT r hr
-    obtain ⟨h0, -, -, hTpos, hl1, hρl, hL1, hX2⟩ := hT₀' T hT
-    have hXf : (Pf T).X T = P.X T := fam_X hPf T
-    rw [hXf]
-    have H1 := hE.H1 T h0 r hr (P.X T) hX2 (hXexp T (by linarith))
-    have hρr : 0 ≤ (ρ₀ / l T) ^ r := by positivity
-    calc S1 (e T r) (P.X T) ≤ A * (ρ₀ / l T) ^ r * Real.sqrt (P.X T) * l T := H1
-      _ ≤ A' * (ρ₀ / l T) ^ r * Real.sqrt (P.X T) * l T := by gcongr
-      _ = A' * (ρ₀ / l T) ^ r * (Real.sqrt (P.X T) * l T) := by ring
+    obtain ⟨h0, -, -, -, hl1, -, -, hX2⟩ := hT₀' T hT
+    rw [fam_X hPf T]
+    have hAA' : A ≤ A' := (le_max_left A 1).trans (by nlinarith [mul_nonneg (show 0 ≤ C' by linarith) (sq_nonneg A₁)])
+    exact (hE.H1 T h0 r hr (P.X T) hX2 (hXexp T (by linarith))).trans
+      (by rw [mul_assoc]; gcongr)
   · intro T hT r hr
     obtain ⟨h0, h1, h2, hTpos, hl1, hρl, hL1, hX2⟩ := hT₀' T hT
     have hXe := hXexp T (by linarith)
-    have hXT : P.X T ≤ T := by
-      have := hXe
-      rw [l, Real.exp_log (by positivity)] at this
-      have : T / (2 * π) ≤ T := div_le_self hTpos.le (by linarith [Real.pi_gt_three])
-      linarith
     have hLf : (Pf T).L T = P.L T := fam_L hPf T
     have hXf : (Pf T).X T = P.X T := fam_X hPf T
-    have hF := hcore T h1
-    have hpp0 := hPP ((Pf T).toSetting T) ((Pf T).localFun T) (e T r) (hPf T).1 h2 hF (hE.e_one T r)
     have hpp := (sum_fin_fin_eq ((Pf T).toSetting T).d (fun k l =>
       GentryNu (Pc ((Pf T).toSetting T).X (e T r)) ((Pf T).toSetting T) ((Pf T).localFun T) k l ^ 2)).symm.trans_le
-      hpp0
-    have H3 := hE.H3 T h0 r hr (P.X T) hX2 hXe
-    have H2 := hE.H2 T h0 r hr (P.X T) hX2 hXe
-    have H1 := hE.H1 T h0 r hr (P.X T) hX2 hXe
-    have hlogX : Real.log (P.X T) = P.L T := by unfold Params.X; exact Real.log_exp _
-    rw [hlogX] at H3
-    -- abstract scalars → concrete
-    have eL : ((Pf T).toSetting T).L = P.L T := hLf
-    have eX : ((Pf T).toSetting T).X = P.X T := hXf
-    have el : ((Pf T).toSetting T).l = l T := rfl
-    have eT : ((Pf T).toSetting T).T = T := rfl
-    have ed : ((Pf T).toSetting T).d = (Pf T).d T := rfl
-    rw [eL, eX, el, eT, ed] at hpp
-    rw [hLf, hXf]
+      (hPP ((Pf T).toSetting T) ((Pf T).localFun T) (e T r) (hPf T).1 h2 (hcore T h1) (hE.e_one T r))
+    have hρ1 : (ρ₀ / l T) ^ r ≤ 1 := pow_le_one₀ (by positivity) ((div_le_one (by linarith)).mpr hρl)
+    have hρsq : ((ρ₀ / l T) ^ r) ^ 2 = (ρ₀ / l T) ^ (2 * r) := by rw [← pow_mul, mul_comm]
+    have H1' : S1 (e T r) (P.X T) ≤ A₁ * (ρ₀ / l T) ^ r * Real.sqrt (P.X T) * l T :=
+      (hE.H1 T h0 r hr (P.X T) hX2 hXe).trans (by gcongr; exact le_max_left _ _)
+    have H2' : (∑ N ∈ Finset.Ioc 0 ⌊P.X T⌋₊, ‖e T r N‖ ^ 2) ≤ A₁ * ((ρ₀ / l T) ^ r) ^ 2 * P.X T * l T ^ 2 := by
+      rw [hρsq]; exact (hE.H2 T h0 r hr (P.X T) hX2 hXe).trans (by gcongr; exact le_max_left _ _)
+    have H3' : (∑ N ∈ Finset.Ioc 0 ⌊P.X T⌋₊, ‖e T r N‖ ^ 2 / N) ≤ A₁ * ((ρ₀ / l T) ^ r) ^ 2 * l T ^ 2 * (1 + P.L T) := by
+      have := hE.H3 T h0 r hr (P.X T) hX2 hXe
+      rw [show Real.log (P.X T) = P.L T from Real.log_exp _, ← hρsq] at this
+      exact this.trans (by gcongr; exact le_max_left _ _)
+    have hpoly := ppUpper_poly_bound (le_max_left C 1) hC'1 hA₁1 hTpos hL1 hl1 (by linarith)
+      (X_le_T_of_valid hP hTpos (by linarith)) (by positivity) hρ1
+      (S1_nonneg _ _) (Finset.sum_nonneg fun _ _ => by positivity) (Finset.sum_nonneg fun _ _ => by positivity)
+      H1' H2' H3'
+    rw [hρsq] at hpoly
+    have hsetT : ((Pf T).toSetting T).T = T := rfl
+    have hsetL : ((Pf T).toSetting T).L = P.L T := hLf
+    have hsetX : ((Pf T).toSetting T).X = P.X T := hXf
+    have hsetl : ((Pf T).toSetting T).l = l T := rfl
     refine hpp.trans ?_
-    set Xr := P.X T with hXr
-    set Lr := P.L T with hLr
-    set lr := l T with hlr
-    set ρ' : ℝ := (ρ₀ / lr) ^ (2 * r) with hρ'
-    set S := S1 (e T r) Xr with hS
-    set Ssq := ∑ N ∈ Finset.Ioc 0 ⌊Xr⌋₊, ‖e T r N‖ ^ 2 with hSsq
-    set Sdiv := ∑ N ∈ Finset.Ioc 0 ⌊Xr⌋₊, ‖e T r N‖ ^ 2 / N with hSdiv
-    have hρ'0 : 0 ≤ ρ' := by positivity
-    have hlr0 : 0 < lr := by linarith
-    have hρle : ρ₀ / lr ≤ 1 := by rw [div_le_one hlr0]; exact hρl
-    have hρq0 : 0 ≤ ρ₀ / lr := by positivity
-    have hρr1 : (ρ₀ / lr) ^ r ≤ 1 := pow_le_one₀ hρq0 hρle
-    have hρ'eq : ((ρ₀ / lr) ^ r) ^ 2 = ρ' := by rw [hρ', ← pow_mul, mul_comm]
-    have hS0 : 0 ≤ S := S1_nonneg _ _
-    have hSsq0 : 0 ≤ Ssq := Finset.sum_nonneg fun _ _ => by positivity
-    have hSdiv0 : 0 ≤ Sdiv := Finset.sum_nonneg fun _ _ => by positivity
-    have hX0 : 0 ≤ Xr := by linarith
-    have hsX : Real.sqrt Xr ^ 2 = Xr := Real.sq_sqrt hX0
-    have hlogl : Real.log lr ≤ lr := by
-      have := Real.log_le_sub_one_of_pos hlr0; linarith
-    have hlogl0 : 0 ≤ Real.log lr := Real.log_nonneg hl1
-    -- the four coefficient inputs with A ↦ A₁
-    have H2' : Ssq ≤ A₁ * ρ' * Xr * lr ^ 2 :=
-      calc Ssq ≤ A * ρ' * Xr * lr ^ 2 := H2
-        _ ≤ A₁ * ρ' * Xr * lr ^ 2 := by gcongr
-    have H3' : Sdiv ≤ A₁ * ρ' * lr ^ 2 * (1 + Lr) :=
-      calc Sdiv ≤ A * ρ' * lr ^ 2 * (1 + Lr) := H3
-        _ ≤ A₁ * ρ' * lr ^ 2 * (1 + Lr) := by gcongr
-    have hS1' : S ≤ A₁ * (ρ₀ / lr) ^ r * Real.sqrt Xr * lr :=
-      calc S ≤ A * (ρ₀ / lr) ^ r * Real.sqrt Xr * lr := H1
-        _ ≤ A₁ * (ρ₀ / lr) ^ r * Real.sqrt Xr * lr := by gcongr
-    have hSsq' : S ^ 2 ≤ A₁ ^ 2 * ρ' * Xr * lr ^ 2 :=
-      calc S ^ 2 ≤ (A₁ * (ρ₀ / lr) ^ r * Real.sqrt Xr * lr) ^ 2 := pow_le_pow_left₀ hS0 hS1' 2
-        _ = A₁ ^ 2 * ((ρ₀ / lr) ^ r) ^ 2 * Real.sqrt Xr ^ 2 * lr ^ 2 := by ring
-        _ = A₁ ^ 2 * ρ' * Xr * lr ^ 2 := by rw [hρ'eq, hsX]
-    have hSle : S ≤ A₁ * Real.sqrt Xr * lr :=
-      calc S ≤ A₁ * (ρ₀ / lr) ^ r * Real.sqrt Xr * lr := hS1'
-        _ ≤ A₁ * 1 * Real.sqrt Xr * lr := by gcongr
-        _ = A₁ * Real.sqrt Xr * lr := by ring
-    have hend : (lr + S) ^ 2 ≤ 2 * A₁ ^ 2 * lr ^ 2 * (1 + Xr) := by
-      have h1 : (lr + S) ^ 2 ≤ 2 * lr ^ 2 + 2 * S ^ 2 := by nlinarith only [sq_nonneg (lr - S)]
-      have h2 : S ^ 2 ≤ A₁ ^ 2 * Xr * lr ^ 2 :=
-        calc S ^ 2 ≤ (A₁ * Real.sqrt Xr * lr) ^ 2 := pow_le_pow_left₀ hS0 hSle 2
-          _ = A₁ ^ 2 * Xr * lr ^ 2 := by rw [mul_pow, mul_pow, hsX]
-      have h3 : lr ^ 2 ≤ A₁ ^ 2 * lr ^ 2 := by
-        have : 1 ≤ A₁ ^ 2 := by nlinarith only [hA₁1]
-        nlinarith only [this, sq_nonneg lr]
-      have e : 2 * A₁ ^ 2 * lr ^ 2 * (1 + Xr) = 2 * (A₁ ^ 2 * lr ^ 2) + 2 * (A₁ ^ 2 * Xr * lr ^ 2) := by
-        ring
-      linarith only [h1, h2, h3, e]
-    -- C ↦ C'
-    have hbr0 : 0 ≤ T * Lr * Sdiv + Lr * Ssq + Lr * S ^ 2 + Lr * lr * Real.log lr * (lr + S) ^ 2 := by
-      positivity
-    have step1 : C * Lr ^ 2 * (T * Lr * Sdiv + Lr * Ssq + Lr * S ^ 2 + Lr * lr * Real.log lr * (lr + S) ^ 2)
-        ≤ C' * Lr ^ 2 * (T * Lr * Sdiv + Lr * Ssq + Lr * S ^ 2 + Lr * lr * Real.log lr * (lr + S) ^ 2) := by
-      gcongr
-    refine step1.trans ?_
-    -- the four terms
-    have b1 : T * Lr * Sdiv ≤ T * Lr * (A₁ * ρ' * lr ^ 2 * (1 + Lr)) := by gcongr
-    have b2 : Lr * Ssq ≤ Lr * (A₁ * ρ' * Xr * lr ^ 2) := by gcongr
-    have b3 : Lr * S ^ 2 ≤ Lr * (A₁ ^ 2 * ρ' * Xr * lr ^ 2) := by gcongr
-    have b4 : Lr * lr * Real.log lr * (lr + S) ^ 2 ≤ Lr * lr * lr * (2 * A₁ ^ 2 * lr ^ 2 * (1 + Xr)) := by
-      gcongr
-    have hsum : T * Lr * Sdiv + Lr * Ssq + Lr * S ^ 2 + Lr * lr * Real.log lr * (lr + S) ^ 2
-        ≤ T * Lr * (A₁ * ρ' * lr ^ 2 * (1 + Lr)) + Lr * (A₁ * ρ' * Xr * lr ^ 2)
-          + Lr * (A₁ ^ 2 * ρ' * Xr * lr ^ 2) + Lr * lr * lr * (2 * A₁ ^ 2 * lr ^ 2 * (1 + Xr)) := by
-      linarith only [b1, b2, b3, b4]
-    -- main ≤ A' ρ' L⁴ T l², end ≤ A' L³ l⁴ (1+X)
-    have hXLT : Xr ≤ Lr * T := by nlinarith only [hXT, hL1, hTpos]
-    have i1 : A₁ * (T * (1 + Lr)) ≤ A₁ * (T * (2 * Lr)) := by gcongr; linarith
-    have i2 : (A₁ + A₁ ^ 2) * Xr ≤ (A₁ + A₁ ^ 2) * (Lr * T) := by gcongr
-    have i3 : A₁ * (T * (1 + Lr)) + (A₁ + A₁ ^ 2) * Xr ≤ 4 * A₁ ^ 2 * (Lr * T) :=
-      calc A₁ * (T * (1 + Lr)) + (A₁ + A₁ ^ 2) * Xr
-          ≤ A₁ * (T * (2 * Lr)) + (A₁ + A₁ ^ 2) * (Lr * T) := add_le_add i1 i2
-        _ = (3 * A₁ + A₁ ^ 2) * (Lr * T) := by ring
-        _ ≤ (3 * A₁ ^ 2 + A₁ ^ 2) * (Lr * T) := by gcongr
-        _ = 4 * A₁ ^ 2 * (Lr * T) := by ring
-    have hpre : 0 ≤ C' * ρ' * lr ^ 2 * Lr ^ 3 := by positivity
-    have main : C' * Lr ^ 2 * (T * Lr * (A₁ * ρ' * lr ^ 2 * (1 + Lr)) + Lr * (A₁ * ρ' * Xr * lr ^ 2)
-        + Lr * (A₁ ^ 2 * ρ' * Xr * lr ^ 2)) ≤ A' * ρ' * (Lr ^ 4 * T * lr ^ 2) :=
-      calc C' * Lr ^ 2 * (T * Lr * (A₁ * ρ' * lr ^ 2 * (1 + Lr)) + Lr * (A₁ * ρ' * Xr * lr ^ 2)
-            + Lr * (A₁ ^ 2 * ρ' * Xr * lr ^ 2))
-          = C' * ρ' * lr ^ 2 * Lr ^ 3 * (A₁ * (T * (1 + Lr)) + (A₁ + A₁ ^ 2) * Xr) := by ring
-        _ ≤ C' * ρ' * lr ^ 2 * Lr ^ 3 * (4 * A₁ ^ 2 * (Lr * T)) := mul_le_mul_of_nonneg_left i3 hpre
-        _ = A' * ρ' * (Lr ^ 4 * T * lr ^ 2) := by rw [hA']; ring
-    have hpre2 : 0 ≤ C' * A₁ ^ 2 * (Lr ^ 3 * lr ^ 4 * (1 + Xr)) := by positivity
-    have endt : C' * Lr ^ 2 * (Lr * lr * lr * (2 * A₁ ^ 2 * lr ^ 2 * (1 + Xr)))
-        ≤ A' * (Lr ^ 3 * lr ^ 4 * (1 + Xr)) :=
-      calc C' * Lr ^ 2 * (Lr * lr * lr * (2 * A₁ ^ 2 * lr ^ 2 * (1 + Xr)))
-          = 2 * (C' * A₁ ^ 2 * (Lr ^ 3 * lr ^ 4 * (1 + Xr))) := by ring
-        _ ≤ 4 * (C' * A₁ ^ 2 * (Lr ^ 3 * lr ^ 4 * (1 + Xr))) := by linarith only [hpre2]
-        _ = A' * (Lr ^ 3 * lr ^ 4 * (1 + Xr)) := by rw [hA']; ring
-    have hCL : 0 ≤ C' * Lr ^ 2 := by positivity
-    calc C' * Lr ^ 2 * (T * Lr * Sdiv + Lr * Ssq + Lr * S ^ 2 + Lr * lr * Real.log lr * (lr + S) ^ 2)
-        ≤ C' * Lr ^ 2 * (T * Lr * (A₁ * ρ' * lr ^ 2 * (1 + Lr)) + Lr * (A₁ * ρ' * Xr * lr ^ 2)
-            + Lr * (A₁ ^ 2 * ρ' * Xr * lr ^ 2) + Lr * lr * lr * (2 * A₁ ^ 2 * lr ^ 2 * (1 + Xr))) :=
-          mul_le_mul_of_nonneg_left hsum hCL
-      _ = C' * Lr ^ 2 * (T * Lr * (A₁ * ρ' * lr ^ 2 * (1 + Lr)) + Lr * (A₁ * ρ' * Xr * lr ^ 2)
-            + Lr * (A₁ ^ 2 * ρ' * Xr * lr ^ 2))
-          + C' * Lr ^ 2 * (Lr * lr * lr * (2 * A₁ ^ 2 * lr ^ 2 * (1 + Xr))) := by ring
-      _ ≤ A' * ρ' * (Lr ^ 4 * T * lr ^ 2) + A' * (Lr ^ 3 * lr ^ 4 * (1 + Xr)) := add_le_add main endt
+    simpa only [hsetT, hsetL, hsetX, hsetl, hLf, hXf, A', C'] using hpoly
 
 /-! ## §5. The main theorem of this file -/
 
@@ -1018,20 +806,6 @@ theorem xiTraceTransfer_of (Z : ZeroConfig) (Pf : ℝ → Params) (F : CoeffFami
     (hatNegligible_entryDependence Z Pf F P hP hlam1 hPf hcore hΓ ha hR hρ₀ hA' hG)
 
 /-! ## §6. The flat-window instance (Pf := fun _ => P): the family hypotheses discharged from the tree -/
-
-/-- **XiTraceTransfer for the flat window family** Pf = fun _ => P: the taper facts (PrimeSide.localHypsEventually
-+ LocalHyps.toCore) and a ≥ 1/2 (Params.half_le_a) come from the tree, so only the genuine inputs remain. -/
-theorem xiTraceTransfer_of_flat (Z : ZeroConfig) (P : Params) (F : CoeffFamily) (hP : P.Valid)
-    (hlam1 : P.lam < 1) (hΓ : GammaFacts) (hR : RiemannVonMangoldt Z) (hEF : XiEF Z (fun _ => P))
-    {e : ℝ → ℕ → ℕ → ℂ} {ρ₀ A T₀ : ℝ} (hρ₀ : 0 ≤ ρ₀) (hE : Reexpansion F e ρ₀ A T₀)
-    (hPP : PPUpper P.crho P.lam) :
-    XiTraceTransfer Z (fun _ => P) F := by
-  obtain ⟨T₁, hT₁⟩ := PrimeSide.localHypsEventually hP
-  refine xiTraceTransfer_of Z (fun _ => P) F P hP hlam1 (fun _ => ⟨rfl, rfl⟩)
-    ⟨T₁, fun T hT => (hT₁ T hT).toCore⟩ hΓ ?_ hR hEF hρ₀ hE hPP
-  refine ⟨1 / 2, by norm_num, ?_⟩
-  filter_upwards [(Assembly.tendsto_L_atTop P hP.lam_pos).eventually_ge_atTop (8 * P.w)] with T hwL
-  exact Params.half_le_a hP hwL
 
 end XiPrime
 end Zeta23

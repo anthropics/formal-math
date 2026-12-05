@@ -54,17 +54,4 @@ theorem ZeroConfig.Gz_eq_GpChi (Z : ZeroConfig) (P : Params) (κ q : ℕ) (c : �
     (GzGp.fk_contDiff P T hφC2 l) (GzGp.fk_tsupport P T hφsupp k) (GzGp.fk_tsupport P T hφsupp l)
   rw [GzGp.Gz_eq_W, hW, GzGpChi.EFrhs_eq_GpChi]
 
-/-- Under H-EF(χ) the zero-side entries are absolutely summable (for the χ-tail file). -/
-theorem ZeroConfig.summable_Gsummand_chi (Z : ZeroConfig) (P : Params) (κ q : ℕ) (c : ℕ → ℂ) (T : ℝ)
-    (hEF : ThmE.ExplicitFormulaPaperChi κ q c Z) (hL : 0 < P.L T)
-    (hφC2 : ContDiff ℝ 2 (fun u => (P.phi T u : ℂ)))
-    (hφsupp : tsupport (P.phi T) ⊆ Icc (-(P.L T / 2)) (P.L T / 2)) (k l : Fin (P.d T)) :
-    Summable (fun ρ : Z.carrier => Z.Gsummand P T k l ρ) := by
-  obtain ⟨hS, -, -⟩ := hEF (P.L T) hL (P.fk T k) (P.fk T l) (GzGp.fk_contDiff P T hφC2 k)
-    (GzGp.fk_contDiff P T hφC2 l) (GzGp.fk_tsupport P T hφsupp k) (GzGp.fk_tsupport P T hφsupp l)
-  refine hS.congr fun ρ => ?_
-  unfold ZeroConfig.Gsummand ZeroConfig.Wsummand
-  rw [GzGp.paperFT_fk, GzGp.paperFT_fk, ← Complex.conj_ofReal (P.tau T l), ← map_sub,
-    GzGp.phiHat_conj, Complex.conj_conj, Complex.conj_ofReal]
-
 end Zeta23

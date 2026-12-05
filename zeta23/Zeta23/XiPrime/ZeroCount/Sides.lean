@@ -14,7 +14,6 @@ Zeta23/XiPrime/ZeroCount/Sides.lean — the Y′/Y pieces of the half-contour ar
         (up to the sign of the first), so each log moves by ≤ π (ArgBound (A); RvM.vertical_two for ζ).
 -/
 import Zeta23.XiPrime.ZeroCount.Landau
-import Zeta23.XiPrime.ZeroCount.ArgBound
 import Zeta23.XiPrime.ZeroCount.Contour
 import Zeta23.RvM.Backlund
 

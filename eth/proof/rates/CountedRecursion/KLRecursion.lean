@@ -8,6 +8,7 @@ module
 import Mathlib.Data.Real.Basic
 import Mathlib.Data.Int.Notation
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
+import Mathlib.Tactic.Ring
 
 /-! # `K_ℓ, e_ℓ` recursion and crossover sweep (Lead 5)
 
@@ -92,6 +93,53 @@ axiom crossover_bound_e0_sixteenth :
 /-- Open obligation: prove `e₀ ≥ 1/4` from a Lemma 10.1 analogue, or
     exhibit the line-graph contraction at `e₀ = 1/8`. -/
 axiom e0_ge_one_quarter_open : True
+
+/-! ## Machine-checked base cases
+
+These theorems verify that the recursion's low-ℓ values match the
+paper Prop. 7.2 formulas exactly.  They prove concrete arithmetic
+identities, not the paper claim itself; they pin the recursion's
+shape so a follow-up commit can plug a Lean `Real.log`-based
+implementation of `e_ℓ` over `logK` without re-deriving these. -/
+
+/-- Paper formula: `logK (x₀, 0) = (3·x₀ + 6)·1 − 0 − 2·x₀ − 6 = x₀`. -/
+theorem logK_at_zero (x0 : Nat) : logK x0 0 = x0 := by
+  unfold logK
+  ring
+
+/-- Paper formula: `logK (x₀, 1) = 6·x₀ + 12 − 6 − 2·x₀ − 6 = 4·x₀`. -/
+theorem logK_at_one (x0 : Nat) : logK x0 1 = 4 * x0 := by
+  unfold logK
+  ring
+
+/-- Paper formula: `logK (x₀, 2) = 12·x₀ + 24 − 12 − 2·x₀ − 6 = 10·x₀ + 6`. -/
+theorem logK_at_two (x0 : Nat) : logK x0 2 = 10 * x0 + 6 := by
+  unfold logK
+  ring
+
+/-- Numerical sanity-check at the paper's bootstrap `x₀ = 18`:
+    `logK 18 0 = 18`, `logK 18 1 = 72`. -/
+theorem logK_at_18_zero : logK 18 0 = 18 := by
+  exact logK_at_zero 18
+
+theorem logK_at_18_one : logK 18 1 = 72 := by
+  exact logK_at_one 18
+
+/-- Recursion base case: `e_ℓ(rho, e₀, x₀, 0) = e₀`. -/
+theorem e_l_at_zero (rho e0 : ℝ) (x0 : Nat) : e_l rho e0 x0 0 = e0 := by
+  unfold e_l
+  rfl
+
+/-- `K_ℓ` unfolds at `ℓ = 0` to `2^{x₀}` (using `logK_at_zero`). -/
+theorem Kl_at_zero (x0 : Nat) : Kl x0 0 = (2 : ℝ) ^ (x0 : ℝ) := by
+  have h : logK x0 0 = x0 := logK_at_zero x0
+  show Kl x0 0 = (2 : ℝ) ^ (x0 : ℝ)
+  unfold Kl
+  -- Goal becomes `(2 : ℝ) ^ ((logK x0 0 : ℝ)) = (2 : ℝ) ^ (x0 : ℝ)`.
+  -- Use the rewrite to replace `logK x0 0` with `x0` in the exponent.
+  have h1 : (logK x0 0 : ℝ) = (x0 : ℝ) := by
+    exact_mod_cast h
+  rw [h1]
 
 end CountedRecursion
 

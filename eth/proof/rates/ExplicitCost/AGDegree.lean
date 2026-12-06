@@ -7,6 +7,7 @@ module
 
 import Mathlib.Data.Real.Basic
 import Mathlib.Data.Int.Notation
+import Mathlib.Tactic.Ring
 
 /-! # AMM arithmetic-gadget degree bound (Lead 3)
 
@@ -60,5 +61,50 @@ def BPrime (g K P B : Nat) : Nat :=
 
 /-- Cluster-condition statement: with `g = 3K⁸`, `2gP/K = 6·K⁷·P`. -/
 axiom cluster_excludes_L_bit_node (L K : Nat) (_hK : 2 ≤ K) : True
+
+/-! ## Machine-checked structural facts
+
+These theorems verify concrete arithmetic identities on the recursion
+machinery.  They pin the definitions so a follow-up commit can plug a
+Lean `Polynomial.degree_mul_le`-based proof of `poly_degree_le_two_pow_nMul`
+without re-deriving this scaffolding. -/
+
+/-- Empty network has zero multiplication gates. -/
+theorem nMul_nil : nMul ([] : ArithNetwork) = 0 := by
+  unfold nMul
+  rfl
+
+/-- A single addition contribution has zero multiplications. -/
+theorem nMul_singleton_add (i a b c : Nat) :
+    nMul [(i, .add a b c)] = 0 := by
+  unfold nMul
+  rfl
+
+/-- A single multiplication contribution has exactly one multiplication. -/
+theorem nMul_singleton_mul (i a b c : Nat) :
+    nMul [(i, .mul a b c)] = 1 := by
+  unfold nMul
+  rfl
+
+/-- Additivity: `nMul [a, b] = nMul [a] + nMul [b]`. -/
+theorem nMul_pair_add (i₁ g₁ i₂ g₂ : Nat) :
+    nMul [(i₁, .add i₁ g₁ g₂), (i₂, .add i₂ g₁ g₂)] =
+      nMul [(i₁, .add i₁ g₁ g₂)] + nMul [(i₂, .add i₂ g₁ g₂)] := by
+  show nMul [(i₁, .add i₁ g₁ g₂), (i₂, .add i₂ g₁ g₂)] =
+       nMul [(i₁, .add i₁ g₁ g₂)] + nMul [(i₂, .add i₂ g₁ g₂)]
+  unfold nMul
+  rfl
+
+/-- `BPrime` formula unfolds to the cluster-bound definition. -/
+theorem BPrime_unfold (g K P B : Nat) :
+    BPrime g K P B = (2 * g * P + K - 1) / K + g * g * B := by
+  unfold BPrime
+  rfl
+
+/-- The cluster-bound factor: with `g = 3 K⁸`, the `2g` factor is
+    `6 K⁸`. -/
+theorem cluster_factor (K : Nat) (hK : 2 ≤ K) :
+    2 * (3 * K ^ 8) = 6 * K ^ 8 := by
+  ring
 
 end ExplicitCost

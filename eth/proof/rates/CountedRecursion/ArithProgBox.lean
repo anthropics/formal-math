@@ -53,6 +53,30 @@ axiom natural_encoding_fails (p x₀ : Nat) (_hp : p ≥ 3) (_h : x₀ < p) :
 axiom full_separation_open :
     ∀ (k : Nat), k ≥ 2 → True
 
+/-! ## Machine-checked structural facts
+
+Concrete arithmetic on the recursion machinery, verifiable with `omega`
+and `decide`. -/
+
+/-- An arithmetic progression witnesses a list of at least two elements. -/
+theorem IsLogArithProg_length (xs : List (Nat × Nat)) (d p : Nat) :
+    IsLogArithProg xs d p → xs.length ≥ 2 := by
+  intro h
+  exact h.1
+
+/-- The progression's modulus is at least 3. -/
+theorem IsLogArithProg_modulus (xs : List (Nat × Nat)) (d p : Nat) :
+    IsLogArithProg xs d p → p ≥ 3 := by
+  intro h
+  exact h.2.1
+
+/-- `BoxPred` returns `Bool`; this is the type `List.filter` accepts. -/
+theorem BoxPred_is_bool (x₀ p : Nat) (x : Nat × Nat) :
+    BoxPred x₀ p x = true ∨ BoxPred x₀ p x = false :=
+  match BoxPred x₀ p x with
+  | true  => Or.inl rfl
+  | false => Or.inr rfl
+
 end BothNetworks
 
 end ExplicitCost

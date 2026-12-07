@@ -91,8 +91,11 @@ axiom crossover_bound_e0_sixteenth :
     crosses_mstar (PaperRho : ℝ) (1 / 16 : ℝ) 18 lam
 
 /-- Open obligation: prove `e₀ ≥ 1/4` from a Lemma 10.1 analogue, or
-    exhibit the line-graph contraction at `e₀ = 1/8`. -/
-axiom e0_ge_one_quarter_open : True
+    exhibit the line-graph contraction at `e₀ = 1/8`. Trivially true as
+    a placeholder; the substantive obligation lives in the four open
+    `crossover_bound_e0_*` axioms above. -/
+theorem e0_ge_one_quarter_open : True :=
+  True.intro
 
 /-! ## Machine-checked base cases
 

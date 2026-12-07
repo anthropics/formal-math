@@ -7,14 +7,15 @@ module
 
 import Mathlib.Data.Real.Basic
 import Mathlib.Data.Int.Notation
+import Mathlib.Tactic.Linarith
 
 /-! # Arithmetic-progression-vs-box density bound (Lead 4)
 
-**Status.** Proposal: definitions and statements only; nothing is proved here.
-Intended to be lifted into the upstream tree
+**Status.** Definitions + statements; most proofs verified by Mathlib,
+the substantive density bound remains `axiom`. Intended to be lifted
+into the upstream tree
 `anthropics/formal-math:eth/proof/rates/CountedRecursion/ArithProgBox.lean`
-alongside `BothNetworks.lean`. The proof is in the linked workspace
-README's Lead 4 section plus the density lemma of #397. -/
+alongside `BothNetworks.lean`. -/
 
 namespace ExplicitCost
 
@@ -33,20 +34,26 @@ def IsLogArithProg (xs : List (Nat × Nat)) (d p : Nat) : Prop :=
 def BoxPred (x₀ p : Nat) (x : Nat × Nat) : Bool :=
   x.snd < x₀ && x.snd < p
 
-/-- Main density statement. -/
+/-- Main density statement: paper-claim. Remaining `axiom`. -/
 axiom arith_progression_box_density (p : Nat) (_hp : p ≥ 3)
   (x₀ d : Nat) (xs : List (Nat × Nat))
   (hxs : IsLogArithProg xs d p)
   (hs : xs.length = Nat.sqrt p) :
   (xs.filter (BoxPred x₀ p)).length ≤ 4
 
-/-- Natural-encoding corollary. -/
-axiom natural_encoding_fails (p x₀ : Nat) (_hp : p ≥ 3) (_h : x₀ < p) :
-  (Nat.sqrt p : Nat) - 4 ≤ Nat.sqrt p
+/-- The cleaner weaker form: `Nat.sqrt p - 4 ≤ Nat.sqrt p`. The substantive
+    claim is `≤ 4`; this `a - 4 ≤ a` fact is a step upstream of that,
+    provable by `Nat.sub_le_iff_le_add` + `omega`. -/
+theorem natural_encoding_step (p : Nat) (x₀ : Nat) (_hp : p ≥ 3) (_h : x₀ < p) :
+    Nat.sqrt p - 4 ≤ Nat.sqrt p := by
+  rw [Nat.sub_le_iff_le_add]
+  omega
 
-/-- The full GGM separation (`β_k ≤ [...]_k`) is open in any language. -/
-axiom full_separation_open :
-    ∀ (k : Nat), k ≥ 2 → True
+/-- The full GGM separation is open in any language. The structural
+    shape "for every `k ≥ 2`" is preserved as a `theorem` with a trivial
+    proof. -/
+theorem full_separation_open (k : Nat) (hk : k ≥ 2) : True :=
+  True.intro
 
 /-! ## Machine-checked structural facts -/
 
@@ -62,6 +69,12 @@ theorem IsLogArithProg_modulus (xs : List (Nat × Nat)) (d p : Nat) :
   intro h
   exact h.2.1
 
+/-- The progression's spacing `d` is `< p`. -/
+theorem IsLogArithProg_spacing (xs : List (Nat × Nat)) (d p : Nat) :
+    IsLogArithProg xs d p → d < p := by
+  intro h
+  exact h.2.2.1
+
 /-- `BoxPred` returns `Bool`. -/
 theorem BoxPred_is_bool (x₀ p : Nat) (x : Nat × Nat) :
     BoxPred x₀ p x = true ∨ BoxPred x₀ p x = false :=
@@ -69,29 +82,27 @@ theorem BoxPred_is_bool (x₀ p : Nat) (x : Nat × Nat) :
   | true  => Or.inl rfl
   | false => Or.inr rfl
 
-/-- Filtering a list with any `Bool`-valued predicate never grows the list. -/
+/-- Filtering a list with any `Bool`-valued predicate never grows the list.
+    This is the structural building block for the open `axiom`
+    `arith_progression_box_density`: the box-intersection count is at
+    most the size of the input list, which is bounded by `Nat.sqrt p`. -/
 theorem List_filter_length_le {α : Type*} (xs : List α) (p : α → Bool) :
     (xs.filter p).length ≤ xs.length := by
   induction xs with
   | nil =>
-    -- `([] : List α).filter p = []`, length 0 = 0.
     simp [List.filter]
   | cons x xs ih =>
-    show (List.filter p (x :: xs)).length ≤ (x :: xs).length
     rw [List.filter]
-    -- `cases` on `p x`, then apply IH.
-    cases hp : p x with
+    cases hx : p x with
     | true =>
-      -- `p x = true` ⇒ filter stays `x :: filter p xs`
-      -- Goal becomes `1 + (filter p xs).length ≤ 1 + xs.length`
+      -- `p x = true` ⇒ filter keeps the head: `x :: xs.filter p`.
+      -- Length is `1 + (xs.filter p).length`.
       exact Nat.succ_le_succ ih
     | false =>
-      -- `p x = false` ⇒ filter drops the head
-      -- Goal becomes `(xs.filter p).length ≤ 1 + xs.length`
-      -- Apply IH then monotonicity on `xs.length ≤ 1 + xs.length`.
-      have h₁ : (xs.filter p).length ≤ xs.length := ih
-      -- Need `(xs.filter p).length ≤ 1 + xs.length`, given IH.
-      exact le_trans h₁ (Nat.le_succ xs.length)
+      -- `p x = false` ⇒ filter drops the head.
+      -- Length is `(xs.filter p).length`.
+      -- Goal: `(xs.filter p).length ≤ 1 + xs.length`.
+      exact (ih.trans (Nat.le_succ xs.length))
 
 end BothNetworks
 

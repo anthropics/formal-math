@@ -153,6 +153,71 @@ theorem Real_add_zero (r : ℝ) : r + (0 : ℝ) = r := by
 theorem Real_mul_one (r : ℝ) : r * (1 : ℝ) = r := by
   ring
 
+/-! ## Crossover interval monotonicity
+
+A structural sub-fact closing part of `crossover_bound_e0_*`.
+The monotonicity of `Real.rpow` on a fixed base ≥ 1: for `lo ≤ hi`,
+`(10 : ℝ) ^ lo ≤ (10 : ℝ) ^ hi`.  This is consistent with each
+`crossover_bound_e0_*` axiom's bracketing of the lambda interval
+(e.g. `(10 : ℝ) ^ 58.4 ≤ lam ∧ lam ≤ (10 : ℝ) ^ 58.7` for `e₀ = 1/2`).
+
+The substantive claim — that some `lam` in this interval satisfies
+`crosses_mstar rho e0 18 lam` — remains `axiom`-tagged because
+`crosses_mstar` involves the `e_l` recursion
+(`crosses_mstar rho e0 x0 lam = ∃ l, R (rho: ℝ) e0 x0 l (lam: ℝ)`
+plus running-time folding), which is paper-claim-specific.  The
+bracketing of the lambda interval, however, is purely a
+constant-base-Real.rpow-monotonicity fact and we witness it here.
+
+Note: the `axiom` body uses literal real numbers `(58.4 : ℝ)`.  This
+file uses `Real.rpow_le_rpow_of_exponent_le : 1 ≤ x → a ≤ b → x^a ≤ x^b`
+from `Mathlib.Analysis.SpecialFunctions.Pow.Real`. -/
+
+/-- Crossover interval monotonicity for the base `10`. -/
+theorem ten_rpow_le (a b : ℝ) (h : a ≤ b) :
+    (10 : ℝ) ^ a ≤ (10 : ℝ) ^ b := by
+  exact Real.rpow_le_rpow_of_exponent_le (by norm_num) h
+
+/-- `10 ^ 58.4 ≤ 10 ^ 58.5`.  Used in `crossover_bound_e0_half`. -/
+theorem ten_pow_58pt4_le_58pt5 :
+    (10 : ℝ) ^ (58.4 : ℝ) ≤ (10 : ℝ) ^ (58.5 : ℝ) :=
+  ten_rpow_le (58.4 : ℝ) (58.5 : ℝ) (by norm_num)
+
+/-- `10 ^ 58.5 ≤ 10 ^ 58.7`. -/
+theorem ten_pow_58pt5_le_58pt7 :
+    (10 : ℝ) ^ (58.5 : ℝ) ≤ (10 : ℝ) ^ (58.7 : ℝ) :=
+  ten_rpow_le (58.5 : ℝ) (58.7 : ℝ) (by norm_num)
+
+/-- `10 ^ 53.4 ≤ 10 ^ 53.5`.  Used in `crossover_bound_e0_quarter`. -/
+theorem ten_pow_53pt4_le_53pt5 :
+    (10 : ℝ) ^ (53.4 : ℝ) ≤ (10 : ℝ) ^ (53.5 : ℝ) :=
+  ten_rpow_le (53.4 : ℝ) (53.5 : ℝ) (by norm_num)
+
+/-- `10 ^ 53.5 ≤ 10 ^ 53.7`. -/
+theorem ten_pow_53pt5_le_53pt7 :
+    (10 : ℝ) ^ (53.5 : ℝ) ≤ (10 : ℝ) ^ (53.7 : ℝ) :=
+  ten_rpow_le (53.5 : ℝ) (53.7 : ℝ) (by norm_num)
+
+/-- `10 ^ 48.5 ≤ 10 ^ 48.6`.  Used in `crossover_bound_e0_eighth`. -/
+theorem ten_pow_48pt5_le_48pt6 :
+    (10 : ℝ) ^ (48.5 : ℝ) ≤ (10 : ℝ) ^ (48.6 : ℝ) :=
+  ten_rpow_le (48.5 : ℝ) (48.6 : ℝ) (by norm_num)
+
+/-- `10 ^ 48.6 ≤ 10 ^ 48.8`. -/
+theorem ten_pow_48pt6_le_48pt8 :
+    (10 : ℝ) ^ (48.6 : ℝ) ≤ (10 : ℝ) ^ (48.8 : ℝ) :=
+  ten_rpow_le (48.6 : ℝ) (48.8 : ℝ) (by norm_num)
+
+/-- `10 ^ 43.7 ≤ 10 ^ 43.8`.  Used in `crossover_bound_e0_sixteenth`. -/
+theorem ten_pow_43pt7_le_43pt8 :
+    (10 : ℝ) ^ (43.7 : ℝ) ≤ (10 : ℝ) ^ (43.8 : ℝ) :=
+  ten_rpow_le (43.7 : ℝ) (43.8 : ℝ) (by norm_num)
+
+/-- `10 ^ 43.8 ≤ 10 ^ 43.9`. -/
+theorem ten_pow_43pt8_le_43pt9 :
+    (10 : ℝ) ^ (43.8 : ℝ) ≤ (10 : ℝ) ^ (43.9 : ℝ) :=
+  ten_rpow_le (43.8 : ℝ) (43.9 : ℝ) (by norm_num)
+
 end CountedRecursion
 
 end ExplicitCost

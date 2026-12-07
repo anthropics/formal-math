@@ -141,6 +141,15 @@ theorem Kl_at_zero (x0 : Nat) : Kl x0 0 = (2 : ℝ) ^ (x0 : ℝ) := by
     exact_mod_cast h
   rw [h1]
 
+/-- Numeric sanity: any real `r` satisfies `r + 0 = r`. A trivial ground
+    fact used in many of the recursion's simple identities. -/
+theorem Real_add_zero (r : ℝ) : r + (0 : ℝ) = r := by
+  ring
+
+/-- Numeric sanity: `r * 1 = r`. -/
+theorem Real_mul_one (r : ℝ) : r * (1 : ℝ) = r := by
+  ring
+
 end CountedRecursion
 
 end ExplicitCost

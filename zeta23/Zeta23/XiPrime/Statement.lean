@@ -26,6 +26,7 @@ Definitions and named propositions only.  Layout:
   §6  the Z′ (Hardy) layer: hypotheses + headline Props  [XF′ §9].
 -/
 import Zeta23.XiPrime.Defs
+import Zeta23.Defs.Counting
 import Zeta23.Hypotheses
 import Zeta23.PrimeSideTemp
 import Zeta23.LinAlg
@@ -68,11 +69,6 @@ theorem xi_one_sub (s : ℂ) : xi (1 - s) = xi s := by
 theorem xiDeriv_differentiable : Differentiable ℂ xiDeriv := fun z =>
   ((xi_differentiable.analyticAt z).deriv).differentiableAt
 
-/-- In the open strip, the zeros of ξ are exactly the nontrivial zeros of ζ (sanity; s(s−1)/2 ≠ 0 and
-Γℝ(s) ≠ 0 there).  Stated here as a Prop. -/
-def XiZerosAreZetaZeros : Prop :=
-  ∀ s : ℂ, 0 < s.re → s.re < 1 → (xi s = 0 ↔ riemannZeta s = 0)
-
 /-! ## §2. The zeros of ξ′ as an abstract ZeroConfig  [XF′ (F1)–(F3)] -/
 
 /-- **(F2)** [XF′ §1]: "all zeros of ξ′ lie in 0 < Re s < 1" (Re ξ′/ξ(s) = Σ_ρ Re 1/(s−ρ) > 0 for Re s ≥ 1
@@ -90,23 +86,13 @@ XiPrime/Seam.lean.  one_le_mult: ξ′ is entire and not identically zero
 the level of analyticOrderAt.  finite_window: zeros of an entire function ≢ 0 are isolated, and the zeros
 of ξ′ are confined to a bounded vertical strip |Re s − ½| ≤ R₀ (for Re s ≥ R₀+½: Re L(s) > A(Re s) ≥ |A(s)|,
 the cheap half of (F2); then (F1)) — so each height window meets a compact set. -/
-structure XiDerivSeam : Prop where
-  one_le_mult : ∀ ρ, IsXiDerivZero ρ → 1 ≤ xiDerivMult ρ
-  reflect_zero : ∀ ρ, IsXiDerivZero ρ → IsXiDerivZero (reflect ρ)
-  mult_reflect : ∀ ρ, IsXiDerivZero ρ → xiDerivMult (reflect ρ) = xiDerivMult ρ
-  finite_window : ∀ T₁ T₂ : ℝ, ({ρ | IsXiDerivZero ρ} ∩ {ρ | T₁ < ρ.im ∧ ρ.im ≤ T₂}).Finite
+abbrev XiDerivSeam : Prop := ZeroSeam IsXiDerivZero xiDerivMult
 
 /-- The zeros of ξ′ with their multiplicities as an Zeta23.ZeroConfig: carrier := {ρ | ξ′ ρ = 0} EXACTLY
 (all zeros), mult := xiDerivMult EXACTLY.  Takes (F2) and the seam facts as arguments; every downstream
 theorem therefore displays them in its type until XiPrime/Final.lean supplies the theorems. -/
-def xiDerivZeros (hF2 : XiDerivZerosInStrip) (hs : XiDerivSeam) : ZeroConfig where
-  carrier := {ρ | IsXiDerivZero ρ}
-  mult := xiDerivMult
-  one_le_mult := hs.one_le_mult
-  strip := fun _ h => ⟨(hF2 _ h).1.le, (hF2 _ h).2.le⟩
-  reflect_mem := hs.reflect_zero
-  mult_reflect := hs.mult_reflect
-  finite_window := hs.finite_window
+def xiDerivZeros (hF2 : XiDerivZerosInStrip) (hs : XiDerivSeam) : ZeroConfig :=
+  hs.toZeroConfig fun _ h => ⟨(hF2 _ h).1.le, (hF2 _ h).2.le⟩
 
 section seam_rfl
 variable (hF2 : XiDerivZerosInStrip) (hs : XiDerivSeam) (T₁ T₂ : ℝ)
@@ -173,13 +159,6 @@ structure CoeffFamily.Hyps (F : CoeffFamily) : Prop where
 
 /-- the ξ′ coefficient family: b_N^{(T)} := C(N; L_T), L_T = ½l + iπ/4, density D₁  [XF′ §6–7]. -/
 def xiCoeffFamily : CoeffFamily := ⟨fun T N => xiCoeff (LT T) N, D1⟩
-
-/-- the Z′ coefficient family: C(N; ½ l) (REAL parameter, no phase), same density D₁  [XF′ §9.3(ii)]. -/
-def wCoeffFamily : CoeffFamily := ⟨fun T N => xiCoeff ((l T / 2 : ℝ) : ℂ) N, D1⟩
-
-/-- Sanity obligation for the tsum inside Defs.D1 (junk-zero guard): the series defining D₁ converges
-for every real s (factorial decay). -/
-def D1Summable : Prop := ∀ s : ℝ, Summable (fun k : ℕ => D1coeff k * s ^ (2 * k + 3))
 
 /-! ## §4. The interface propositions (one per component)
 
@@ -263,136 +242,15 @@ structure WindowProfile (v : ℝ → ℝ) : Prop where
 continuity of λ ↦ κ₁(λ,v) on [1/2,1]).  κ₁ here is Defs.kappaXi with the FULL series D₁.  DECIMALS: the
 interface carries FIVE (leaving ≥ 10⁻⁶ slack so that no certificate route can miss the stated Prop by 10⁻⁷);
 the sharp six/seven-digit rational bounds are proved as separately named theorems anyone may quote. -/
-def CertFlat : Prop :=
+def CertWindow (v : ℝ → ℝ) (c cd : ℝ) : Prop :=
   ∃ lam : ℝ, 1 / 2 ≤ lam ∧ lam < 1 ∧
-    (0.85838 : ℝ) < 2 - kappaXi lam vFlat ∧ (0.92919 : ℝ) < 3 / 2 - kappaXi lam vFlat / 2
+    c < 2 - kappaXi lam v ∧ cd < 3 / 2 - kappaXi lam v / 2
+
+def CertFlat : Prop := CertWindow vFlat 0.85838 0.92919
 
 /-- **CertQuartic** — same for v(s) = 1 − (7/100)(2s)² − (51/200)(2s)⁴:
 1/c ≤ 277244140547469154168336/245053976636191319722125 + ε₉ ≤ 1.1313598, so ≥ 0.8686402 / 0.9343201. -/
-def CertQuartic : Prop :=
-  ∃ lam : ℝ, 1 / 2 ≤ lam ∧ lam < 1 ∧
-    (0.86864 : ℝ) < 2 - kappaXi lam vQuartic ∧ (0.93432 : ℝ) < 3 / 2 - kappaXi lam vQuartic / 2
-
-/-! ## §5. The headline sentences for ξ′  [XF′ Thm 8.2]
-
-Assembly route (XiPrime/Assembly.lean): for Z := xiDerivZeros hF2 hs, v admissible, λ ∈ (0,1):
-XiEF Z Pf ∧ XiTraceTransfer Z Pf xiCoeffFamily ∧ CoeffMoments Z Pf xiCoeffFamily κ ⟹ GzMoments Z Pf κ'
-for every κ' > κ ⟹ (zero side: the tree's TailInputs/BlockInputs for Pf T at height T, generic in Z and in
-the Params value, + Zeta23.Assembly.count_certificate (c = 2) / count_certificate_c3 (c = 3), verbatim)
-⟹ FixedLamBounds; then CertFlat/CertQuartic give the ε-free decimals.  The λ → 1⁻ "limit form" with
-κ₁(1, v) needs only continuity of λ ↦ κ₁(λ,v) on (0,1] ([XF′ Remark 7.2]) and is stated separately. -/
-
-/-- [XF′ Thm 8.2] at fixed λ ∈ (0,1) and window v:  for every ε > 0 and all large T,
-(2 − κ₁(λ,v) − ε)·N_{ξ′}(T,2T) ≤ N⁰ˢ_{ξ′}(T,2T)   and   (3/2 − κ₁(λ,v)/2 − ε)·N_{ξ′}(T,2T) ≤ N_{d,ξ′}(T,2T). -/
-def FixedLamBounds (v : ℝ → ℝ) (lam : ℝ) : Prop :=
-  ∀ ε : ℝ, 0 < ε → ∃ T₀ : ℝ, ∀ T : ℝ, T₀ ≤ T →
-    (2 - kappaXi lam v - ε) * (Ncount T (2 * T) : ℝ) ≤ (N0simple T (2 * T) : ℝ) ∧
-    (3 / 2 - kappaXi lam v / 2 - ε) * (Ncount T (2 * T) : ℝ) ≤ (Ndist T (2 * T) : ℝ)
-
-/-- **Headline (flat window), ε-free certified form.**  There is T₀ such that for all T ≥ T₀:
-  0.85838 · N_{ξ′}(T,2T) ≤ N⁰ˢ_{ξ′}(T,2T)     — at least 85.838% of the zeros of ξ′ with T < Im ≤ 2T,
-                                                counted with multiplicity, are SIMPLE and ON Re s = 1/2;
-  0.92919 · N_{ξ′}(T,2T) ≤ N_{d,ξ′}(T,2T)     — at least 92.919% are DISTINCT.
-([XF′]'s certified values are 0.858383… / 0.929191…; five decimals frozen here, see CertFlat.) -/
-def HeadlineFlat : Prop :=
-  ∃ T₀ : ℝ, ∀ T : ℝ, T₀ ≤ T →
-    (0.85838 : ℝ) * (Ncount T (2 * T) : ℝ) ≤ (N0simple T (2 * T) : ℝ) ∧
-    (0.92919 : ℝ) * (Ncount T (2 * T) : ℝ) ≤ (Ndist T (2 * T) : ℝ)
-
-/-- **Headline (quartic window), ε-free certified form:**  0.86864·N_{ξ′}(T,2T) ≤ N⁰ˢ_{ξ′}(T,2T) and
-0.93432·N_{ξ′}(T,2T) ≤ N_{d,ξ′}(T,2T) for all large T  ([XF′]: 0.868640… / 0.934320…). -/
-def HeadlineQuartic : Prop :=
-  ∃ T₀ : ℝ, ∀ T : ℝ, T₀ ≤ T →
-    (0.86864 : ℝ) * (Ncount T (2 * T) : ℝ) ≤ (N0simple T (2 * T) : ℝ) ∧
-    (0.93432 : ℝ) * (Ncount T (2 * T) : ℝ) ≤ (Ndist T (2 * T) : ℝ)
-
-/-- cumulative form (liminf over (0,T]):  c·N_{ξ′}(0,T) ≤ N⁰ˢ_{ξ′}(0,T) for large T, c = 0.85838 resp.
-0.86864 — from the dyadic form by Zeta23.Assembly.dyadic, given H-RvM for ξ′ (N_{ξ′}(0,T) → ∞). -/
-def HeadlineCumulative (c cd : ℝ) : Prop :=
-  ∃ T₀ : ℝ, ∀ T : ℝ, T₀ ≤ T →
-    c * (Ncount 0 T : ℝ) ≤ (N0simple 0 T : ℝ) ∧ cd * (Ncount 0 T : ℝ) ≤ (Ndist 0 T : ℝ)
-
-/-! The theorems of XiPrime/Final.lean state these headlines with their full types written out, e.g.
-
-  theorem xiDeriv_simple_on_line_flat : ∃ T₀, ∀ T ≥ T₀,
-      (0.85838 : ℝ) * Ncount T (2*T) ≤ N0simple T (2*T) ∧ (0.92919 : ℝ) * Ncount T (2*T) ≤ Ndist T (2*T)
-
-with (F2) (XiDerivZerosInStrip), the seam facts (XiDerivSeam) and XiDerivRvM instantiated by the theorems
-that prove them, so no such hypothesis appears in the published statements. -/
-
-/-! ## §6. The Z′ layer (Hardy's function)  [XF′ §9] — same architecture
-
-Statement discipline: everything is about the Mathlib-honest meromorphic function
-W := ζ′ + L₂ζ = ζ′ − ½(χ′/χ)ζ (Defs.hardyW); Hardy's Z(t) = e^{iϑ(t)}ζ(½+it) and Z′(t) = i e^{iϑ(t)} W(½+it)
-[XF′ (Z3)] are a REMARK (a Z built from arg/log branches is not something Lean's deriv treats honestly).
-So "t ∈ (T,2T] with Z′(t) = 0 ≠ Z″(t)" is rendered as "½+it is a simple zero of W", which (Z3) shows is the
-same set with the same multiplicities. -/
-
-/-- **(Z6)(iii)+(i)+(Z2)** [XF′ §9.1]: every zero of W with |Im ρ| ≥ t₀ lies in 0 < Re ρ < 1 (Littlewood's gap
-theorem + de la Vallée Poussin on 1 ≤ σ ≤ 2; Stirling for σ ≥ 2; the functional equation W(s) = −χ(s)W(1−s)
-for σ ≤ 0).  Kept as a named Prop; proved in this tree for some t₀ > 0: wZerosInStrip_holds
-(XiPrime/Hardy/ZeroFree.lean), with the W seam then given by wSeam_of_strip (XiPrime/Hardy/Seam.lean). -/
-def WZerosInStrip (t₀ : ℝ) : Prop := ∀ ρ : ℂ, hardyW ρ = 0 → t₀ ≤ |ρ.im| → 0 < ρ.re ∧ ρ.re < 1
-
-/-- seam facts for W at heights |Im| ≥ t₀ (analogue of XiDerivSeam; [XF′ (Z2), (Z7)]). -/
-structure WSeam (t₀ : ℝ) : Prop where
-  pos : 0 < t₀
-  one_le_mult : ∀ ρ, IsWZero ρ → t₀ ≤ |ρ.im| → 1 ≤ wMult ρ
-  reflect_zero : ∀ ρ, IsWZero ρ → t₀ ≤ |ρ.im| → IsWZero (reflect ρ)
-  mult_reflect : ∀ ρ, IsWZero ρ → t₀ ≤ |ρ.im| → wMult (reflect ρ) = wMult ρ
-  finite_window : ∀ T₁ T₂ : ℝ, ({ρ | IsWZero ρ ∧ t₀ ≤ |ρ.im|} ∩ {ρ | T₁ < ρ.im ∧ ρ.im ≤ T₂}).Finite
-
-lemma reflect_im (ρ : ℂ) : (reflect ρ).im = ρ.im := by simp [reflect]
-
-/-- the zeros of W at height |Im| ≥ t₀ as a ZeroConfig (carrier EXCLUDES the real zeros/poles and the
-finitely many low zeros; for T ≥ t₀ its window counts are NcountW etc. — lemma below). -/
-def wZeros {t₀ : ℝ} (hZ : WZerosInStrip t₀) (hs : WSeam t₀) : ZeroConfig where
-  carrier := {ρ | IsWZero ρ ∧ t₀ ≤ |ρ.im|}
-  mult := wMult
-  one_le_mult := fun ρ h => hs.one_le_mult ρ h.1 h.2
-  strip := fun ρ h => ⟨(hZ ρ h.1.1 h.2).1.le, (hZ ρ h.1.1 h.2).2.le⟩
-  reflect_mem := fun ρ h => ⟨hs.reflect_zero ρ h.1 h.2, by simpa [reflect_im] using h.2⟩
-  mult_reflect := fun ρ h => hs.mult_reflect ρ h.1 h.2
-  finite_window := hs.finite_window
-
-section wseam
-variable {t₀ : ℝ} (hZ : WZerosInStrip t₀) (hs : WSeam t₀)
-
-/-- for windows above t₀ the configuration's window is ALL zeros of W there. -/
-lemma wZeros_window {T₁ T₂ : ℝ} (h : t₀ ≤ T₁) :
-    (wZeros hZ hs).window T₁ T₂ = zerosInW T₁ T₂ := by
-  ext ρ
-  simp only [ZeroConfig.window, zerosInW, wZeros, Set.mem_inter_iff, Set.mem_setOf_eq]
-  constructor
-  · rintro ⟨⟨hρ, -⟩, hw⟩
-    exact ⟨hρ, hw⟩
-  · rintro ⟨hρ, hw⟩
-    have hpos : 0 < ρ.im := by linarith [hs.pos, hw.1]
-    exact ⟨⟨hρ, by rw [abs_of_pos hpos]; linarith [hw.1]⟩, hw⟩
-
-lemma wZeros_N {T₁ T₂ : ℝ} (h : t₀ ≤ T₁) : (wZeros hZ hs).N T₁ T₂ = NcountW T₁ T₂ := by
-  simp [ZeroConfig.N, NcountW, wZeros_window hZ hs h]; rfl
-lemma wZeros_Nd {T₁ T₂ : ℝ} (h : t₀ ≤ T₁) : (wZeros hZ hs).Nd T₁ T₂ = NdistW T₁ T₂ := by
-  simp [ZeroConfig.Nd, NdistW, wZeros_window hZ hs h]
-lemma wZeros_N0s {T₁ T₂ : ℝ} (h : t₀ ≤ T₁) : (wZeros hZ hs).N0s T₁ T₂ = N0simpleW T₁ T₂ := by
-  simp [ZeroConfig.N0s, N0simpleW, wZeros_window hZ hs h, ZeroConfig.onLine, ZeroConfig.simple]; rfl
-
-end wseam
-
-/-- the W coefficient density has pole weight 2: Assembly uses Defs.nucZ / a GpC-analogue with 2·Π_X;
-[XF′ §9.3(i)] "doubling Π_X multiplies negligible bounds by 2 or 4" — the CoeffMoments conclusion is
-unchanged, so the W prime side is CoeffMoments for wCoeffFamily verbatim, with the Π-part lemmas carrying a
-weight parameter.  (Interface note only; no new Prop.) -/
-def wPoleWeight : ℝ := 2
-
-/-- **Headline for Z′ (flat / quartic), ε-free** [XF′ Thm 9.4]: for all large T,
-c·N_W(T,2T) ≤ #{simple zeros of W on Re s = 1/2 with T < Im ≤ 2T} (= #{t ∈ (T,2T]: Z′(t)=0≠Z″(t)}),
-cd·N_W(T,2T) ≤ N_{d,W}(T,2T); and N_W(T,2T) = N(T,2T) + O(log T) [XF′ (Z7)] converts the denominator to
-the zeta count Zeta23.Ncount if desired (stated separately in Final.lean). -/
-def HeadlineW (c cd : ℝ) : Prop :=
-  ∃ T₀ : ℝ, ∀ T : ℝ, T₀ ≤ T →
-    c * (NcountW T (2 * T) : ℝ) ≤ (N0simpleW T (2 * T) : ℝ) ∧
-    cd * (NcountW T (2 * T) : ℝ) ≤ (NdistW T (2 * T) : ℝ)
+def CertQuartic : Prop := CertWindow vQuartic 0.86864 0.93432
 
 end XiPrime
 end Zeta23

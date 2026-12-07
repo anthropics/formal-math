@@ -14,7 +14,7 @@ f_Q″ = (h″ − 2f_Q′²)/(2f_Q) (differentiate f_Q·f_Q = h twice) give |f_
 |f_Q″| ≤ (5/8)(64/5 + 2·(3/2)²)/L² < 12/L².  Smoothness: vQuartic > 0 on |s| < 3/5, so f_Q = √∘vQuartic∘(·/L) is C^∞
 on |u| < (3/5)L ⊇ [−L/2, L/2] + margin L/10.
 -/
-import Zeta23.XiPrime.QuarticWindow.ModWindow
+import Zeta23.ThmD.ModWindow
 import Zeta23.XiPrime.QuarticWindow.Params
 import Zeta23.XiPrime.Certificate.Poly
 
@@ -145,25 +145,17 @@ lemma deriv2_hQ (hL : 0 < L) (u : ℝ) :
 
 lemma abs_deriv_hQ_le (hL : 0 < L) {u : ℝ} (hu : |u| ≤ L / 2) : |deriv (hQ L) u| ≤ 58 / 25 / L := by
   rw [deriv_hQ hL]
-  obtain ⟨h1, h2⟩ := abs_le.mp hu
-  have hL2 : 0 < L ^ 2 := by positivity
-  have hL4 : 0 < L ^ 4 := by positivity
-  rw [abs_le]
-  constructor
-  · rw [show -(58 / 25 / L) = (-(14/25) * (L/2) / L ^ 2 - 408/25 * (L/2)^3 / L ^ 4) by field_simp; ring]
-    have ha : -(14 / 25) * (L / 2) / L ^ 2 ≤ -(14 / 25) * u / L ^ 2 := by
-      apply div_le_div_of_nonneg_right _ hL2.le; nlinarith
-    have hb : 408 / 25 * u ^ 3 / L ^ 4 ≤ 408 / 25 * (L / 2) ^ 3 / L ^ 4 := by
-      apply div_le_div_of_nonneg_right _ hL4.le
-      nlinarith [sq_nonneg u, sq_nonneg (L/2 - u), sq_nonneg (L/2 + u)]
-    linarith
-  · rw [show (58 / 25 / L) = (-(14/25) * (-(L/2)) / L ^ 2 - 408/25 * (-(L/2))^3 / L ^ 4) by field_simp; ring]
-    have ha : -(14 / 25) * u / L ^ 2 ≤ -(14 / 25) * (-(L / 2)) / L ^ 2 := by
-      apply div_le_div_of_nonneg_right _ hL2.le; nlinarith
-    have hb : 408 / 25 * (-(L / 2)) ^ 3 / L ^ 4 ≤ 408 / 25 * u ^ 3 / L ^ 4 := by
-      apply div_le_div_of_nonneg_right _ hL4.le
-      nlinarith [sq_nonneg u, sq_nonneg (L/2 - u), sq_nonneg (L/2 + u)]
-    linarith
+  have hu3 : |u| ^ 3 ≤ (L / 2) ^ 3 := pow_le_pow_left₀ (abs_nonneg u) hu 3
+  calc |-(14 / 25) * u / L ^ 2 - 408 / 25 * u ^ 3 / L ^ 4|
+      ≤ |-(14 / 25) * u / L ^ 2| + |408 / 25 * u ^ 3 / L ^ 4| := abs_sub _ _
+    _ = 14 / 25 * |u| / L ^ 2 + 408 / 25 * |u| ^ 3 / L ^ 4 := by
+        simp only [abs_div, abs_mul, abs_neg, abs_pow,
+          abs_of_pos (by positivity : (0:ℝ) < 14 / 25),
+          abs_of_pos (by positivity : (0:ℝ) < 408 / 25),
+          abs_of_pos (by positivity : 0 < L ^ 2),
+          abs_of_pos (by positivity : 0 < L ^ 4)]
+    _ ≤ 14 / 25 * (L / 2) / L ^ 2 + 408 / 25 * (L / 2) ^ 3 / L ^ 4 := by gcongr
+    _ = 58 / 25 / L := by field_simp; ring
 
 lemma abs_deriv2_hQ_le (hL : 0 < L) {u : ℝ} (hu : |u| ≤ L / 2) :
     |deriv (deriv (hQ L)) u| ≤ 64 / 5 / L ^ 2 := by

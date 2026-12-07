@@ -40,11 +40,8 @@ lemma prime_of_isPrimePow_dvd_squarefree {N d : ℕ} (hN : Squarefree N) (hd : d
 lemma primeFactors_div_of_mem {N p : ℕ} (hN : Squarefree N) (hp : p ∈ N.primeFactors) :
     (N / p).primeFactors = N.primeFactors.erase p := by
   have hpP : p.Prime := Nat.prime_of_mem_primeFactors hp
-  have hpd : p ∣ N := Nat.dvd_of_mem_primeFactors hp
-  have hg : N.gcd p = p := Nat.gcd_eq_right hpd
-  have h := Nat.primeFactors_div_gcd hN hpP.ne_zero
-  rw [hg, hpP.primeFactors, sdiff_singleton_eq_erase] at h
-  exact h
+  simpa [Nat.gcd_eq_right (Nat.dvd_of_mem_primeFactors hp), hpP.primeFactors, sdiff_singleton_eq_erase]
+    using Nat.primeFactors_div_gcd hN hpP.ne_zero
 
 lemma squarefree_div_of_mem {N p : ℕ} (hN : Squarefree N) (hp : p ∈ N.primeFactors) :
     Squarefree (N / p) :=
@@ -69,6 +66,15 @@ lemma cardFactors_eq_cardDistinctFactors_of_squarefree {N : ℕ} (hN : Squarefre
 
 /-! ### the generic evaluation -/
 
+private lemma sum_divisors_eq_sum_primeFactors {N : ℕ} (hN : Squarefree N) {f : ℕ → ℝ}
+    (hf : ∀ a, ¬IsPrimePow a → f a = 0) :
+    ∑ a ∈ N.divisors, f a = ∑ a ∈ N.primeFactors, f a := by
+  have hsub : N.primeFactors ⊆ N.divisors := fun p hp =>
+    Nat.mem_divisors.mpr ⟨Nat.dvd_of_mem_primeFactors hp, hN.ne_zero⟩
+  refine (sum_subset hsub fun a ha hap => hf a fun hpp => hap ?_).symm
+  have had : a ∣ N := Nat.dvd_of_mem_divisors ha
+  exact Nat.mem_primeFactors.mpr ⟨prime_of_isPrimePow_dvd_squarefree hN had hpp, had, hN.ne_zero⟩
+
 /-- **Dirichlet powers at squarefree N.**  If f is supported on prime powers then, for N squarefree,
 (f^{∗k})(N) = k!·∏_{p|N} f(p) when ω N = k, and 0 otherwise. -/
 theorem pow_apply_squarefree {f : ArithmeticFunction ℝ} (hf : ∀ n, ¬IsPrimePow n → f n = 0) :
@@ -83,21 +89,9 @@ theorem pow_apply_squarefree {f : ArithmeticFunction ℝ} (hf : ∀ n, ¬IsPrime
           have := hN.ne_zero; omega
         rw [if_neg h1, if_neg hω]
   | k + 1, N, hN => by
-      have hN0 : N ≠ 0 := hN.ne_zero
       rw [pow_succ, ArithmeticFunction.mul_apply,
-        Nat.sum_divisorsAntidiagonal' (f := fun a b => (f ^ k) a * f b)]
-      -- only prime divisors b contribute
-      have hsub : N.primeFactors ⊆ N.divisors := fun p hp =>
-        Nat.mem_divisors.mpr ⟨Nat.dvd_of_mem_primeFactors hp, hN0⟩
-      have hext : ∑ b ∈ N.primeFactors, (f ^ k) (N / b) * f b
-          = ∑ b ∈ N.divisors, (f ^ k) (N / b) * f b := by
-        refine sum_subset hsub fun b hb hbp => ?_
-        have hbd : b ∣ N := Nat.dvd_of_mem_divisors hb
-        have hfb : f b = 0 := by
-          refine hf b fun hpp => hbp ?_
-          exact Nat.mem_primeFactors.mpr ⟨prime_of_isPrimePow_dvd_squarefree hN hbd hpp, hbd, hN0⟩
-        rw [hfb, mul_zero]
-      rw [← hext]
+        Nat.sum_divisorsAntidiagonal' (f := fun a b => (f ^ k) a * f b),
+        sum_divisors_eq_sum_primeFactors hN (fun b hb => by rw [hf b hb, mul_zero])]
       -- evaluate each term by the induction hypothesis at N/p
       have hterm : ∀ p ∈ N.primeFactors, (f ^ k) (N / p) * f p =
           if ω N = k + 1 then (k.factorial : ℝ) * ∏ q ∈ N.primeFactors, f q else 0 := by
@@ -124,10 +118,8 @@ lemma lamLog_supported (n : ℕ) (h : ¬IsPrimePow n) : lamLog n = 0 := by
 theorem lamPow_apply_squarefree {N : ℕ} (hN : Squarefree N) (k : ℕ) :
     (Λ ^ k) N = if ω N = k then (k.factorial : ℝ) * ∏ p ∈ N.primeFactors, Real.log p else 0 := by
   rw [pow_apply_squarefree vonMangoldt_supported k hN]
-  split_ifs with h
-  · congr 1
-    exact prod_congr rfl fun p hp =>
-      ArithmeticFunction.vonMangoldt_apply_prime (Nat.prime_of_mem_primeFactors hp)
+  split_ifs
+  · congr 1; exact prod_congr rfl fun p hp => ArithmeticFunction.vonMangoldt_apply_prime (Nat.prime_of_mem_primeFactors hp)
   · rfl
 
 /-- A2. -/
@@ -135,58 +127,37 @@ theorem lamLogPow_apply_squarefree {N : ℕ} (hN : Squarefree N) (k : ℕ) :
     (lamLog ^ k) N =
       if ω N = k then (k.factorial : ℝ) * ∏ p ∈ N.primeFactors, Real.log p ^ 2 else 0 := by
   rw [pow_apply_squarefree lamLog_supported k hN]
-  split_ifs with h
-  · congr 1
-    refine prod_congr rfl fun p hp => ?_
-    rw [lamLog_apply, ArithmeticFunction.vonMangoldt_apply_prime (Nat.prime_of_mem_primeFactors hp), sq]
+  split_ifs
+  · congr 1; exact prod_congr rfl fun p hp => by
+      rw [lamLog_apply, ArithmeticFunction.vonMangoldt_apply_prime (Nat.prime_of_mem_primeFactors hp), sq]
   · rfl
 
 /-- Σ_{p | N} log p = log N for squarefree N. -/
 lemma sum_primeFactors_log_of_squarefree {N : ℕ} (hN : Squarefree N) :
     ∑ p ∈ N.primeFactors, Real.log p = Real.log N := by
-  rw [← Real.log_prod (fun p hp => ?_)]
-  · rw [← Nat.cast_prod, Nat.prod_primeFactors_of_squarefree hN]
-  · exact_mod_cast (Nat.prime_of_mem_primeFactors hp).ne_zero
+  rw [← Real.log_prod fun p hp => by exact_mod_cast (Nat.prime_of_mem_primeFactors hp).ne_zero,
+    ← Nat.cast_prod, Nat.prod_primeFactors_of_squarefree hN]
 
 /-- A3: [(Λ·log) ∗ Λ^{∗j}](N) = j!·log N·∏_{p|N} log p if ω N = j+1, else 0  (N squarefree). -/
 theorem lamLogConv_apply_squarefree {N : ℕ} (hN : Squarefree N) (j : ℕ) :
     lamLogConv j N =
       if ω N = j + 1 then (j.factorial : ℝ) * Real.log N * ∏ p ∈ N.primeFactors, Real.log p
       else 0 := by
-  have hN0 : N ≠ 0 := hN.ne_zero
   rw [lamLogConv_eq, ArithmeticFunction.mul_apply,
-    Nat.sum_divisorsAntidiagonal (f := fun a b => lamLog a * (Λ ^ j) b)]
-  have hsub : N.primeFactors ⊆ N.divisors := fun p hp =>
-    Nat.mem_divisors.mpr ⟨Nat.dvd_of_mem_primeFactors hp, hN0⟩
-  have hext : ∑ a ∈ N.primeFactors, lamLog a * (Λ ^ j) (N / a)
-      = ∑ a ∈ N.divisors, lamLog a * (Λ ^ j) (N / a) := by
-    refine sum_subset hsub fun a ha hap => ?_
-    have had : a ∣ N := Nat.dvd_of_mem_divisors ha
-    have hfa : lamLog a = 0 := by
-      refine lamLog_supported a fun hpp => hap ?_
-      exact Nat.mem_primeFactors.mpr ⟨prime_of_isPrimePow_dvd_squarefree hN had hpp, had, hN0⟩
-    rw [hfa, zero_mul]
-  rw [← hext]
+    Nat.sum_divisorsAntidiagonal (f := fun a b => lamLog a * (Λ ^ j) b),
+    sum_divisors_eq_sum_primeFactors hN (fun a ha => by rw [lamLog_supported a ha, zero_mul])]
   have hterm : ∀ p ∈ N.primeFactors, lamLog p * (Λ ^ j) (N / p) =
-      if ω N = j + 1 then (j.factorial : ℝ) * Real.log p * ∏ q ∈ N.primeFactors, Real.log q
-      else 0 := by
-    intro p hp
-    have hpP := Nat.prime_of_mem_primeFactors hp
+      if ω N = j + 1 then (j.factorial : ℝ) * Real.log p * ∏ q ∈ N.primeFactors, Real.log q else 0 := fun p hp => by
     rw [lamPow_apply_squarefree (squarefree_div_of_mem hN hp), primeFactors_div_of_mem hN hp,
-      lamLog_apply, ArithmeticFunction.vonMangoldt_apply_prime hpP]
+      lamLog_apply, ArithmeticFunction.vonMangoldt_apply_prime (Nat.prime_of_mem_primeFactors hp)]
     have hω := cardDistinctFactors_div_of_mem hN hp
     by_cases hk : ω N = j + 1
-    · have : ω (N / p) = j := by omega
-      rw [if_pos this, if_pos hk, ← prod_erase_mul _ _ hp]
-      ring
-    · have : ω (N / p) ≠ j := by omega
-      rw [if_neg this, if_neg hk, mul_zero]
+    · rw [if_pos (by omega), if_pos hk, ← prod_erase_mul _ _ hp]; ring
+    · rw [if_neg (by omega), if_neg hk, mul_zero]
   rw [sum_congr rfl hterm]
   by_cases hk : ω N = j + 1
-  · simp_rw [if_pos hk]
-    rw [← sum_mul, ← mul_sum, sum_primeFactors_log_of_squarefree hN]
-  · simp_rw [if_neg hk]
-    rw [sum_const_zero]
+  · simp_rw [if_pos hk]; rw [← sum_mul, ← mul_sum, sum_primeFactors_log_of_squarefree hN]
+  · simp [if_neg hk]
 
 /-! ### C(N; Λ⋆) at squarefree N -/
 
@@ -194,17 +165,13 @@ theorem lamLogConv_apply_squarefree {N : ℕ} (hN : Squarefree N) (j : ℕ) :
 theorem xiCoeff_squarefree {N : ℕ} (hN : Squarefree N) (hk : 2 ≤ ω N) (Λs : ℂ) :
     xiCoeff Λs N = ((ω N - 1).factorial : ℂ) * (Λs⁻¹) ^ (ω N) * (Real.log N : ℂ)
                      * ((∏ p ∈ N.primeFactors, Real.log p : ℝ) : ℂ) := by
-  have hΩ : Ω N = ω N := cardFactors_eq_cardDistinctFactors_of_squarefree hN
-  have hΛ0 : Λ N = 0 := vonMangoldt_eq_zero_of_cardDistinctFactors_ne_one (by omega)
   unfold xiCoeff
-  rw [hΛ0, hΩ, Complex.ofReal_zero, neg_zero, zero_add]
-  rw [sum_eq_single_of_mem (ω N - 1) (mem_range.mpr (by omega))]
-  · rw [lamLogConv_apply_squarefree hN, if_pos (by omega),
-      show ω N - 1 + 1 = ω N by omega]
-    push_cast
-    ring
-  · intro j _ hj
-    rw [lamLogConv_apply_squarefree hN, if_neg (by omega), Complex.ofReal_zero, mul_zero]
+  rw [vonMangoldt_eq_zero_of_cardDistinctFactors_ne_one (by omega),
+    cardFactors_eq_cardDistinctFactors_of_squarefree hN, Complex.ofReal_zero, neg_zero, zero_add,
+    sum_eq_single_of_mem (ω N - 1) (mem_range.mpr (by omega))
+      (fun j _ hj => by rw [lamLogConv_apply_squarefree hN, if_neg (by omega), Complex.ofReal_zero, mul_zero]),
+    lamLogConv_apply_squarefree hN, if_pos (by omega), show ω N - 1 + 1 = ω N by omega]
+  push_cast; ring
 
 /-- C(p;Λ⋆) = −log p + Λ⋆^{−1} log²p. -/
 theorem xiCoeff_prime {p : ℕ} (hp : p.Prime) (Λs : ℂ) :
@@ -213,22 +180,19 @@ theorem xiCoeff_prime {p : ℕ} (hp : p.Prime) (Λs : ℂ) :
   rw [ArithmeticFunction.cardFactors_apply_prime hp, sum_range_one, zero_add, pow_one,
     ArithmeticFunction.vonMangoldt_apply_prime hp, lamLogConv_eq, pow_zero, mul_one, lamLog_apply,
     ArithmeticFunction.vonMangoldt_apply_prime hp]
-  push_cast
-  ring
+  push_cast; ring
 
 /-- ‖C(N;Λ⋆)‖² for squarefree N with ω N ≥ 2, in terms of (Λ·log)^{∗ω N}(N). -/
 theorem norm_sq_xiCoeff_squarefree {N : ℕ} (hN : Squarefree N) (hk : 2 ≤ ω N) (Λs : ℂ)
-    (hΛ : Λs ≠ 0) :
+    (_hΛ : Λs ≠ 0) :
     ‖xiCoeff Λs N‖ ^ 2 = (‖Λs‖ ^ 2)⁻¹ ^ (ω N) * ((((ω N - 1).factorial : ℝ) ^ 2) / (ω N).factorial)
                            * (lamLog ^ (ω N)) N * Real.log N ^ 2 := by
-  have _ := hΛ
-  rw [xiCoeff_squarefree hN hk, lamLogPow_apply_squarefree hN, if_pos rfl]
-  rw [norm_mul, norm_mul, norm_mul, norm_pow, norm_inv, Complex.norm_natCast, Complex.norm_real,
+  rw [xiCoeff_squarefree hN hk, lamLogPow_apply_squarefree hN, if_pos rfl,
+    norm_mul, norm_mul, norm_mul, norm_pow, norm_inv, Complex.norm_natCast, Complex.norm_real,
     Complex.norm_real, Real.norm_eq_abs, Real.norm_eq_abs]
   have hfac : ((ω N).factorial : ℝ) ≠ 0 := by exact_mod_cast (Nat.factorial_pos _).ne'
-  have hb : (‖Λs‖ ^ 2)⁻¹ ^ ω N = (‖Λs‖⁻¹ ^ ω N) ^ 2 := by
-    rw [← inv_pow, ← pow_mul, ← pow_mul, mul_comm]
-  rw [prod_pow, hb, mul_pow, mul_pow, mul_pow, sq_abs, sq_abs]
+  rw [prod_pow, show (‖Λs‖ ^ 2)⁻¹ ^ ω N = (‖Λs‖⁻¹ ^ ω N) ^ 2 by rw [← inv_pow, ← pow_mul, ← pow_mul, mul_comm],
+    mul_pow, mul_pow, mul_pow, sq_abs, sq_abs]
   field_simp
 
 end XiPrime

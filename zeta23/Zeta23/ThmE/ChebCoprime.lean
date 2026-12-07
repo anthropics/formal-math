@@ -25,9 +25,7 @@ private lemma sum_half_pow_Icc_le (N : ℕ) :
   induction N with
   | zero => simp
   | succ n ih =>
-    rw [show n + 1 = n + 1 from rfl, Finset.sum_Icc_succ_top (by omega : 1 ≤ n + 1)]
-    have h2 : ((1:ℝ)/2) ^ (n+1) = ((1:ℝ)/2) ^ n * (1/2) := by ring
-    rw [h2]
+    rw [Finset.sum_Icc_succ_top (by omega : 1 ≤ n + 1), pow_succ]
     nlinarith [pow_nonneg (by norm_num : (0:ℝ) ≤ 1/2) n]
 
 /-- The removed-terms bound: for a weight `w` with `0 ≤ w ≤ W` on the window,
@@ -40,377 +38,115 @@ private lemma removed_le (q : ℕ) (hq : 1 ≤ q) (x : ℝ) (w : ℕ → ℝ) (W
   classical
   have hq0 : 0 < q := hq
   set f : ℕ → ℝ := fun n => (Λ n : ℝ) ^ 2 / n * w n with hf
-  have hf0 : ∀ n ∈ Finset.Ioc 0 ⌊x⌋₊, 0 ≤ f n := by
-    intro n hn
-    have := (hw n hn).1
-    have h0 := ArithmeticFunction.vonMangoldt_nonneg (n := n)
-    positivity
+  have hlogp0 : ∀ p ∈ q.primeFactors, (0 : ℝ) ≤ Real.log p := fun p hp =>
+    Real.log_nonneg (by exact_mod_cast (Nat.prime_of_mem_primeFactors hp).one_le)
   set U : ℕ → Finset ℕ :=
     fun p => (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ∃ k, 0 < k ∧ n = p ^ k) with hU
-  -- step 1: restrict to the nonzero terms and embed into the fibers
   have hsub : ((Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q)).filter (fun n => f n ≠ 0)
       ⊆ q.primeFactors.biUnion U := by
     intro n hn
-    rw [Finset.mem_filter] at hn
-    obtain ⟨hnT, hne⟩ := hn
-    rw [Finset.mem_filter] at hnT
-    obtain ⟨hnIoc, hncop⟩ := hnT
-    have hΛ : Λ n ≠ 0 := by
-      intro h0
-      apply hne
-      rw [hf]
-      simp [h0]
-    have hpp : IsPrimePow n := ArithmeticFunction.vonMangoldt_ne_zero_iff.1 hΛ
-    obtain ⟨p, k, hp, hk, rfl⟩ := hpp
+    obtain ⟨⟨hnIoc, hncop⟩, hne⟩ := by simpa only [Finset.mem_filter] using hn
+    have hΛ : Λ n ≠ 0 := fun h0 => hne (by simp [hf, h0])
+    obtain ⟨p, k, hp, hk, rfl⟩ := ArithmeticFunction.vonMangoldt_ne_zero_iff.1 hΛ
     have hp' : p.Prime := hp.nat_prime
-    have hpq : p ∣ q := by
-      by_contra hnd
-      apply hncop
-      exact Nat.Coprime.pow_left k ((Nat.Prime.coprime_iff_not_dvd hp').2 hnd)
-    rw [Finset.mem_biUnion]
-    refine ⟨p, Nat.mem_primeFactors.2 ⟨hp', hpq, hq0.ne'⟩, ?_⟩
-    rw [hU]
-    exact Finset.mem_filter.2 ⟨hnIoc, ⟨k, hk, rfl⟩⟩
-  -- step 2: the fibers are pairwise disjoint
-  have hdisj : ∀ p₁ ∈ q.primeFactors, ∀ p₂ ∈ q.primeFactors, p₁ ≠ p₂ →
-      Disjoint (U p₁) (U p₂) := by
-    intro p₁ h₁ p₂ h₂ hne
-    rw [Finset.disjoint_left]
-    intro n hn₁ hn₂
-    rw [hU, Finset.mem_filter] at hn₁ hn₂
-    obtain ⟨-, k₁, hk₁, rfl⟩ := hn₁
-    obtain ⟨-, k₂, hk₂, he⟩ := hn₂
-    have hp₁ : p₁.Prime := Nat.prime_of_mem_primeFactors h₁
-    have hp₂ : p₂.Prime := Nat.prime_of_mem_primeFactors h₂
-    apply hne
-    have hdvd : p₂ ∣ p₁ ^ k₁ := he ▸ dvd_pow_self p₂ hk₂.ne'
-    have := (Nat.Prime.dvd_of_dvd_pow hp₂ hdvd)
-    exact ((Nat.prime_dvd_prime_iff_eq hp₂ hp₁).1 this).symm
-  -- step 3: per-fiber bound
-  have hfiber : ∀ p ∈ q.primeFactors, ∑ n ∈ U p, f n ≤ W * Real.log p ^ 2 := by
-    intro p hpmem
+    have hpq : p ∣ q := by_contra fun hnd => hncop (Nat.Coprime.pow_left k ((Nat.Prime.coprime_iff_not_dvd hp').2 hnd))
+    exact Finset.mem_biUnion.2 ⟨p, Nat.mem_primeFactors.2 ⟨hp', hpq, hq0.ne'⟩, Finset.mem_filter.2 ⟨hnIoc, k, hk, rfl⟩⟩
+  have hdisj : ∀ p₁ ∈ q.primeFactors, ∀ p₂ ∈ q.primeFactors, p₁ ≠ p₂ → Disjoint (U p₁) (U p₂) :=
+    fun p₁ h₁ p₂ h₂ hne => Finset.disjoint_left.2 fun n hn₁ hn₂ => by
+      obtain ⟨-, k₁, -, rfl⟩ := Finset.mem_filter.1 hn₁
+      obtain ⟨-, k₂, hk₂, he⟩ := Finset.mem_filter.1 hn₂
+      have hp₁ := Nat.prime_of_mem_primeFactors h₁; have hp₂ := Nat.prime_of_mem_primeFactors h₂
+      exact hne ((Nat.prime_dvd_prime_iff_eq hp₂ hp₁).1 (hp₂.dvd_of_dvd_pow (he ▸ dvd_pow_self p₂ hk₂.ne'))).symm
+  have hfiber : ∀ p ∈ q.primeFactors, ∑ n ∈ U p, f n ≤ W * Real.log p ^ 2 := fun p hpmem => by
     have hp' : p.Prime := Nat.prime_of_mem_primeFactors hpmem
     have hp2 : 2 ≤ p := hp'.two_le
-    have hlogp : (0:ℝ) ≤ Real.log p := Real.log_nonneg (by exact_mod_cast Nat.one_le_iff_ne_zero.2 hp'.pos.ne')
-    -- U p = image of the exponent set
     set Kp := (Finset.Icc 1 ⌊x⌋₊).filter (fun k => p ^ k ∈ Finset.Ioc 0 ⌊x⌋₊) with hKp
     have hUeq : U p = Kp.image (fun k => p ^ k) := by
-      ext n
-      rw [hU, Finset.mem_filter, Finset.mem_image]
-      constructor
-      · rintro ⟨hnIoc, k, hk, rfl⟩
-        refine ⟨k, ?_, rfl⟩
-        rw [hKp, Finset.mem_filter, Finset.mem_Icc]
-        have hkx : k ≤ ⌊x⌋₊ := by
-          have h1 : k < 2 ^ k := Nat.lt_two_pow_self
-          have h2 : 2 ^ k ≤ p ^ k := Nat.pow_le_pow_left hp2 k
-          have h3 : p ^ k ≤ ⌊x⌋₊ := (Finset.mem_Ioc.1 hnIoc).2
-          omega
-        exact ⟨⟨hk, hkx⟩, hnIoc⟩
-      · rintro ⟨k, hk, rfl⟩
-        rw [hKp, Finset.mem_filter, Finset.mem_Icc] at hk
-        exact ⟨hk.2, k, hk.1.1, rfl⟩
-    have hinj : Set.InjOn (fun k => p ^ k) ↑Kp :=
-      fun a _ b _ hab => Nat.pow_right_injective hp2 hab
-    rw [hUeq, Finset.sum_image (fun a ha b hb hab => hinj ha hb hab)]
-    -- per-exponent bound
-    have hterm : ∀ k ∈ Kp, f (p ^ k) ≤ W * Real.log p ^ 2 * ((1:ℝ)/2) ^ k := by
-      intro k hkmem
-      rw [hKp, Finset.mem_filter, Finset.mem_Icc] at hkmem
-      obtain ⟨⟨hk1, -⟩, hIoc⟩ := hkmem
+      ext n; simp only [hU, hKp, Finset.mem_filter, Finset.mem_image, Finset.mem_Icc]
+      refine ⟨fun ⟨hnIoc, k, hk, h⟩ => ⟨k, ⟨⟨hk, ?_⟩, h ▸ hnIoc⟩, h.symm⟩, fun ⟨k, ⟨⟨hk, _⟩, hIoc⟩, h⟩ => ⟨h ▸ hIoc, k, hk, h.symm⟩⟩
+      have := Nat.lt_two_pow_self (n := k); have := Nat.pow_le_pow_left hp2 k; have := (Finset.mem_Ioc.1 (h ▸ hnIoc)).2; omega
+    rw [hUeq, Finset.sum_image (fun _ _ _ _ hab => Nat.pow_right_injective hp2 hab)]
+    have hterm : ∀ k ∈ Kp, f (p ^ k) ≤ W * Real.log p ^ 2 * ((1:ℝ)/2) ^ k := fun k hkmem => by
+      obtain ⟨⟨hk1, -⟩, hIoc⟩ := by simpa only [hKp, Finset.mem_filter, Finset.mem_Icc] using hkmem
       have hΛpk : (Λ (p ^ k) : ℝ) = Real.log p := by
-        rw [ArithmeticFunction.vonMangoldt_apply_pow (by omega : k ≠ 0),
-          ArithmeticFunction.vonMangoldt_apply_prime hp']
-      have hwk := hw (p ^ k) hIoc
-      have hpk2 : ((2:ℝ)) ^ k ≤ (p : ℝ) ^ k := by
-        apply pow_le_pow_left₀ (by norm_num)
-        exact_mod_cast hp2
-      have hpk0 : (0:ℝ) < (p:ℝ) ^ k := by positivity
-      rw [hf]
-      have e1 : ((Λ (p ^ k) : ℝ)) ^ 2 = Real.log p ^ 2 := by rw [hΛpk]
-      push_cast
-      rw [e1]
+        rw [ArithmeticFunction.vonMangoldt_apply_pow (by omega), ArithmeticFunction.vonMangoldt_apply_prime hp']
+      have hpk2 : ((2:ℝ)) ^ k ≤ (p : ℝ) ^ k := pow_le_pow_left₀ (by norm_num) (by exact_mod_cast hp2) k
+      simp only [hf, hΛpk, Nat.cast_pow]
       calc Real.log p ^ 2 / ((p:ℝ) ^ k) * w (p ^ k)
-          ≤ Real.log p ^ 2 / ((p:ℝ) ^ k) * W := by
-            apply mul_le_mul_of_nonneg_left (hwk.2)
-            positivity
-        _ ≤ Real.log p ^ 2 / ((2:ℝ) ^ k) * W := by
-            apply mul_le_mul_of_nonneg_right _ hW
-            apply div_le_div_of_nonneg_left (by positivity) (by positivity) hpk2
-        _ = W * Real.log p ^ 2 * ((1:ℝ)/2) ^ k := by
-            rw [div_pow, one_pow]
-            ring
-    calc ∑ k ∈ Kp, f (p ^ k) ≤ ∑ k ∈ Kp, W * Real.log p ^ 2 * ((1:ℝ)/2) ^ k :=
-          Finset.sum_le_sum hterm
-      _ ≤ ∑ k ∈ Finset.Icc 1 ⌊x⌋₊, W * Real.log p ^ 2 * ((1:ℝ)/2) ^ k := by
-          apply Finset.sum_le_sum_of_subset_of_nonneg
-          · rw [hKp]
-            exact Finset.filter_subset _ _
-          · intro k _ _
-            positivity
-      _ = W * Real.log p ^ 2 * ∑ k ∈ Finset.Icc 1 ⌊x⌋₊, ((1:ℝ)/2) ^ k := by
-          rw [Finset.mul_sum]
-      _ ≤ W * Real.log p ^ 2 * 1 := by
-          apply mul_le_mul_of_nonneg_left _ (by positivity)
-          refine (sum_half_pow_Icc_le _).trans ?_
-          have : (0:ℝ) ≤ ((1:ℝ)/2) ^ ⌊x⌋₊ := by positivity
-          linarith
+          ≤ Real.log p ^ 2 / ((p:ℝ) ^ k) * W := mul_le_mul_of_nonneg_left (hw (p ^ k) hIoc).2 (by positivity)
+        _ ≤ Real.log p ^ 2 / ((2:ℝ) ^ k) * W := mul_le_mul_of_nonneg_right (div_le_div_of_nonneg_left (by positivity) (by positivity) hpk2) hW
+        _ = W * Real.log p ^ 2 * ((1:ℝ)/2) ^ k := by rw [div_pow, one_pow]; ring
+    calc ∑ k ∈ Kp, f (p ^ k) ≤ ∑ k ∈ Kp, W * Real.log p ^ 2 * ((1:ℝ)/2) ^ k := Finset.sum_le_sum hterm
+      _ ≤ ∑ k ∈ Finset.Icc 1 ⌊x⌋₊, W * Real.log p ^ 2 * ((1:ℝ)/2) ^ k :=
+          Finset.sum_le_sum_of_subset_of_nonneg (Finset.filter_subset _ _) fun _ _ _ => by positivity
+      _ = W * Real.log p ^ 2 * ∑ k ∈ Finset.Icc 1 ⌊x⌋₊, ((1:ℝ)/2) ^ k := by rw [Finset.mul_sum]
+      _ ≤ W * Real.log p ^ 2 * 1 := mul_le_mul_of_nonneg_left ((sum_half_pow_Icc_le _).trans (by linarith [pow_nonneg (by norm_num : (0:ℝ) ≤ 1/2) ⌊x⌋₊])) (by positivity)
       _ = W * Real.log p ^ 2 := mul_one _
-  -- assemble
   calc ∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q), f n
-      = ∑ n ∈ ((Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q)).filter
-          (fun n => f n ≠ 0), f n := (Finset.sum_filter_ne_zero _).symm
-    _ ≤ ∑ n ∈ q.primeFactors.biUnion U, f n := by
-        apply Finset.sum_le_sum_of_subset_of_nonneg hsub
-        intro n hn _
-        apply hf0
-        rw [Finset.mem_biUnion] at hn
-        obtain ⟨p, -, hp⟩ := hn
-        rw [hU] at hp
-        exact (Finset.mem_filter.1 hp).1
+      = ∑ n ∈ ((Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q)).filter (fun n => f n ≠ 0), f n :=
+        (Finset.sum_filter_ne_zero _).symm
+    _ ≤ ∑ n ∈ q.primeFactors.biUnion U, f n :=
+        Finset.sum_le_sum_of_subset_of_nonneg hsub fun n hn _ => by
+          obtain ⟨p, -, hp⟩ := Finset.mem_biUnion.1 hn
+          have := (hw n (Finset.mem_filter.1 hp).1).1; have := ArithmeticFunction.vonMangoldt_nonneg (n := n); positivity
     _ = ∑ p ∈ q.primeFactors, ∑ n ∈ U p, f n := Finset.sum_biUnion hdisj
     _ ≤ ∑ p ∈ q.primeFactors, W * Real.log p ^ 2 := Finset.sum_le_sum hfiber
     _ = W * ∑ p ∈ q.primeFactors, Real.log p ^ 2 := by rw [Finset.mul_sum]
-    _ ≤ W * (∑ p ∈ q.primeFactors, Real.log p) ^ 2 := by
-        apply mul_le_mul_of_nonneg_left _ hW
-        apply Finset.sum_sq_le_sq_sum_of_nonneg
-        intro p hp
-        exact Real.log_nonneg (by exact_mod_cast Nat.one_le_iff_ne_zero.2 (Nat.prime_of_mem_primeFactors hp).pos.ne')
+    _ ≤ W * (∑ p ∈ q.primeFactors, Real.log p) ^ 2 :=
+        mul_le_mul_of_nonneg_left (Finset.sum_sq_le_sq_sum_of_nonneg hlogp0) hW
     _ ≤ W * Real.log q ^ 2 := by
-        apply mul_le_mul_of_nonneg_left _ hW
-        have hsum : ∑ p ∈ q.primeFactors, Real.log p = Real.log (∏ p ∈ q.primeFactors, (p:ℝ)) := by
-          rw [Real.log_prod]
-          intro p hp
-          exact_mod_cast (Nat.prime_of_mem_primeFactors hp).pos.ne'
-        have hprod : (∏ p ∈ q.primeFactors, (p:ℝ)) ≤ (q:ℝ) := by
-          have hd : (∏ p ∈ q.primeFactors, p) ∣ q := Nat.prod_primeFactors_dvd q
-          have h0 : (∏ p ∈ q.primeFactors, p) ≤ q := Nat.le_of_dvd hq0 hd
-          calc (∏ p ∈ q.primeFactors, (p:ℝ)) = ((∏ p ∈ q.primeFactors, p : ℕ) : ℝ) := by
-                push_cast
-                rfl
-            _ ≤ (q:ℝ) := by exact_mod_cast h0
-        have hprod0 : (0:ℝ) < ∏ p ∈ q.primeFactors, (p:ℝ) := by
-          apply Finset.prod_pos
-          intro p hp
-          exact_mod_cast (Nat.prime_of_mem_primeFactors hp).pos
+        refine mul_le_mul_of_nonneg_left ?_ hW
         have h1 : ∑ p ∈ q.primeFactors, Real.log p ≤ Real.log q := by
-          rw [hsum]
-          exact Real.log_le_log hprod0 hprod
-        have h2 : (0:ℝ) ≤ ∑ p ∈ q.primeFactors, Real.log p := by
-          apply Finset.sum_nonneg
-          intro p hp
-          exact Real.log_nonneg (by exact_mod_cast Nat.one_le_iff_ne_zero.2 (Nat.prime_of_mem_primeFactors hp).pos.ne')
+          rw [← Real.log_prod fun p hp => by exact_mod_cast (Nat.prime_of_mem_primeFactors hp).pos.ne']
+          refine Real.log_le_log (Finset.prod_pos fun p hp => by exact_mod_cast (Nat.prime_of_mem_primeFactors hp).pos) ?_
+          exact (by simpa [Nat.cast_prod] using (Nat.cast_le (α := ℝ)).mpr (Nat.le_of_dvd hq0 (Nat.prod_primeFactors_dvd q)))
+        have h2 : (0:ℝ) ≤ ∑ p ∈ q.primeFactors, Real.log p := Finset.sum_nonneg hlogp0
         nlinarith
+
+private lemma coprime_bound_of_removed {q : ℕ} (hq : 1 ≤ q) {x C main W : ℝ}
+    (hx : 2 ≤ x) (hW : 0 ≤ W) (w : ℕ → ℝ)
+    (hw : ∀ n ∈ Finset.Ioc 0 ⌊x⌋₊, 0 ≤ w n ∧ w n ≤ W)
+    (hall : |(∑ n ∈ Finset.Ioc 0 ⌊x⌋₊, (Λ n : ℝ) ^ 2 / n * w n) - main| ≤ C * (W * Real.log x)) :
+    |(∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => Nat.Coprime n q), (Λ n : ℝ) ^ 2 / n * w n) - main|
+      ≤ (C + 2 * Real.log q ^ 2) * (W * Real.log x) := by
+  have hlogx : Real.log 2 ≤ Real.log x := Real.log_le_log two_pos hx
+  have hsplit := Finset.sum_filter_add_sum_filter_not (Finset.Ioc 0 ⌊x⌋₊)
+    (fun n => Nat.Coprime n q) (fun n => (Λ n : ℝ) ^ 2 / n * w n)
+  have hrem := removed_le q hq x w W hw hW
+  have hrem0 : (0:ℝ) ≤ ∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q), (Λ n : ℝ) ^ 2 / n * w n :=
+    Finset.sum_nonneg fun n hn => by have := (hw n (Finset.mem_filter.1 hn).1).1; have := ArithmeticFunction.vonMangoldt_nonneg (n := n); positivity
+  have hq2 : W * Real.log q ^ 2 ≤ 2 * Real.log q ^ 2 * (W * Real.log x) := by
+    have : 0 ≤ W * Real.log q ^ 2 := by positivity
+    nlinarith [Real.log_two_gt_d9]
+  rw [show (∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => Nat.Coprime n q), (Λ n : ℝ) ^ 2 / n * w n) - main
+      = ((∑ n ∈ Finset.Ioc 0 ⌊x⌋₊, (Λ n : ℝ) ^ 2 / n * w n) - main)
+        - ∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q), (Λ n : ℝ) ^ 2 / n * w n by linarith]
+  have htri := abs_sub ((∑ n ∈ Finset.Ioc 0 ⌊x⌋₊, (Λ n : ℝ) ^ 2 / n * w n) - main)
+    (∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q), (Λ n : ℝ) ^ 2 / n * w n)
+  rw [abs_of_nonneg hrem0] at htri; linarith
 
 /-- **[eq:cheb2] with the (n,q)=1 restriction** ([thm:E] proof (iii)). -/
 theorem chebyshevMertensCoprime (q : ℕ) (hq : 1 ≤ q) : ChebyshevMertensCoprime q := by
   obtain ⟨Ca, hCa⟩ := Zeta23.Cheb.chebyshevMertens.cheb2a
   obtain ⟨Cb, hCb⟩ := Zeta23.Cheb.chebyshevMertens.cheb2b
-  have hlq0 : (0:ℝ) ≤ Real.log q ^ 2 := sq_nonneg _
   constructor
-  · -- cheb2a
-    refine ⟨Ca + 2 * Real.log q ^ 2, fun x hx => ?_⟩
-    have hlogx : Real.log 2 ≤ Real.log x := Real.log_le_log two_pos hx
-    have hlog2 : (0.6931471803:ℝ) < Real.log 2 := Real.log_two_gt_d9
-    have hsplit := Finset.sum_filter_add_sum_filter_not (Finset.Ioc 0 ⌊x⌋₊)
-      (fun n => Nat.Coprime n q) (fun n => (Λ n : ℝ) ^ 2 / n)
-    have hrem : ∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q),
-        (Λ n : ℝ) ^ 2 / n ≤ Real.log q ^ 2 := by
-      have h0 := removed_le q hq x (fun _ => 1) 1 (fun n _ => ⟨zero_le_one, le_rfl⟩) zero_le_one
-      simpa using h0
-    have hrem0 : (0:ℝ) ≤ ∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q),
-        (Λ n : ℝ) ^ 2 / n := by
-      apply Finset.sum_nonneg
-      intro n _
-      have h0 := ArithmeticFunction.vonMangoldt_nonneg (n := n)
-      positivity
-    have hall := hCa x hx
-    have hq2 : Real.log q ^ 2 ≤ 2 * Real.log q ^ 2 * Real.log x := by nlinarith
-    calc |∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => Nat.Coprime n q), (Λ n : ℝ) ^ 2 / n
-          - Real.log x ^ 2 / 2|
-        = |(∑ n ∈ Finset.Ioc 0 ⌊x⌋₊, (Λ n : ℝ) ^ 2 / n - Real.log x ^ 2 / 2)
-            - ∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q),
-              (Λ n : ℝ) ^ 2 / n| := by
-          rw [← hsplit]
-          congr 1
-          ring
-      _ ≤ |∑ n ∈ Finset.Ioc 0 ⌊x⌋₊, (Λ n : ℝ) ^ 2 / n - Real.log x ^ 2 / 2|
-            + |∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q),
-              (Λ n : ℝ) ^ 2 / n| := abs_sub _ _
-      _ ≤ Ca * Real.log x + Real.log q ^ 2 := by
-          rw [abs_of_nonneg hrem0]
-          linarith
-      _ ≤ (Ca + 2 * Real.log q ^ 2) * Real.log x := by nlinarith
-  · -- cheb2b
-    refine ⟨Cb + 2 * Real.log q ^ 2, fun x hx => ?_⟩
-    have hx1 : (1:ℝ) ≤ x := by linarith
-    have hlogx : Real.log 2 ≤ Real.log x := Real.log_le_log two_pos hx
-    have hlogx0 : (0:ℝ) ≤ Real.log x := Real.log_nonneg hx1
-    have hlog2 : (0.6931471803:ℝ) < Real.log 2 := Real.log_two_gt_d9
-    have hsplit := Finset.sum_filter_add_sum_filter_not (Finset.Ioc 0 ⌊x⌋₊)
-      (fun n => Nat.Coprime n q) (fun n => (Λ n : ℝ) ^ 2 / n * (Real.log x - Real.log n))
+  · refine ⟨Ca + 2 * Real.log q ^ 2, fun x hx => ?_⟩
+    simpa only [mul_one, one_mul] using
+      coprime_bound_of_removed (C := Ca) (main := Real.log x ^ 2 / 2) hq hx zero_le_one
+        (fun _ => 1) (fun _ _ => ⟨zero_le_one, le_rfl⟩)
+        (by simpa only [mul_one, one_mul] using hCa x hx)
+  · refine ⟨Cb + 2 * Real.log q ^ 2, fun x hx => ?_⟩
+    have hlogx0 : (0:ℝ) ≤ Real.log x := Real.log_nonneg (by linarith)
     have hwbd : ∀ n ∈ Finset.Ioc 0 ⌊x⌋₊,
-        0 ≤ Real.log x - Real.log n ∧ Real.log x - Real.log n ≤ Real.log x := by
-      intro n hn
+        0 ≤ Real.log x - Real.log n ∧ Real.log x - Real.log n ≤ Real.log x := fun n hn => by
       obtain ⟨hn0, hnx⟩ := Finset.mem_Ioc.1 hn
       have hn1 : (1:ℝ) ≤ (n:ℝ) := by exact_mod_cast hn0
       have hnn : (n:ℝ) ≤ x := le_trans (by exact_mod_cast hnx) (Nat.floor_le (by linarith))
-      constructor
-      · have := Real.log_le_log (by linarith : (0:ℝ) < (n:ℝ)) hnn
-        linarith
-      · have := Real.log_nonneg hn1
-        linarith
-    have hrem := removed_le q hq x (fun n => Real.log x - Real.log n) (Real.log x) hwbd hlogx0
-    have hrem0 : (0:ℝ) ≤ ∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q),
-        (Λ n : ℝ) ^ 2 / n * (Real.log x - Real.log n) := by
-      apply Finset.sum_nonneg
-      intro n hn
-      have hmem := (Finset.mem_filter.1 hn).1
-      have hw := (hwbd n hmem).1
-      have h0 := ArithmeticFunction.vonMangoldt_nonneg (n := n)
-      positivity
-    have hall := hCb x hx
-    have hq2 : Real.log x * Real.log q ^ 2 ≤ 2 * Real.log q ^ 2 * Real.log x ^ 2 := by nlinarith
-    calc |∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => Nat.Coprime n q),
-            (Λ n : ℝ) ^ 2 / n * (Real.log x - Real.log n) - Real.log x ^ 3 / 6|
-        = |(∑ n ∈ Finset.Ioc 0 ⌊x⌋₊, (Λ n : ℝ) ^ 2 / n * (Real.log x - Real.log n)
-              - Real.log x ^ 3 / 6)
-            - ∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q),
-              (Λ n : ℝ) ^ 2 / n * (Real.log x - Real.log n)| := by
-          rw [← hsplit]
-          congr 1
-          ring
-      _ ≤ |∑ n ∈ Finset.Ioc 0 ⌊x⌋₊, (Λ n : ℝ) ^ 2 / n * (Real.log x - Real.log n)
-              - Real.log x ^ 3 / 6|
-            + |∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q),
-              (Λ n : ℝ) ^ 2 / n * (Real.log x - Real.log n)| := abs_sub _ _
-      _ ≤ Cb * Real.log x ^ 2 + Real.log x * Real.log q ^ 2 := by
-          rw [abs_of_nonneg hrem0]
-          linarith
-      _ ≤ (Cb + 2 * Real.log q ^ 2) * Real.log x ^ 2 := by nlinarith
-
-/-- **Uniform coprime Chebyshev–Mertens**: one absolute `A` with
-`ChebyshevMertensCoprimeBounded q (A·(1 + log q)²)` for every `q ≥ 1` (the uniform-in-`q`
-`chebq_uniform` input; constant = ζ-constants + the (log q)² prime-power loss). -/
-theorem chebyshevMertensCoprimeBounded :
-    ∃ A : ℝ, 0 ≤ A ∧ ∀ q : ℕ, 1 ≤ q →
-      ChebyshevMertensCoprimeBounded q (A * (1 + Real.log q) ^ 2) := by
-  obtain ⟨Ca, hCa⟩ := Zeta23.Cheb.chebyshevMertens.cheb2a
-  obtain ⟨Cb, hCb⟩ := Zeta23.Cheb.chebyshevMertens.cheb2b
-  refine ⟨|Ca| + |Cb| + 2, by positivity, fun q hq => ?_⟩
-  have hq1 : (1:ℝ) ≤ (q:ℝ) := by exact_mod_cast hq
-  have hlq : (0:ℝ) ≤ Real.log q := Real.log_nonneg hq1
-  have hA1 : (1:ℝ) ≤ (1 + Real.log q) ^ 2 := by nlinarith
-  have hq2 : Real.log q ^ 2 ≤ (1 + Real.log q) ^ 2 := by nlinarith
-  constructor
-  · intro x hx
-    have hlogx : Real.log 2 ≤ Real.log x := Real.log_le_log two_pos hx
-    have hlog2 : (0.6931471803:ℝ) < Real.log 2 := Real.log_two_gt_d9
-    have hsplit := Finset.sum_filter_add_sum_filter_not (Finset.Ioc 0 ⌊x⌋₊)
-      (fun n => Nat.Coprime n q) (fun n => (Λ n : ℝ) ^ 2 / n)
-    have hrem : ∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q),
-        (Λ n : ℝ) ^ 2 / n ≤ Real.log q ^ 2 := by
-      have h0 := removed_le q hq x (fun _ => 1) 1 (fun n _ => ⟨zero_le_one, le_rfl⟩) zero_le_one
-      simpa using h0
-    have hrem0 : (0:ℝ) ≤ ∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q),
-        (Λ n : ℝ) ^ 2 / n := by
-      apply Finset.sum_nonneg
-      intro n _
-      have h0 := ArithmeticFunction.vonMangoldt_nonneg (n := n)
-      positivity
-    have hall := hCa x hx
-    calc |∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => Nat.Coprime n q), (Λ n : ℝ) ^ 2 / n
-          - Real.log x ^ 2 / 2|
-        = |(∑ n ∈ Finset.Ioc 0 ⌊x⌋₊, (Λ n : ℝ) ^ 2 / n - Real.log x ^ 2 / 2)
-            - ∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q),
-              (Λ n : ℝ) ^ 2 / n| := by
-          rw [← hsplit]
-          congr 1
-          ring
-      _ ≤ |∑ n ∈ Finset.Ioc 0 ⌊x⌋₊, (Λ n : ℝ) ^ 2 / n - Real.log x ^ 2 / 2|
-            + |∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q),
-              (Λ n : ℝ) ^ 2 / n| := abs_sub _ _
-      _ ≤ Ca * Real.log x + Real.log q ^ 2 := by
-          rw [abs_of_nonneg hrem0]
-          linarith
-      _ ≤ (|Ca| + |Cb| + 2) * (1 + Real.log q) ^ 2 * Real.log x := by
-          have e1 : Ca * Real.log x ≤ |Ca| * ((1 + Real.log q) ^ 2 * Real.log x) := by
-            have h2 : Ca ≤ |Ca| := le_abs_self _
-            have h3 : (0:ℝ) ≤ Real.log x := by linarith
-            calc Ca * Real.log x ≤ |Ca| * Real.log x := mul_le_mul_of_nonneg_right h2 h3
-              _ = |Ca| * Real.log x * 1 := (mul_one _).symm
-              _ ≤ |Ca| * Real.log x * (1 + Real.log q) ^ 2 :=
-                  mul_le_mul_of_nonneg_left hA1 (mul_nonneg (abs_nonneg Ca) h3)
-              _ = |Ca| * ((1 + Real.log q) ^ 2 * Real.log x) := by ring
-          have e2 : Real.log q ^ 2 ≤ 2 * ((1 + Real.log q) ^ 2 * Real.log x) := by
-            have h3 : (1:ℝ)/2 ≤ Real.log x := by linarith
-            nlinarith
-          have e3 : (0:ℝ) ≤ |Cb| * ((1 + Real.log q) ^ 2 * Real.log x) := by
-            have h3 : (0:ℝ) ≤ Real.log x := by linarith
-            positivity
-          nlinarith
-  · intro x hx
-    have hx1 : (1:ℝ) ≤ x := by linarith
-    have hlogx : Real.log 2 ≤ Real.log x := Real.log_le_log two_pos hx
-    have hlogx0 : (0:ℝ) ≤ Real.log x := Real.log_nonneg hx1
-    have hlog2 : (0.6931471803:ℝ) < Real.log 2 := Real.log_two_gt_d9
-    have hsplit := Finset.sum_filter_add_sum_filter_not (Finset.Ioc 0 ⌊x⌋₊)
-      (fun n => Nat.Coprime n q) (fun n => (Λ n : ℝ) ^ 2 / n * (Real.log x - Real.log n))
-    have hwbd : ∀ n ∈ Finset.Ioc 0 ⌊x⌋₊,
-        0 ≤ Real.log x - Real.log n ∧ Real.log x - Real.log n ≤ Real.log x := by
-      intro n hn
-      obtain ⟨hn0, hnx⟩ := Finset.mem_Ioc.1 hn
-      have hn1 : (1:ℝ) ≤ (n:ℝ) := by exact_mod_cast hn0
-      have hnn : (n:ℝ) ≤ x := le_trans (by exact_mod_cast hnx) (Nat.floor_le (by linarith))
-      constructor
-      · have h0 := Real.log_le_log (by linarith : (0:ℝ) < (n:ℝ)) hnn
-        linarith
-      · have h0 := Real.log_nonneg hn1
-        linarith
-    have hrem := removed_le q hq x (fun n => Real.log x - Real.log n) (Real.log x) hwbd hlogx0
-    have hrem0 : (0:ℝ) ≤ ∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q),
-        (Λ n : ℝ) ^ 2 / n * (Real.log x - Real.log n) := by
-      apply Finset.sum_nonneg
-      intro n hn
-      have hmem := (Finset.mem_filter.1 hn).1
-      have hw := (hwbd n hmem).1
-      have h0 := ArithmeticFunction.vonMangoldt_nonneg (n := n)
-      positivity
-    have hall := hCb x hx
-    calc |∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => Nat.Coprime n q),
-            (Λ n : ℝ) ^ 2 / n * (Real.log x - Real.log n) - Real.log x ^ 3 / 6|
-        = |(∑ n ∈ Finset.Ioc 0 ⌊x⌋₊, (Λ n : ℝ) ^ 2 / n * (Real.log x - Real.log n)
-              - Real.log x ^ 3 / 6)
-            - ∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q),
-              (Λ n : ℝ) ^ 2 / n * (Real.log x - Real.log n)| := by
-          rw [← hsplit]
-          congr 1
-          ring
-      _ ≤ |∑ n ∈ Finset.Ioc 0 ⌊x⌋₊, (Λ n : ℝ) ^ 2 / n * (Real.log x - Real.log n)
-              - Real.log x ^ 3 / 6|
-            + |∑ n ∈ (Finset.Ioc 0 ⌊x⌋₊).filter (fun n => ¬ Nat.Coprime n q),
-              (Λ n : ℝ) ^ 2 / n * (Real.log x - Real.log n)| := abs_sub _ _
-      _ ≤ Cb * Real.log x ^ 2 + Real.log x * Real.log q ^ 2 := by
-          rw [abs_of_nonneg hrem0]
-          linarith
-      _ ≤ (|Ca| + |Cb| + 2) * (1 + Real.log q) ^ 2 * Real.log x ^ 2 := by
-          have h3 : (1:ℝ)/2 ≤ Real.log x := by linarith
-          have e1 : Cb * Real.log x ^ 2 ≤ |Cb| * ((1 + Real.log q) ^ 2 * Real.log x ^ 2) := by
-            calc Cb * Real.log x ^ 2 ≤ |Cb| * Real.log x ^ 2 :=
-                  mul_le_mul_of_nonneg_right (le_abs_self _) (sq_nonneg _)
-              _ = |Cb| * Real.log x ^ 2 * 1 := (mul_one _).symm
-              _ ≤ |Cb| * Real.log x ^ 2 * (1 + Real.log q) ^ 2 :=
-                  mul_le_mul_of_nonneg_left hA1 (mul_nonneg (abs_nonneg Cb) (sq_nonneg _))
-              _ = |Cb| * ((1 + Real.log q) ^ 2 * Real.log x ^ 2) := by ring
-          have e2 : Real.log x * Real.log q ^ 2 ≤ 2 * ((1 + Real.log q) ^ 2 * Real.log x ^ 2) := by
-            nlinarith [sq_nonneg (Real.log x)]
-          have e3 : (0:ℝ) ≤ |Ca| * ((1 + Real.log q) ^ 2 * Real.log x ^ 2) := by positivity
-          nlinarith
-
-/-- the plain (per-q) version, re-derived from the uniform one. -/
-theorem chebyshevMertensCoprime' (q : ℕ) (hq : 1 ≤ q) : ChebyshevMertensCoprime q := by
-  obtain ⟨A, hA0, hA⟩ := chebyshevMertensCoprimeBounded
-  exact (hA q hq).toChebyshevMertensCoprime
+      exact ⟨by linarith [Real.log_le_log (by linarith : (0:ℝ) < (n:ℝ)) hnn],
+        by linarith [Real.log_nonneg hn1]⟩
+    simpa only [sq] using
+      coprime_bound_of_removed (C := Cb) (main := Real.log x ^ 3 / 6) hq hx hlogx0
+        (fun n => Real.log x - Real.log n) hwbd (by simpa only [sq] using hCb x hx)
 
 end ThmE
 end Zeta23

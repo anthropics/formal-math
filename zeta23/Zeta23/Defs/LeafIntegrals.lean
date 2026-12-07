@@ -46,31 +46,16 @@ lemma integral_left (T : ℝ) (hT : 0 < T) :
   have : 0 < (1 + T)⁻¹ := by positivity
   linarith
 
-/-- ∫_T^{2T} ((1+(2T−τ))²)⁻¹ dτ = 1 − 1/(1+T) ≤ 1 -/
+/-- ∫_T^{2T} ((1+(2T−τ))²)⁻¹ dτ = 1 − 1/(1+T) ≤ 1
+(via the substitution τ ↦ 3T − τ reducing to `integral_left`). -/
 lemma integral_right (T : ℝ) (hT : 0 < T) :
     ∫ τ in T..(2 * T), ((1 + (2 * T - τ)) ^ 2)⁻¹ ≤ 1 := by
-  have hderiv : ∀ x ∈ uIcc T (2 * T),
-      HasDerivAt (fun τ : ℝ => (1 + (2 * T - τ))⁻¹) (((1 + (2 * T - x)) ^ 2)⁻¹) x := by
-    intro x hx
-    rw [uIcc_of_le (by linarith)] at hx
-    have hpos : (1 + (2 * T - x)) ≠ 0 := by linarith [hx.2]
-    have h1 : HasDerivAt (fun τ : ℝ => 1 + (2 * T - τ)) (-1) x := by
-      simpa using ((hasDerivAt_id x).const_sub (2 * T)).const_add 1
-    have h2 := h1.inv hpos
-    have heq : -(-1) / (1 + (2 * T - x)) ^ 2 = ((1 + (2 * T - x)) ^ 2)⁻¹ := by
-      rw [neg_neg, one_div]
-    exact heq ▸ h2
-  have hcont : ContinuousOn (fun x : ℝ => ((1 + (2 * T - x)) ^ 2)⁻¹) (uIcc T (2 * T)) := by
-    rw [uIcc_of_le (by linarith)]
-    apply ContinuousOn.inv₀ (by fun_prop)
-    intro x hx; have : 0 < 1 + (2 * T - x) := by linarith [hx.2]
-    positivity
-  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv (hcont.intervalIntegrable)]
-  have h1T : 0 < 1 + T := by linarith
-  rw [show 2 * T - 2 * T = (0:ℝ) by ring, show 2 * T - T = T by ring]
-  simp only [add_zero, inv_one]
-  have : 0 < (1 + T)⁻¹ := by positivity
-  linarith
+  convert integral_left T hT using 1
+  have h := intervalIntegral.integral_comp_sub_left
+    (fun u : ℝ => ((1 + (u - T)) ^ 2)⁻¹) (3 * T) (a := T) (b := 2 * T)
+  -- ∫_T^{2T} f(3T − τ) = ∫_T^{2T} f, and f(3T − τ) = ((1+(2T−τ))²)⁻¹
+  simpa [show (3:ℝ) * T = T + 2 * T by ring, sub_add_eq_sub_sub_swap,
+    sub_sub, two_mul] using h
 
 /-- the (Ig) core: ∫_{[T,2T]} (1 + min(τ−T, 2T−τ))⁻² dτ ≤ 2. -/
 theorem Ig_core (T : ℝ) (hT : 0 < T) :

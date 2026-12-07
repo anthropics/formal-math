@@ -4,7 +4,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 import ChallengeDeps.XiPrime
-import Zeta23.XiPrime.ExplicitFormula.ZeroFree
 import Zeta23.XiPrime.Final
 
 noncomputable section

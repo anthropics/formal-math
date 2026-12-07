@@ -21,7 +21,6 @@ satisfy the three bookkeeping identities by rfl.
 -/
 import Zeta23.XiPrime.PrimeSide.Concrete
 import Zeta23.PrimeSideB.Traces
-import Zeta23.Assembly
 
 noncomputable section
 
@@ -43,24 +42,19 @@ the Z′ layer uses `cΠ = 2`). -/
 def _root_.Zeta23.Params.GpCW (cPi : ℝ) (c : ℕ → ℂ) : Matrix (Fin (Q.d T)) (Fin (Q.d T)) ℂ :=
   fun k l => (Q.GentryCW T cPi c (k : ℤ) (l : ℤ) : ℂ)
 
-lemma GpC_eq_GpCW (c : ℕ → ℂ) : Q.GpC T c = Q.GpCW T 1 c := rfl
-
 lemma GentryCW_eq (cPi : ℝ) (c : ℕ → ℂ) (k l : ℤ) :
     Q.GentryCW T cPi c k l = GentryW cPi c (Q.toSetting T) (Q.localFun T) k l := rfl
 
 /-- `tr M̃ᵀ` computed entrywise. -/
 lemma rtrace_tilde_GpCW (cPi : ℝ) (c : ℕ → ℂ) :
     rtrace (Q.tilde T (Q.GpCW T cPi c)) = trGtW cPi c (Q.toSetting T) (Q.localFun T) := by
-  rw [tilde_eq, rtrace_smul_ofReal]
-  simp [trGtW, rtrace, Matrix.trace, Params.GpCW, GentryCW_eq]
-  left; rfl
+  rw [tilde_eq, rtrace_smul_ofReal]; simp [trGtW, rtrace, Matrix.trace, Params.GpCW, GentryCW_eq]; left; rfl
 
 /-- `‖M̃ᵀ‖²_F` computed entrywise. -/
 lemma frobSq_tilde_GpCW (cPi : ℝ) (c : ℕ → ℂ) :
     frobSq (Q.tilde T (Q.GpCW T cPi c)) = trGt2W cPi c (Q.toSetting T) (Q.localFun T) := by
   rw [tilde_eq, frobSq_smul_ofReal, frobSq_eq_sum_norm_sq]
-  simp [trGt2W, Params.GpCW, GentryCW_eq, sq_abs]
-  left; rfl
+  simp [trGt2W, Params.GpCW, GentryCW_eq, sq_abs]; left; rfl
 
 lemma rtrace_hat_GpCW (cPi : ℝ) (c : ℕ → ℂ) :
     rtrace (Q.hat T (Q.GpCW T cPi c))
@@ -105,38 +99,20 @@ theorem momentsW_of_family {P : Params} {Pf : ℝ → Params} {Fam : CoeffFamily
         (AdmWindow.bv ((Pf T).phi T) (P.L T))
         (JD Fam.D (AdmWindow.gv ((Pf T).phi T)) (P.L T) (l T))) atTop (𝓝 cinf)) :
     MomentsW Z Pf Fam cPi cinf⁻¹ := by
-  set win : ℝ → ℝ → ℝ := fun T => (Pf T).phi T with hwin_def
-  set Ncnt : ℝ → ℝ := fun T => (Z.N T (2 * T) : ℝ) with hN_def
-  have hN := rvm_evBound hRvM
+  set win : ℝ → ℝ → ℝ := fun T => (Pf T).phi T
+  set Ncnt : ℝ → ℝ := fun T => (Z.N T (2 * T) : ℝ)
   have hTr := tracesBoundsXi_concrete (P := P) (win := win) (Fam := Fam) (cPi := cPi) (cW := cW)
-    (Ncnt := Ncnt) hP hlam1 hwin hF hΓ hMV hPP hN
-  have hN0 : ∀ᶠ T in atTop, 0 ≤ Ncnt T := Eventually.of_forall fun T => Nat.cast_nonneg _
+    (Ncnt := Ncnt) hP hlam1 hwin hF hΓ hMV hPP (rvm_evBound hRvM)
+  have hN0 : ∀ᶠ T in atTop, 0 ≤ Ncnt T := Eventually.of_forall fun _ => Nat.cast_nonneg _
   obtain ⟨Tw, hTw⟩ := id hwin
   have haLne : ∀ᶠ T in atTop, AdmWindow.av (win T) (P.L T) * P.L T ≠ 0 := by
     filter_upwards [eventually_ge_atTop Tw, eventually_L_ge P hP.lam_pos 1] with T hT hL
     obtain ⟨hW, hb⟩ := hTw T hT
-    have ha : 1 / 2 ≤ AdmWindow.av (win T) (P.L T) := hb.trans hW.bv_le_av
-    exact mul_ne_zero (by linarith) (by linarith)
-  -- rewrite the statement's hat-unit quantities into the concrete data
-  have htr_eq : ∀ T, rtrace ((Pf T).hat T ((Pf T).GpCW T cPi (Fam.c T)))
-      = (concreteData P win Fam cPi Ncnt).trG T
-          / ((concreteData P win Fam cPi Ncnt).aT T * P.L T) := by
-    intro T
-    rw [rtrace_hat_GpCW, haL, hset, hloc]
-    rfl
-  have hfr_eq : ∀ T, frobSq ((Pf T).hat T ((Pf T).GpCW T cPi (Fam.c T)))
-      = (concreteData P win Fam cPi Ncnt).trG2 T
-          / ((concreteData P win Fam cPi Ncnt).aT T * P.L T) ^ 2 := by
-    intro T
-    rw [frobSq_hat_GpCW, haL, hset, hloc]
-    rfl
-  refine ⟨fun δ hδ => ?_, fun δ hδ => ?_⟩
-  · filter_upwards [moments_trace hTr hN0 haLne hδ] with T hT
-    rw [htr_eq]
-    exact hT
-  · filter_upwards [moments_frob hTr hN0 hc0 hc hδ] with T hT
-    rw [hfr_eq]
-    exact hT
+    exact mul_ne_zero (by linarith [hb.trans hW.bv_le_av]) (by linarith)
+  refine ⟨fun δ hδ => (moments_trace hTr hN0 haLne hδ).mono fun T hT => by
+      rwa [rtrace_hat_GpCW, haL, hset, hloc],
+    fun δ hδ => (moments_frob hTr hN0 hc0 hc hδ).mono fun T hT => by
+      rwa [frobSq_hat_GpCW, haL, hset, hloc]⟩
 
 /-- **CoeffMoments (pole weight 1) for a height-indexed parameter family** — the statement as a `Prop`. -/
 theorem coeffMoments_of_family {P : Params} {Pf : ℝ → Params} {Fam : CoeffFamily} {cW : ℝ}

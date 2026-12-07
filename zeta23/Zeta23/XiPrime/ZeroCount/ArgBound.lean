@@ -64,11 +64,6 @@ lemma hasDerivAt_vertical (σ t : ℝ) : HasDerivAt (fun t : ℝ => (σ : ℂ) +
   have h1 : HasDerivAt (fun t : ℝ => (t : ℂ)) 1 t := Complex.ofRealCLM.hasDerivAt
   simpa using (h1.mul_const I).const_add (σ : ℂ)
 
-/-- the horizontal path σ ↦ σ + iT and its derivative 1. -/
-lemma hasDerivAt_horizontal (T σ : ℝ) : HasDerivAt (fun σ : ℝ => (σ : ℂ) + T * I) 1 σ := by
-  have h1 : HasDerivAt (fun t : ℝ => (t : ℂ)) 1 σ := Complex.ofRealCLM.hasDerivAt
-  simpa using h1.add_const ((T : ℂ) * I)
-
 /-- **(A), vertical segment**: f analytic with Re f > 0 along σ + i[T₁,T₂] ⇒ |Im ∫ f′/f(σ+it)·i dt| ≤ π. -/
 theorem abs_im_integral_logDeriv_vertical_le_pi {f : ℂ → ℂ} {σ T₁ T₂ : ℝ} (h12 : T₁ ≤ T₂)
     (hf : ∀ t ∈ Icc T₁ T₂, AnalyticAt ℂ f (σ + t * I))
@@ -88,28 +83,6 @@ theorem abs_im_integral_logDeriv_vertical_le_pi {f : ℂ → ℂ} {σ T₁ T₂ 
     funext t
     simp only [hg, hg', logDeriv_apply]
     ring
-  rw [e] at key
-  exact key
-
-/-- **(A), horizontal segment**: f analytic with Re f > 0 along [a,b] + iT ⇒ |Im ∫ f′/f(σ+iT) dσ| ≤ π. -/
-theorem abs_im_integral_logDeriv_horizontal_le_pi {f : ℂ → ℂ} {T a b : ℝ} (hab : a ≤ b)
-    (hf : ∀ σ ∈ Icc a b, AnalyticAt ℂ f (σ + T * I))
-    (hre : ∀ σ ∈ Icc a b, 0 < (f (σ + T * I)).re) :
-    |(∫ σ in a..b, logDeriv f (σ + T * I)).im| ≤ Real.pi := by
-  set g : ℝ → ℂ := fun σ => f (σ + T * I) with hg
-  set g' : ℝ → ℂ := fun σ => deriv f (σ + T * I) with hg'
-  have hderiv : ∀ σ ∈ Icc a b, HasDerivAt g (g' σ) σ := fun σ hσ => by
-    have := ((hf σ hσ).differentiableAt.hasDerivAt).comp σ (hasDerivAt_horizontal T σ)
-    exact this.congr_deriv (mul_one _)
-  have hcont : ContinuousOn g' (Icc a b) := by
-    intro σ hσ
-    have hd : ContinuousAt (deriv f) (σ + T * I) := (hf σ hσ).deriv.continuousAt
-    have hp : ContinuousAt (fun σ : ℝ => (σ : ℂ) + T * I) σ := by fun_prop
-    exact (hd.comp (f := fun σ : ℝ => (σ : ℂ) + T * I) hp).continuousWithinAt
-  have key := abs_im_integral_logDeriv_le_pi hab hderiv hcont hre
-  have e : (fun σ => g' σ / g σ) = fun σ : ℝ => logDeriv f (σ + T * I) := by
-    funext σ
-    simp only [hg, hg', logDeriv_apply]
   rw [e] at key
   exact key
 

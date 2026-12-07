@@ -27,7 +27,6 @@ and dyadic summation (Main.cumulative_of_dyadic).
 -/
 import Zeta23.Final
 import Zeta23.ThmD.Endgame
-import Zeta23.ThmD.Concrete
 import Zeta23.ThmD.ZeroSideD
 import Zeta23.ThmD.Limit
 
@@ -40,39 +39,55 @@ namespace ThmD
 
 open Assembly
 
-/-- **Theorem D at fixed λ ∈ (0,1), abstract zero configuration with the paper's inputs** —
-all three lines, constants HD λ = 2 − 1/c*(λ), 2c*(λ) − 1, c*(λ). -/
+/-- Shared concrete-D inputs consumed by the §6 endgame abstracts. -/
+abbrev ConcreteDSetup (Z : ZeroConfig) (P : Params) : Prop :=
+  ConcreteDSetupG Z P P.lam1 (concreteDataD P Z).aT (concreteDataD P Z).bT
+    (concreteDataD P Z).JT (concreteDataD P Z).trG (concreteDataD P Z).trG2
+
+/-- Shared `ConcreteDSetupG` builder from `FactsDG`, `cRatio → c*`, local zero count, and trace
+bridges (shared by `ζ` here and `L(s, χ)` in `ThmDE/Mult.lean`). -/
+theorem concreteDSetupG_of (Z : ZeroConfig) (P : Params) (hP : P.Valid)
+    {ell1f : ℝ → ℝ} {D : DataD P} (hFacts : FactsDG ell1f D)
+    (hN : D.Ncnt = fun T => (Z.N T (2 * T) : ℝ))
+    (ha : D.aT = fun T => (P.localFunD T).a)
+    (hc : Tendsto (fun T => cRatio (P.L T / ell1f T) (D.aT T) (D.bT T) (D.JT T)) atTop (𝓝 (cStar P.lam)))
+    (hloc : ∃ A₀ : ℝ, 1 ≤ A₀ ∧ ∀ t : ℝ, (Z.N t (t + 1) : ℝ) ≤ A₀ * Real.log (|t| + 3))
+    (hrt : ∀ᶠ T in atTop, RHLinalg.rtrace ((P.atD T).hat T (Z.Gz (P.atD T) T)) = (D.aT T * P.L T)⁻¹ * D.trG T)
+    (hfr : ∀ᶠ T in atTop, RHLinalg.frobSq ((P.atD T).hat T (Z.Gz (P.atD T) T)) = ((D.aT T * P.L T)⁻¹) ^ 2 * D.trG2 T) :
+    ConcreteDSetupG Z P (fun T => P.L T / ell1f T) D.aT D.bT D.JT D.trG D.trG2 := by
+  obtain ⟨A₀, hA₀, hloc'⟩ := hloc
+  exact {
+    hTr := hN ▸ tracesBoundsDG_of_factsDG _ hFacts
+    hc := hc
+    hc0 := cStar_pos hP.lam_pos hP.lam_le_one
+    ha := hFacts.ab_range.mono fun _ h => ⟨h.1.trans h.2.1, h.2.2.1⟩
+    hBlock := eventually_blockInputsD Z hP
+    hTailPack := eventually_tailPackageD_of_localCount Z hP hA₀ hloc'
+    hNII := Tail.eventually_NII_le Z hA₀ hloc'
+    hrt := hrt
+    hfr := hfr
+    hida := Eventually.of_forall fun T => by rw [ha]; exact Params.atD_a T hP
+    hcalE := calE_tendsto_zero P hP.lam_pos hP.lam_le_one (zero_le_one.trans hP.one_le_w)
+  }
+
+/-- Build the shared concrete-D endgame pack from `PaperInputs` + `P.Valid`. -/
+theorem concreteDSetup (Z : ZeroConfig) (H : PaperInputs Z) (P : Params) (hP : P.Valid) :
+    ConcreteDSetup Z P := by
+  have hGzGp := eventually_GzGpD Z H hP
+  exact concreteDSetupG_of Z P hP (concreteFactsD hP H (localHypsCoreD_eventually hP))
+    rfl rfl (tendsto_cRatio_concrete hP Z) H.RvM.local_count
+    (hGzGp.mono fun T hGG => by
+      rw [rtrace_hat, hGG, rtrace_tilde_Gp, Params.atD_trGtilde T hP, Params.atD_a T hP]; rfl)
+    (hGzGp.mono fun T hGG => by
+      rw [frobSq_hat, hGG, frobSq_tilde_Gp, Params.atD_trGtildeSq T hP, Params.atD_a T hP]; rfl)
+
+/-- **Theorem D at fixed λ ∈ (0,1), abstract zero configuration with the paper's inputs**,
+constant `HD λ = 2 − 1/c*(λ)`. -/
 theorem thmD_lam_abstract (Z : ZeroConfig) (H : PaperInputs Z) (P : Params) (hP : P.Valid)
     (hlam : P.lam < 1) :
-    (∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (HD P.lam - ε) * (Z.N T (2 * T) : ℝ) ≤ Z.N0star T (2 * T)) ∧
-    (∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀,
-      (2 * cStar P.lam - 1 - ε) * (Z.N T (2 * T) : ℝ) ≤ Z.N0s T (2 * T)) ∧
-    (∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (cStar P.lam - ε) * (Z.N T (2 * T) : ℝ) ≤ Z.Nd T (2 * T)) := by
-  have hLoc : LocalHypsCoreDEventually P := localHypsCoreD_eventually hP
-  have hTr := tracesBoundsD_concrete (Z := Z) hP H hLoc
-  have hc := tendsto_cRatio_concrete hP Z
-  have hc0 := cStar_pos hP.lam_pos hP.lam_le_one
-  have ha : ∀ᶠ T in atTop, 1 / 2 ≤ (concreteDataD P Z).aT T ∧ (concreteDataD P Z).aT T ≤ 1 :=
-    (concreteFactsD hP H hLoc).ab_range.mono fun T h => ⟨h.1.trans h.2.1, h.2.2.1⟩
-  have hBlock := eventually_blockInputsD Z hP
-  obtain ⟨θ₀, hTail, hθ₀⟩ := eventually_tailPackageD Z H hP
-  obtain ⟨A₀, hA₀, hloc⟩ := H.RvM.local_count
-  have hNII := Tail.eventually_NII_le Z hA₀ hloc
-  have hGzGp := eventually_GzGpD Z H hP
-  have hId : ∀ᶠ T in atTop, (P.atD T).trGtilde T = (concreteDataD P Z).trG T ∧
-      (P.atD T).trGtildeSq T = (concreteDataD P Z).trG2 T ∧
-      (P.atD T).a T = (concreteDataD P Z).aT T :=
-    Eventually.of_forall fun T =>
-      ⟨Params.atD_trGtilde T hP, Params.atD_trGtildeSq T hP, Params.atD_a T hP⟩
-  have hcalE := calE_tendsto_zero P hP.lam_pos hP.lam_le_one (zero_le_one.trans hP.one_le_w)
-  refine ⟨?_, ?_, ?_⟩
-  · have h := thmD_abstract Z H P hP hlam _ _ _ _ _ hTr hc0 hc ha hBlock θ₀ hTail hθ₀ hNII hGzGp
-      hId hcalE
-    simpa only [HD, one_div] using h
-  · exact thmD_simple_abstract Z H P hP hlam _ _ _ _ _ hTr hc0 hc ha hBlock θ₀ hTail hθ₀ hNII
-      hGzGp hId
-  · exact thmD_dist_abstract Z H P hP hlam _ _ _ _ _ hTr hc0 hc ha hBlock θ₀ hTail hθ₀ hNII
-      hGzGp hId
+    DyadicLowerBound (HD P.lam) (fun T => Z.N0star T (2 * T)) (fun T => Z.N T (2 * T)) := by
+  simpa only [HD, one_div] using (concreteDSetup Z H P hP).thmD_lam hP hlam
+    (tendsto_N_atTop Z H.RvM) (fun _ h => isLittleO_N_of_isLittleO_Tl Z H.RvM h)
 
 /-! ## ζ: fixed λ, then λ → 1⁻, then cumulative — NO hypotheses -/
 
@@ -81,70 +96,15 @@ section Zeta
 /-- **Theorem D at fixed λ ∈ (0,1)**, Thm-A line, UNCONDITIONAL:
 N₀*(T,2T) ≥ (2 − 1/c*(λ) − ε) N(T,2T) for all large T. -/
 theorem thmD_lam {lam : ℝ} (h0 : 0 < lam) (h1 : lam < 1) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (HD lam - ε) * (Ncount T (2 * T) : ℝ) ≤ N0star T (2 * T) := by
+    DyadicLowerBound (HD lam) (fun T => N0star T (2 * T)) (fun T => Ncount T (2 * T)) := by
   have hP := paramsOf_valid taperProfile_stdProfile h0 h1.le
-  exact (thmD_lam_abstract zetaZeroConfig paperInputs_zeta (paramsOf stdProfile lam) hP h1).1
-
-/-- fixed λ, Thm-B line, UNCONDITIONAL: N₀ˢ(T,2T) ≥ (2c*(λ) − 1 − ε) N(T,2T). -/
-theorem thmD_simple_lam {lam : ℝ} (h0 : 0 < lam) (h1 : lam < 1) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀,
-      (2 * cStar lam - 1 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0simple T (2 * T) := by
-  have hP := paramsOf_valid taperProfile_stdProfile h0 h1.le
-  exact (thmD_lam_abstract zetaZeroConfig paperInputs_zeta (paramsOf stdProfile lam) hP h1).2.1
-
-/-- fixed λ, Thm-C line, UNCONDITIONAL: N_d(T,2T) ≥ (c*(λ) − ε) N(T,2T). -/
-theorem thmD_dist_lam {lam : ℝ} (h0 : 0 < lam) (h1 : lam < 1) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (cStar lam - ε) * (Ncount T (2 * T) : ℝ) ≤ Ndist T (2 * T) := by
-  have hP := paramsOf_valid taperProfile_stdProfile h0 h1.le
-  exact (thmD_lam_abstract zetaZeroConfig paperInputs_zeta (paramsOf stdProfile lam) hP h1).2.2
+  exact thmD_lam_abstract zetaZeroConfig paperInputs_zeta (paramsOf stdProfile lam) hP h1
 
 /-- **Theorem D** [thm:D], UNCONDITIONAL: for every ε > 0 and all large T,
-N₀*(T,2T) ≥ (2 − 1/c₁* − ε) N(T,2T), where 2 − 1/c₁* = HD 1 = 3/2 − cot(1/√2)/√2 (= 0.6725…):
-at least that proportion of the nontrivial zeros of Mathlib's riemannZeta with T < Im ρ ≤ 2T, counted
-with multiplicity, are matched by DISTINCT zeros on the critical line. -/
+N₀*(T,2T) ≥ (2 − 1/c₁* − ε) N(T,2T), where 2 − 1/c₁* = HD 1 = 3/2 − cot(1/√2)/√2 (= 0.6725…). -/
 theorem thmD₀ :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (HD 1 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0star T (2 * T) :=
-  eps_form_HD (N := fun T => (Ncount T (2 * T) : ℝ)) (lower := fun T => (N0star T (2 * T) : ℝ))
-    (fun _ => Nat.cast_nonneg _) fun lam h1 h2 => thmD_lam (by linarith) h2
-
-/-- **Theorem D**, the constant written out: (3/2 − cot(1/√2)/√2 − ε) N(T,2T) ≤ N₀*(T,2T). -/
-theorem thmD₀' :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀,
-      (3 / 2 - (Real.sqrt 2)⁻¹ * (Real.cos (Real.sqrt 2)⁻¹ / Real.sin (Real.sqrt 2)⁻¹) - ε)
-        * (Ncount T (2 * T) : ℝ) ≤ N0star T (2 * T) := by
-  rw [← HD_one]; exact thmD₀
-
-/-- **Theorem D**, simple-zeros line [thm:D], UNCONDITIONAL: N₀ˢ(T,2T) ≥ (2c₁* − 1 − ε) N(T,2T)
-(= 0.5065…): at least that proportion are SIMPLE zeros ON the line. -/
-theorem thmD₀_simple :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀,
-      (2 * cStar 1 - 1 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0simple T (2 * T) :=
-  eps_form_twoCStar (N := fun T => (Ncount T (2 * T) : ℝ))
-    (lower := fun T => (N0simple T (2 * T) : ℝ))
-    (fun _ => Nat.cast_nonneg _) fun lam h1 h2 => thmD_simple_lam (by linarith) h2
-
-/-- **Theorem D**, distinct-zeros line [thm:D], UNCONDITIONAL: N_d(T,2T) ≥ (c₁* − ε) N(T,2T)
-(= 0.7532…). -/
-theorem thmD₀_dist :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (cStar 1 - ε) * (Ncount T (2 * T) : ℝ) ≤ Ndist T (2 * T) :=
-  eps_form_cStar (N := fun T => (Ncount T (2 * T) : ℝ)) (lower := fun T => (Ndist T (2 * T) : ℝ))
-    (fun _ => Nat.cast_nonneg _) fun lam h1 h2 => thmD_dist_lam (by linarith) h2
-
-/-- **Theorem D**, cumulative, UNCONDITIONAL: liminf_{T→∞} N₀*(T)/N(T) ≥ 2 − 1/c₁*. -/
-theorem thmD₀_cumulative :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (HD 1 - ε) * (Ncount 0 T : ℝ) ≤ N0star 0 T :=
-  cumulative_of_dyadic zetaSeam paperInputs_zeta.RvM (fun _ _ _ => N0star_add' zetaSeam) thmD₀
-
-/-- cumulative simple-zeros line: liminf N₀ˢ(T)/N(T) ≥ 2c₁* − 1. -/
-theorem thmD₀_simple_cumulative :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (2 * cStar 1 - 1 - ε) * (Ncount 0 T : ℝ) ≤ N0simple 0 T :=
-  cumulative_of_dyadic zetaSeam paperInputs_zeta.RvM (fun _ _ _ => N0simple_add' zetaSeam)
-    thmD₀_simple
-
-/-- cumulative distinct-zeros line: liminf N_d(T)/N(T) ≥ c₁*. -/
-theorem thmD₀_dist_cumulative :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (cStar 1 - ε) * (Ncount 0 T : ℝ) ≤ Ndist 0 T :=
-  cumulative_of_dyadic zetaSeam paperInputs_zeta.RvM (fun _ _ _ => Ndist_add' zetaSeam) thmD₀_dist
+    DyadicLowerBound (HD 1) (fun T => N0star T (2 * T)) (fun T => Ncount T (2 * T)) :=
+  dyadic_of_eps_form eps_form_HD fun _ h0 h1 => thmD_lam h0 h1
 
 end Zeta
 

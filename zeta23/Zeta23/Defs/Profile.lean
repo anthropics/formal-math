@@ -28,7 +28,4 @@ def stdProfile : ℝ → ℝ := Real.smoothTransition
 
 theorem taperProfile_stdProfile : TaperProfile stdProfile := taperProfile_smoothTransition
 
-/-- "such a ϱ exists". -/
-theorem exists_taperProfile : ∃ ϱ : ℝ → ℝ, TaperProfile ϱ := ⟨_, taperProfile_smoothTransition⟩
-
 end Zeta23

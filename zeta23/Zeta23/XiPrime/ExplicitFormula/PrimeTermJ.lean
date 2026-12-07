@@ -133,7 +133,7 @@ theorem paperFT_mul_Pc_eq (k : ℝ → ℂ) (L : ℝ) (c : ℕ → ℂ) :
 theorem integrable_paperFT_mul_Pc {k : ℝ → ℂ} (L : ℝ) (hFk : Integrable (𝓕 k)) (c : ℕ → ℂ) :
     Integrable (fun τ : ℝ => paperFT k τ * ((Pc (Real.exp L) c τ : ℝ) : ℂ)) := by
   rw [paperFT_mul_Pc_eq]
-  exact integrable_finset_sum _ (fun N _ => (integrable_paperFT_mul_trig hFk (c N) _).const_mul _)
+  exact MeasureTheory.integrable_finsetSum _ (fun N _ => (integrable_paperFT_mul_trig hFk (c N) _).const_mul _)
 
 /-- **Prime term with complex coefficients.**  For k continuous with supp k ⊆ [−L, L], 𝓕k integrable, c : ℕ → ℂ:
 Σ_N (c_N k(log N) + c̄_N k(−log N))/√N = ∫ h_k(τ) P_c(e^L; τ) dτ. -/
@@ -151,7 +151,7 @@ theorem prime_term_complex {k : ℝ → ℂ} {L : ℝ} (hk : Continuous k) (hks 
             / ((Real.sqrt N : ℝ) : ℂ) := by
     refine Finset.sum_congr rfl fun N _ => ?_
     rw [c_mul_k_add_conj_mul_k_neg hk hki hFk]
-  rw [step1, paperFT_mul_Pc_eq, integral_finset_sum _
+  rw [step1, paperFT_mul_Pc_eq, MeasureTheory.integral_finsetSum _
     (fun N _ => (integrable_paperFT_mul_trig hFk (c N) _).const_mul _)]
   refine Finset.sum_congr rfl fun N _ => ?_
   rw [cintegral_const_mul]

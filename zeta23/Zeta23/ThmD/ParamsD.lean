@@ -78,9 +78,6 @@ theorem atD_localFun (hP : P.Valid) : (P.atD T).localFun T = P.localFunD T := by
 theorem atD_a (hP : P.Valid) : (P.atD T).a T = (P.localFunD T).a := by
   rw [← atD_localFun T hP]; rfl
 
-theorem atD_b (hP : P.Valid) : (P.atD T).b T = (P.localFunD T).b := by
-  rw [← atD_localFun T hP]; rfl
-
 /-- the prime-side traces of 'P.atD T' at height T are the abstract-layer traces of the D-data. -/
 theorem atD_trGtilde (hP : P.Valid) :
     (P.atD T).trGtilde T = PrimeSide.trGtA (P.toSetting T) (P.localFunD T) := by

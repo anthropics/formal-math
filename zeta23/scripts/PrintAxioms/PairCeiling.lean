@@ -3,7 +3,6 @@ Copyright (c) 2026 Anthropic, PBC. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
-import Zeta23.PairCeiling.CeilingLaw256
 import Zeta23.PairCeiling.Signed
 
 -- the bandwidth-one ceiling (no trusted statement file: every theorem below except the two kernel checks carries the

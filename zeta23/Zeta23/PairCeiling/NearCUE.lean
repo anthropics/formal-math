@@ -39,17 +39,11 @@ lemma abs_T_sub_le (h : NearCUE S N τ) {m : ℕ} (hm : m + 1 ≤ N) :
   induction m with
   | zero => simp [T_zero]
   | succ m ih =>
-    have ih' := ih (by omega)
     have hrow := h (m + 1) (by omega) (by omega)
-    rw [T_succ]
-    push_cast at hrow ⊢
-    have e : (N : ℝ) * (T S m + S (m + 1)) - ((m : ℝ) + 1) * ((m : ℝ) + 1 + 1) / 2
-        = ((N : ℝ) * T S m - (m : ℝ) * (m + 1) / 2) + ((N : ℝ) * S (m + 1) - ((m : ℝ) + 1)) := by ring
-    rw [e]
-    calc |((N : ℝ) * T S m - (m : ℝ) * (m + 1) / 2) + ((N : ℝ) * S (m + 1) - ((m : ℝ) + 1))|
-        ≤ |(N : ℝ) * T S m - (m : ℝ) * (m + 1) / 2| + |(N : ℝ) * S (m + 1) - ((m : ℝ) + 1)| := abs_add_le _ _
-      _ ≤ m * τ + τ := add_le_add ih' hrow
-      _ = ((m : ℝ) + 1) * τ := by ring
+    rw [T_succ]; push_cast at hrow ⊢
+    rw [show (N : ℝ) * (T S m + S (m + 1)) - ((m : ℝ) + 1) * ((m : ℝ) + 1 + 1) / 2
+      = ((N : ℝ) * T S m - (m : ℝ) * (m + 1) / 2) + ((N : ℝ) * S (m + 1) - ((m : ℝ) + 1)) by ring]
+    linarith [abs_add_le ((N : ℝ) * T S m - (m : ℝ) * (m + 1) / 2) ((N : ℝ) * S (m + 1) - ((m : ℝ) + 1)), ih (by omega)]
 
 /-- N·U_m = (m³ − m)/6 up to m(m−1)τ/2, for m ≤ N. -/
 lemma abs_U_sub_le (h : NearCUE S N τ) {m : ℕ} (hm : m ≤ N) :
@@ -57,17 +51,11 @@ lemma abs_U_sub_le (h : NearCUE S N τ) {m : ℕ} (hm : m ≤ N) :
   induction m with
   | zero => simp [U_zero]
   | succ m ih =>
-    have ih' := ih (by omega)
-    have hT := abs_T_sub_le h (by omega : m + 1 ≤ N)
-    rw [U_succ]
-    push_cast
-    have e : (N : ℝ) * (U S m + T S m) - (((m : ℝ) + 1) ^ 3 - ((m : ℝ) + 1)) / 6
-        = ((N : ℝ) * U S m - ((m : ℝ) ^ 3 - m) / 6) + ((N : ℝ) * T S m - (m : ℝ) * (m + 1) / 2) := by ring
-    rw [e]
-    calc |((N : ℝ) * U S m - ((m : ℝ) ^ 3 - m) / 6) + ((N : ℝ) * T S m - (m : ℝ) * (m + 1) / 2)|
-        ≤ |(N : ℝ) * U S m - ((m : ℝ) ^ 3 - m) / 6| + |(N : ℝ) * T S m - (m : ℝ) * (m + 1) / 2| := abs_add_le _ _
-      _ ≤ (m : ℝ) * (m - 1) / 2 * τ + m * τ := add_le_add ih' hT
-      _ = ((m : ℝ) + 1) * ((m : ℝ) + 1 - 1) / 2 * τ := by ring
+    rw [U_succ]; push_cast
+    rw [show (N : ℝ) * (U S m + T S m) - (((m : ℝ) + 1) ^ 3 - ((m : ℝ) + 1)) / 6
+      = ((N : ℝ) * U S m - ((m : ℝ) ^ 3 - m) / 6) + ((N : ℝ) * T S m - (m : ℝ) * (m + 1) / 2) by ring]
+    linarith [abs_add_le ((N : ℝ) * U S m - ((m : ℝ) ^ 3 - m) / 6) ((N : ℝ) * T S m - (m : ℝ) * (m + 1) / 2),
+      ih (by omega), abs_T_sub_le h (by omega : m + 1 ≤ N)]
 
 /-! ## 2. E on a closed cell -/
 
@@ -81,33 +69,18 @@ private lemma ii_Dfun (hN : 0 < N) {a b : ℝ} (ha : a ∈ Icc (0:ℝ) 1) (hb : 
 lemma Efun_cell (hN : 0 < N) {m : ℕ} (hm : m < N) {x : ℝ} (hx : x ∈ Icc ((m : ℝ) / N) ((m + 1 : ℝ) / N)) :
     Efun (massOf S N) N x = Egrid S N m + T S m / N * (x - (m : ℝ) / N) - (x ^ 3 - ((m : ℝ) / N) ^ 3) / 6 := by
   have hNr : (0 : ℝ) < N := by exact_mod_cast hN
-  have ha : ((m : ℝ) / N) ∈ Icc (0:ℝ) 1 :=
-    ⟨by positivity, by rw [div_le_one hNr]; exact_mod_cast hm.le⟩
-  have hb1 : ((m + 1 : ℝ) / N) ≤ 1 := by rw [div_le_one hNr]; exact_mod_cast hm
-  have hxI : x ∈ Icc (0:ℝ) 1 := ⟨le_trans ha.1 hx.1, le_trans hx.2 hb1⟩
-  -- split the integral at m/N
+  have ha : ((m : ℝ) / N) ∈ Icc (0:ℝ) 1 := ⟨by positivity, by rw [div_le_one hNr]; exact_mod_cast hm.le⟩
+  have hxI : x ∈ Icc (0:ℝ) 1 := ⟨ha.1.trans hx.1, hx.2.trans (by rw [div_le_one hNr]; exact_mod_cast hm)⟩
   have hsplit : Efun (massOf S N) N x = Efun (massOf S N) N ((m : ℝ) / N) + ∫ t in ((m : ℝ) / N)..x, Dfun (massOf S N) N t := by
-    unfold Efun
-    rw [integral_add_adjacent_intervals (ii_Dfun hN ⟨le_rfl, zero_le_one⟩ ha) (ii_Dfun hN ha hxI)]
-  rw [hsplit, Efun_grid_eq_Egrid hN hm.le]
-  -- on Ι(m/N, x) ⊆ the cell, D = T_m/N − t²/2 almost everywhere
-  have hae : ∀ᵐ t ∂volume, t ∈ Ι ((m : ℝ) / N) x → Dfun (massOf S N) N t = T S m / N - t ^ 2 / 2 := by
-    filter_upwards [Cstep_ae_cell (s := massOf S N) hN hm] with t ht hmem
-    have hmem' : t ∈ Ι ((m : ℝ) / N) ((m + 1 : ℝ) / N) := by
+    unfold Efun; rw [integral_add_adjacent_intervals (ii_Dfun hN ⟨le_rfl, zero_le_one⟩ ha) (ii_Dfun hN ha hxI)]
+  rw [hsplit, Efun_grid_eq_Egrid hN hm.le, intervalIntegral.integral_congr_ae
+    (show ∀ᵐ t ∂volume, t ∈ Ι ((m : ℝ) / N) x → Dfun (massOf S N) N t = T S m / N - t ^ 2 / 2 by
+      filter_upwards [Cstep_ae_cell (s := massOf S N) hN hm] with t ht hmem
       rw [Set.uIoc_of_le hx.1] at hmem
-      rw [Set.uIoc_of_le (cell_le hN m)]
-      exact ⟨hmem.1, le_trans hmem.2 hx.2⟩
-    rw [Dfun, ht hmem', Csum_massOf]
-  rw [integral_congr_ae hae]
-  -- ∫ (c − t²/2) = c(x − a) − (x³ − a³)/6
-  have hF : ∀ t ∈ uIcc ((m : ℝ) / N) x, HasDerivAt (fun t : ℝ => T S m / N * t - t ^ 3 / 6) (T S m / N - t ^ 2 / 2) t := by
-    intro t _
-    have h1 : HasDerivAt (fun t : ℝ => T S m / N * t) (T S m / N) t := by
-      simpa using (hasDerivAt_id t).const_mul (T S m / N)
-    have h2 : HasDerivAt (fun t : ℝ => t ^ 3 / 6) (t ^ 2 / 2) t := by
-      have := (hasDerivAt_pow 3 t).div_const 6
-      exact this.congr_deriv (by push_cast; ring)
-    exact h1.sub h2
+      rw [Dfun, ht (by rw [Set.uIoc_of_le (cell_le hN m)]; exact ⟨hmem.1, hmem.2.trans hx.2⟩), Csum_massOf])]
+  have hF : ∀ t ∈ uIcc ((m : ℝ) / N) x, HasDerivAt (fun t : ℝ => T S m / N * t - t ^ 3 / 6) (T S m / N - t ^ 2 / 2) t :=
+    fun t _ => (((hasDerivAt_id t).const_mul (T S m / N)).sub
+      ((hasDerivAt_pow 3 t).div_const 6)).congr_deriv (by push_cast; ring)
   rw [integral_eq_sub_of_hasDerivAt hF ((by fun_prop : Continuous fun t : ℝ => T S m / N - t ^ 2 / 2).intervalIntegrable _ _)]
   ring
 
@@ -115,84 +88,53 @@ lemma Efun_cell (hN : 0 < N) {m : ℕ} (hm : m < N) {x : ℝ} (hx : x ∈ Icc ((
 
 /-- the cubic on a cell: −(m+1) ≤ −m + 3mθ(1−θ) − θ³ ≤ 0 for 0 ≤ θ ≤ 1, m ≥ 0. -/
 private lemma cubic_bounds {m θ : ℝ} (hm : 0 ≤ m) (h0 : 0 ≤ θ) (h1 : θ ≤ 1) :
-    -(m + 1) ≤ -m + 3 * m * θ * (1 - θ) - θ ^ 3 ∧ -m + 3 * m * θ * (1 - θ) - θ ^ 3 ≤ 0 := by
-  have hθ1 : 0 ≤ 1 - θ := by linarith
-  have hprod : 0 ≤ θ * (1 - θ) := mul_nonneg h0 hθ1
-  have hq : θ * (1 - θ) ≤ 1 / 4 := by nlinarith [sq_nonneg (2 * θ - 1)]
-  have hcube : θ ^ 3 ≤ 1 := by
-    calc θ ^ 3 ≤ 1 ^ 3 := by gcongr
-      _ = 1 := by norm_num
-  have hcube0 : 0 ≤ θ ^ 3 := by positivity
-  constructor
-  · nlinarith [mul_nonneg hm hprod]
-  · nlinarith [mul_le_mul_of_nonneg_left hq hm]
+    -(m + 1) ≤ -m + 3 * m * θ * (1 - θ) - θ ^ 3 ∧ -m + 3 * m * θ * (1 - θ) - θ ^ 3 ≤ 0 :=
+  have hcube : θ ^ 3 ≤ 1 := (pow_le_pow_left₀ h0 h1 3).trans_eq (one_pow 3)
+  ⟨by nlinarith [mul_nonneg hm (mul_nonneg h0 (sub_nonneg.mpr h1))],
+   by nlinarith [mul_le_mul_of_nonneg_left (show θ * (1 - θ) ≤ 1 / 4 by nlinarith [sq_nonneg (2 * θ - 1)]) hm,
+     pow_nonneg h0 3]⟩
 
 /-- **the integrated discrepancy of a near-CUE law**: |E| ≤ 1/(6N²) + τ/(2N) on [0,1]. -/
 theorem abs_Efun_le_of_nearCUE (hN : 0 < N) (hτ : 0 ≤ τ) (h : NearCUE S N τ) :
-    ∀ x ∈ Icc (0:ℝ) 1, |Efun (massOf S N) N x| ≤ 1 / (6 * (N : ℝ) ^ 2) + τ / (2 * N) := by
+    ∀ x ∈ Icc (0:ℝ) 1, |Efun (massOf S N) N x| ≤ 1 / (6 * (N : ℝ) ^ 2) + τ / (2 * N) := fun x hx => by
   have hNr : (0 : ℝ) < N := by exact_mod_cast hN
-  intro x hx
-  -- the cell index m < N with x ∈ [m/N, (m+1)/N]
   obtain ⟨m, hmN, hxm⟩ : ∃ m : ℕ, m < N ∧ x ∈ Icc ((m : ℝ) / N) ((m + 1 : ℝ) / N) := by
     rcases eq_or_lt_of_le hx.2 with hx1 | hx1
     · refine ⟨N - 1, Nat.sub_lt hN one_pos, ?_, ?_⟩
       · rw [hx1, div_le_one hNr]; exact_mod_cast Nat.sub_le N 1
-      · rw [hx1, le_div_iff₀ hNr, one_mul]
-        have : ((N - 1 : ℕ) : ℝ) = (N : ℝ) - 1 := by rw [Nat.cast_sub hN]; simp
-        rw [this]; linarith
-    · refine ⟨⌊(N : ℝ) * x⌋₊, ?_, ?_, ?_⟩
-      · have h1 : ((⌊(N:ℝ) * x⌋₊ : ℕ) : ℝ) ≤ N * x := Nat.floor_le (by have := hx.1; positivity)
-        have h2 : (N:ℝ) * x < N := by nlinarith
-        exact_mod_cast lt_of_le_of_lt h1 h2
-      · rw [div_le_iff₀ hNr]
-        have := Nat.floor_le (show 0 ≤ (N:ℝ) * x by have := hx.1; positivity)
-        linarith [mul_comm (N:ℝ) x]
-      · rw [le_div_iff₀ hNr]
-        have := Nat.lt_floor_add_one ((N:ℝ) * x)
-        linarith [mul_comm (N:ℝ) x]
+      · rw [hx1, le_div_iff₀ hNr, one_mul]; exact_mod_cast (by omega : N ≤ N - 1 + 1)
+    · have hfl : ((⌊(N : ℝ) * x⌋₊ : ℕ) : ℝ) ≤ N * x := Nat.floor_le (mul_nonneg hNr.le hx.1)
+      refine ⟨⌊(N : ℝ) * x⌋₊, by exact_mod_cast lt_of_le_of_lt hfl (show (N : ℝ) * x < N by nlinarith),
+        (div_le_iff₀ hNr).mpr (by linarith [mul_comm (N : ℝ) x]),
+        (le_div_iff₀ hNr).mpr (by linarith [Nat.lt_floor_add_one ((N : ℝ) * x), mul_comm (N : ℝ) x])⟩
   rw [Efun_cell hN hmN hxm]
-  -- write N·x = m + θ
   set θ : ℝ := (N : ℝ) * x - m with hθ
-  have hθ0 : 0 ≤ θ := by
-    have := hxm.1; rw [div_le_iff₀ hNr] at this; rw [hθ]; linarith [mul_comm x (N:ℝ)]
-  have hθ1 : θ ≤ 1 := by
-    have := hxm.2; rw [le_div_iff₀ hNr] at this; rw [hθ]; linarith [mul_comm x (N:ℝ)]
-  have hxe : x = ((m : ℝ) + θ) / N := by rw [hθ]; field_simp; ring
-  -- the perturbations
+  have hθ0 : 0 ≤ θ := by have := (div_le_iff₀ hNr).mp hxm.1; linarith [mul_comm x (N : ℝ)]
+  have hθ1 : θ ≤ 1 := by have := (le_div_iff₀ hNr).mp hxm.2; linarith [mul_comm x (N : ℝ)]
   set P : ℝ := (N : ℝ) * U S m - ((m : ℝ) ^ 3 - m) / 6 with hP
   set Δ : ℝ := (N : ℝ) * T S m - (m : ℝ) * (m + 1) / 2 with hΔ
   have hPb : |P| ≤ (m : ℝ) * (m - 1) / 2 * τ := abs_U_sub_le h hmN.le
   have hΔb : |Δ| ≤ m * τ := abs_T_sub_le h (Nat.succ_le_of_lt hmN)
-  -- the identity  N³·E = (−m + 3mθ(1−θ) − θ³)/6 + P + Δθ
   have hid : Egrid S N m + T S m / N * (x - (m : ℝ) / N) - (x ^ 3 - ((m : ℝ) / N) ^ 3) / 6
       = ((-(m : ℝ) + 3 * m * θ * (1 - θ) - θ ^ 3) / 6 + P + Δ * θ) / (N : ℝ) ^ 3 := by
     have eU : U S m = (P + ((m : ℝ) ^ 3 - m) / 6) / N := by rw [hP]; field_simp; ring
     have eT : T S m = (Δ + (m : ℝ) * (m + 1) / 2) / N := by rw [hΔ]; field_simp; ring
-    unfold Egrid
-    rw [eU, eT, hxe]
-    field_simp
-    ring
-  rw [hid, abs_div, abs_of_pos (by positivity : (0:ℝ) < (N:ℝ) ^ 3)]
-  rw [div_le_iff₀ (by positivity : (0:ℝ) < (N:ℝ) ^ 3)]
-  -- bound the numerator
+    unfold Egrid; rw [eU, eT, show x = ((m : ℝ) + θ) / N by rw [hθ]; field_simp; ring]; field_simp; ring
+  rw [hid, abs_div, abs_of_pos (by positivity : (0:ℝ) < (N:ℝ) ^ 3), div_le_iff₀ (by positivity : (0:ℝ) < (N:ℝ) ^ 3)]
   have hm0 : (0 : ℝ) ≤ m := Nat.cast_nonneg m
   have hm1 : (m : ℝ) + 1 ≤ N := by exact_mod_cast Nat.succ_le_of_lt hmN
   obtain ⟨hc1, hc2⟩ := cubic_bounds hm0 hθ0 hθ1
   have hmain : |(-(m : ℝ) + 3 * m * θ * (1 - θ) - θ ^ 3) / 6| ≤ (N : ℝ) / 6 := by
     rw [abs_div, abs_of_pos (by norm_num : (0:ℝ) < 6), div_le_div_iff_of_pos_right (by norm_num : (0:ℝ) < 6), abs_le]
-    constructor <;> linarith
+    exact ⟨by linarith, by linarith⟩
   have hpert : |P + Δ * θ| ≤ (N : ℝ) ^ 2 / 2 * τ := by
-    calc |P + Δ * θ| ≤ |P| + |Δ * θ| := abs_add_le _ _
-      _ = |P| + |Δ| * θ := by rw [abs_mul, abs_of_nonneg hθ0]
-      _ ≤ (m : ℝ) * (m - 1) / 2 * τ + m * τ * θ := by gcongr
+    calc |P + Δ * θ| ≤ |P| + |Δ| * θ := (abs_add_le _ _).trans_eq (by rw [abs_mul, abs_of_nonneg hθ0])
       _ ≤ (m : ℝ) * (m - 1) / 2 * τ + m * τ * 1 := by gcongr
-      _ = (m : ℝ) * (m + 1) / 2 * τ := by ring
       _ ≤ (N : ℝ) ^ 2 / 2 * τ := by
-          apply mul_le_mul_of_nonneg_right _ hτ
-          all_goals nlinarith
+          rw [show (m : ℝ) * (m - 1) / 2 * τ + m * τ * 1 = (m : ℝ) * (m + 1) / 2 * τ by ring]
+          exact mul_le_mul_of_nonneg_right (by nlinarith) hτ
   calc |(-(m : ℝ) + 3 * m * θ * (1 - θ) - θ ^ 3) / 6 + P + Δ * θ|
-      ≤ |(-(m : ℝ) + 3 * m * θ * (1 - θ) - θ ^ 3) / 6| + |P + Δ * θ| := by
-        rw [add_assoc]; exact abs_add_le _ _
+      ≤ |(-(m : ℝ) + 3 * m * θ * (1 - θ) - θ ^ 3) / 6| + |P + Δ * θ| := by rw [add_assoc]; exact abs_add_le _ _
     _ ≤ (N : ℝ) / 6 + (N : ℝ) ^ 2 / 2 * τ := add_le_add hmain hpert
     _ = (1 / (6 * (N : ℝ) ^ 2) + τ / (2 * N)) * (N : ℝ) ^ 3 := by field_simp
 

@@ -88,9 +88,6 @@ def LT (T : ℝ) : ℂ := ((l T / 2 : ℝ) : ℂ) + Complex.I * (Real.pi / 4 : �
 τ⋆ = ½(τ_k + τ_l). -/
 def Lstar (τs : ℝ) : ℂ := ((Real.log (τs / (2 * Real.pi)) / 2 : ℝ) : ℂ) + Complex.I * (Real.pi / 4 : ℝ)
 
-/-- L_{2⋆}(τ⋆) := ½ log(τ⋆/2π) ∈ ℝ  [XF′ Thm 9.2]: the Z′ frozen parameter (no phase). -/
-def L2star (τs : ℝ) : ℝ := Real.log (τs / (2 * Real.pi)) / 2
-
 /-! ## 3. Prime-side densities with general complex coefficients  [XF′ Thm 4.2, §6] -/
 
 /-- P_c(X; τ) := (1/π) Re Σ_{N ≤ X} c_N N^{−1/2−iτ}
@@ -102,18 +99,12 @@ def Pc (X : ℝ) (c : ℕ → ℂ) (τ : ℝ) : ℝ :=
   (1 / Real.pi) * ∑ N ∈ Finset.Ioc 0 ⌊X⌋₊,
     ((c N).re * Real.cos (τ * Real.log N) + (c N).im * Real.sin (τ * Real.log N)) / Real.sqrt N
 
-/-- P^{(1)}_X(τ; Λ⋆) := P_c(X; τ) with c = C(·; Λ⋆)  [XF′ Thm 4.2]. -/
-def P1X (X : ℝ) (Λs : ℂ) (τ : ℝ) : ℝ := Pc X (xiCoeff Λs) τ
-
 /-- ν_{c,ϖ}(X) := μ + ϖ·Π_X + P_c(X): density with general coefficients c and POLE WEIGHT ϖ (so that ξ′ and
 Z′ are one prime-side theorem).  ξ′: ϖ = 1 [XF′ Thm 4.2(a)];  Z′: ϖ = 2 [Thm 9.2(a)]. -/
 def nucW (cPi X : ℝ) (c : ℕ → ℂ) (τ : ℝ) : ℝ := mu τ + cPi * PiX X τ + Pc X c τ
 
 /-- ν_c(X) := μ + Π_X + P_c(X)  (pole weight 1; the ξ′ density). -/
 def nuc (X : ℝ) (c : ℕ → ℂ) (τ : ℝ) : ℝ := nucW 1 X c τ
-
-/-- ν^{𝒵}_c(X) := μ + 2·Π_X + P_c(X)  (pole weight 2; the Z′ density). -/
-def nucZ (X : ℝ) (c : ℕ → ℂ) (τ : ℝ) : ℝ := nucW 2 X c τ
 
 end XiPrime
 
@@ -205,44 +196,6 @@ def _root_.Zeta23.Params.phiV (P : Params) (v : ℝ → ℝ) (T : ℝ) (u : ℝ)
 (P.atV v T).phi T = P.phiV v T, while λ, w, L, X, d, τ_k, … are P's, definitionally). -/
 def _root_.Zeta23.Params.atV (P : Params) (v : ℝ → ℝ) (T : ℝ) : Params :=
   ⟨fun x => P.phiV v T (P.L T / 2 - P.w * x), P.lam, P.w⟩
-
-/-! ## 5. Hardy-side objects for the Z′ theorem  [XF′ §9.0] -/
-
-/-- χ(s) := Λ(1−s)/Λ(s)·(Γ-part) — concretely the factor with ζ(s) = χ(s) ζ(1−s); we take the Mathlib-native
-form χ := Gammaℝ(1−s)/Gammaℝ(s) (Gammaℝ s = π^{-s/2}Γ(s/2)), meromorphic. -/
-def chiFE (s : ℂ) : ℂ := Complex.Gammaℝ (1 - s) / Complex.Gammaℝ s
-
-/-- L₂(s) := −½ χ′/χ (s)  [XF′ §9.0]  (= ½(L(s)+L(1−s)); real on Re s = 1/2, = ϑ′(t) there). -/
-def L2 (s : ℂ) : ℂ := -(1 / 2) * logDeriv chiFE s
-
-/-- W(s) := ζ′(s) − ½ (χ′/χ)(s) ζ(s) = ζ′(s) + L₂(s) ζ(s)  [XF′ §9.0]; meromorphic on ℂ (poles at 0, 1,
-3, 5, …), real on ℝ, and  Z′(t) = i e^{iϑ(t)} W(½+it)  [XF′ (Z3)], so the zeros of W on Re s = 1/2 are
-exactly the stationary points of Hardy's Z, with multiplicity. -/
-def hardyW (s : ℂ) : ℂ := deriv riemannZeta s + L2 s * riemannZeta s
-
-/-- ρ is a non-real zero of W:  W ρ = 0 ∧ Im ρ ≠ 0 — no real-part condition (as for ξ′).
-W is meromorphic with poles only on ℝ (at 0, 1, 3, 5, …) and has infinitely many real zeros [XF′ (Z6)];
-"Im ρ ≠ 0" removes both (at a pole Mathlib's deriv/values are junk and analyticOrderAt = 0, so poles must
-not be admitted as "zeros"), and the height window T < Im ρ ≤ 2T, T > 0, never sees them anyway.  The
-classical fact (Z6)(iii) "every zero of W with |Im| ≥ t₀ lies in 0 < Re < 1" (Littlewood's gap theorem +
-de la Vallée Poussin) is the named proposition XiPrime.WZerosInStrip of Statement.lean. -/
-def IsWZero (ρ : ℂ) : Prop := hardyW ρ = 0 ∧ ρ.im ≠ 0
-
-/-- multiplicity of a zero of W := analytic order of W (W is analytic off its real poles). -/
-def wMult (ρ : ℂ) : ℕ := (analyticOrderAt hardyW ρ).toNat
-
-/-- zeros of W with T₁ < Im ≤ T₂ (any real part; non-real automatically when T₁ ≥ 0). -/
-def zerosInW (T₁ T₂ : ℝ) : Set ℂ := {ρ | IsWZero ρ ∧ T₁ < ρ.im ∧ ρ.im ≤ T₂}
-
-/-- N_W(T₁,T₂), with multiplicity  [XF′ (Z7)]: = N(T₁,T₂) + O(log T₂). -/
-def NcountW (T₁ T₂ : ℝ) : ℕ := ∑ᶠ ρ ∈ zerosInW T₁ T₂, wMult ρ
-
-/-- N_{d,W}(T₁,T₂): distinct zeros of W with T₁ < Im ≤ T₂. -/
-def NdistW (T₁ T₂ : ℝ) : ℕ := (zerosInW T₁ T₂).ncard
-
-/-- #{ρ : T₁ < Im ρ ≤ T₂, Re ρ = 1/2, W(ρ) = 0 simple} = #{t ∈ (T₁,T₂] : Z′(t) = 0 ≠ Z″(t)}  [XF′ (Z3)]. -/
-def N0simpleW (T₁ T₂ : ℝ) : ℕ :=
-  (zerosInW T₁ T₂ ∩ {ρ | ρ.re = 1 / 2} ∩ {ρ | wMult ρ = 1}).ncard
 
 end XiPrime
 end Zeta23

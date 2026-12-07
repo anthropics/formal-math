@@ -73,29 +73,27 @@ theorem norm_riemannZeta_le_of_re_pos {s : ℂ} (hσ : 0 < s.re) (hs : s ≠ 1) 
 
 /-! ## Linear growth in σ ≥ δ  [Tit86, §5.1] -/
 
+lemma norm_div_re_le {δ : ℝ} (hδ : 0 < δ) {s : ℂ} (hσ : δ ≤ s.re) :
+    ‖s‖ / s.re ≤ 1 + δ⁻¹ * |s.im| := by
+  have hσpos : 0 < s.re := lt_of_lt_of_le hδ hσ
+  have hn : ‖s‖ ≤ s.re + |s.im| := by
+    simpa [abs_of_pos hσpos] using Complex.norm_le_abs_re_add_abs_im s
+  calc ‖s‖ / s.re ≤ (s.re + |s.im|) / s.re := by gcongr
+    _ = 1 + |s.im| / s.re := by field_simp
+    _ ≤ 1 + |s.im| / δ := by gcongr
+    _ = 1 + δ⁻¹ * |s.im| := by rw [div_eq_inv_mul]
+
 /-- **Linear growth of ζ in every right half-plane σ ≥ δ > 0**, explicit constant:
 ‖ζ(s)‖ ≤ (5/2 + δ⁻¹)·|Im s| for Re s ≥ δ, |Im s| ≥ 1. -/
 theorem riemannZeta_linear_growth {δ : ℝ} (hδ : 0 < δ) {s : ℂ} (hσ : δ ≤ s.re)
     (ht : 1 ≤ |s.im|) : ‖riemannZeta s‖ ≤ (5 / 2 + δ⁻¹) * |s.im| := by
   have hσpos : 0 < s.re := lt_of_lt_of_le hδ hσ
-  have hs1 : s ≠ 1 := by
-    rintro rfl
-    norm_num at ht
+  have hs1 : s ≠ 1 := by rintro rfl; norm_num at ht
   have h := norm_riemannZeta_le_of_re_pos hσpos hs1
-  have him : |s.im| ≤ ‖1 - s‖ := by
-    simpa using Complex.abs_im_le_norm (1 - s)
-  have h1 : 1 / ‖1 - s‖ ≤ 1 := by
-    rw [div_le_one (by linarith)]
-    linarith
-  have h2 : ‖s‖ / s.re ≤ 1 + δ⁻¹ * |s.im| := by
-    have hn : ‖s‖ ≤ |s.re| + |s.im| := Complex.norm_le_abs_re_add_abs_im s
-    rw [abs_of_pos hσpos] at hn
-    calc ‖s‖ / s.re ≤ (s.re + |s.im|) / s.re := by gcongr
-      _ = 1 + |s.im| / s.re := by field_simp
-      _ ≤ 1 + |s.im| / δ := by gcongr
-      _ = 1 + δ⁻¹ * |s.im| := by rw [div_eq_inv_mul]
-  have h3 : (5 / 2 : ℝ) ≤ 5 / 2 * |s.im| := by nlinarith
-  nlinarith [h, h1, h2, h3]
+  have him : |s.im| ≤ ‖1 - s‖ := by simpa using Complex.abs_im_le_norm (1 - s)
+  have h1 : 1 / ‖1 - s‖ ≤ 1 := by rw [div_le_one (by linarith)]; linarith
+  have h2 := norm_div_re_le hδ hσ
+  nlinarith [h, h1, h2]
 
 /-- ∃-constant form: for every δ > 0 there is C > 0 with
 ‖ζ(s)‖ ≤ C·|Im s| whenever Re s ≥ δ and |Im s| ≥ 1. -/
@@ -120,25 +118,13 @@ theorem zeta_growth_right_at (s : ℂ) (hσ : (0.15 : ℝ) ≤ s.re) (h1 : 1 ≤
     ‖riemannZeta s‖ ≤ 20 / 3 * (|s.im| + 3) ^ (1 : ℝ) := by
   rw [Real.rpow_one]
   have hσpos : 0 < s.re := by linarith
-  have hs1 : s ≠ 1 := by
-    rintro rfl
-    norm_num at h1
+  have hs1 : s ≠ 1 := by rintro rfl; norm_num at h1
   have h := norm_riemannZeta_le_of_re_pos hσpos hs1
-  have h1' : 1 / ‖1 - s‖ ≤ 1 := by
-    rw [norm_sub_rev] at h1
-    rw [div_le_one (by linarith)]
-    exact h1
-  have hσ' : (3 : ℝ) / 20 ≤ s.re := by
-    have := hσ; norm_num at this ⊢; linarith
+  have h1' : 1 / ‖1 - s‖ ≤ 1 := by rw [norm_sub_rev] at h1; rw [div_le_one (by linarith)]; exact h1
   have h2 : ‖s‖ / s.re ≤ 1 + 20 / 3 * |s.im| := by
-    have hn : ‖s‖ ≤ |s.re| + |s.im| := Complex.norm_le_abs_re_add_abs_im s
-    rw [abs_of_pos hσpos] at hn
-    calc ‖s‖ / s.re ≤ (s.re + |s.im|) / s.re := by gcongr
-      _ = 1 + |s.im| / s.re := by field_simp
-      _ ≤ 1 + |s.im| / (3 / 20) := by gcongr
-      _ = 1 + 20 / 3 * |s.im| := by ring
-  have ht : 0 ≤ |s.im| := abs_nonneg _
-  linarith [h, h1', h2, ht]
+    have := norm_div_re_le (δ := 3 / 20) (by norm_num) (le_trans (by norm_num) hσ)
+    norm_num at this; exact this
+  linarith [h, h1', h2, abs_nonneg s.im]
 
 theorem zeta_growth_right :
     ∃ A C : ℝ, 0 < C ∧ ∀ s : ℂ, (0.15 : ℝ) ≤ s.re → 1 ≤ ‖s - 1‖ →
@@ -147,65 +133,61 @@ theorem zeta_growth_right :
 
 /-! ## Bounds on Re s ≥ 2 (the Jensen disc centre)  -/
 
-/-- For Re s ≥ 2: ‖ζ(s) − 1‖ ≤ Σ_{n≥2} n^{−2} = π²/6 − 1. -/
-theorem norm_riemannZeta_sub_one_le {s : ℂ} (hs : 2 ≤ s.re) :
-    ‖riemannZeta s - 1‖ ≤ Real.pi ^ 2 / 6 - 1 := by
-  have hs1 : 1 < s.re := by linarith
-  -- the shifted Dirichlet series  f n := 1/(n+1)^s,  ζ s = ∑' f n
-  set f : ℕ → ℂ := fun n => 1 / ((n : ℂ) + 1) ^ s with hf
-  have hsum : Summable f := by
-    have h0 := Complex.summable_one_div_nat_cpow.mpr hs1
-    have := (summable_nat_add_iff 1).mpr h0
-    simpa [f] using this
-  have hzeta : riemannZeta s = ∑' n, f n := zeta_eq_tsum_one_div_nat_add_one_cpow hs1
-  have hf0 : f 0 = 1 := by simp [f]
-  have hsplit : riemannZeta s - 1 = ∑' n, f (n + 1) := by
-    rw [hzeta, hsum.tsum_eq_zero_add, hf0]; ring
-  -- termwise comparison with 1/(n+2)^2
-  have hle : ∀ n : ℕ, ‖f (n + 1)‖ ≤ 1 / ((n : ℝ) + 2) ^ 2 := by
+/-- Shared Dirichlet-tail bound for `Re s ≥ 2` and coefficients `‖a n‖ ≤ 1`. -/
+lemma norm_tsum_div_nat_add_two_le {a : ℕ → ℂ} {s : ℂ} (hs : 2 ≤ s.re)
+    (hsum : Summable (fun n : ℕ => a n / ((n + 2 : ℕ) : ℂ) ^ s)) (ha : ∀ n, ‖a n‖ ≤ 1) :
+    ‖∑' n : ℕ, a n / ((n + 2 : ℕ) : ℂ) ^ s‖ ≤ Real.pi ^ 2 / 6 - 1 := by
+  have hle : ∀ n : ℕ, ‖a n / ((n + 2 : ℕ) : ℂ) ^ s‖ ≤ 1 / ((n : ℝ) + 2) ^ 2 := by
     intro n
     have hpos : 0 < n + 2 := by omega
-    have hf1 : f (n + 1) = 1 / ((n + 2 : ℕ) : ℂ) ^ s := by
-      simp only [f]
-      congr 2
-      push_cast
-      ring
-    rw [hf1, norm_div, norm_one, Complex.norm_natCast_cpow_of_pos hpos]
-    have hbase : (1 : ℝ) ≤ ((n + 2 : ℕ) : ℝ) := by exact_mod_cast hpos
+    rw [norm_div, Complex.norm_natCast_cpow_of_pos hpos]
     have hpow : ((n + 2 : ℕ) : ℝ) ^ (2 : ℝ) ≤ ((n + 2 : ℕ) : ℝ) ^ s.re :=
-      Real.rpow_le_rpow_of_exponent_le hbase hs
+      Real.rpow_le_rpow_of_exponent_le (by exact_mod_cast hpos) hs
     rw [Real.rpow_two] at hpow
-    have h2pos : (0 : ℝ) < ((n + 2 : ℕ) : ℝ) ^ 2 := by positivity
-    calc 1 / ((n + 2 : ℕ) : ℝ) ^ s.re ≤ 1 / ((n + 2 : ℕ) : ℝ) ^ 2 :=
-          one_div_le_one_div_of_le h2pos hpow
+    calc ‖a n‖ / ((n + 2 : ℕ) : ℝ) ^ s.re ≤ 1 / ((n + 2 : ℕ) : ℝ) ^ s.re :=
+          div_le_div_of_nonneg_right (ha n) (by positivity)
+      _ ≤ 1 / ((n + 2 : ℕ) : ℝ) ^ 2 := one_div_le_one_div_of_le (by positivity) hpow
       _ = 1 / ((n : ℝ) + 2) ^ 2 := by push_cast; ring
   have htwo : HasSum (fun n : ℕ => 1 / ((n : ℝ) + 2) ^ 2) (Real.pi ^ 2 / 6 - 1) := by
     have h := (hasSum_nat_add_iff' 2).mpr hasSum_zeta_two
     norm_num [Finset.sum_range_succ] at h
     exact h.congr_fun fun n => by ring
-  rw [hsplit]
-  have hsum' : Summable (fun n => f (n + 1)) := (summable_nat_add_iff 1).mpr hsum
-  calc ‖∑' n, f (n + 1)‖ ≤ ∑' n, ‖f (n + 1)‖ := norm_tsum_le_tsum_norm hsum'.norm
-    _ ≤ ∑' n : ℕ, 1 / ((n : ℝ) + 2) ^ 2 := hsum'.norm.tsum_le_tsum hle htwo.summable
+  calc ‖∑' n, a n / ((n + 2 : ℕ) : ℂ) ^ s‖ ≤ ∑' n, ‖a n / ((n + 2 : ℕ) : ℂ) ^ s‖ :=
+        norm_tsum_le_tsum_norm hsum.norm
+    _ ≤ ∑' n : ℕ, 1 / ((n : ℝ) + 2) ^ 2 := hsum.norm.tsum_le_tsum hle htwo.summable
     _ = Real.pi ^ 2 / 6 - 1 := htwo.tsum_eq
+
+/-- For Re s ≥ 2: ‖ζ(s) − 1‖ ≤ Σ_{n≥2} n^{−2} = π²/6 − 1. -/
+theorem norm_riemannZeta_sub_one_le {s : ℂ} (hs : 2 ≤ s.re) :
+    ‖riemannZeta s - 1‖ ≤ Real.pi ^ 2 / 6 - 1 := by
+  have hs1 : 1 < s.re := by linarith
+  set f : ℕ → ℂ := fun n => 1 / ((n : ℂ) + 1) ^ s with hf
+  have hsum : Summable f := by
+    simpa [f] using (summable_nat_add_iff 1).mpr (Complex.summable_one_div_nat_cpow.mpr hs1)
+  have hsplit : riemannZeta s - 1 = ∑' n : ℕ, (1 : ℂ) / ((n + 2 : ℕ) : ℂ) ^ s := by
+    rw [zeta_eq_tsum_one_div_nat_add_one_cpow hs1, hsum.tsum_eq_zero_add]
+    simp only [f, Nat.cast_zero, zero_add, Complex.one_cpow, div_one, add_sub_cancel_left]
+    congr 1; funext n; congr 2; push_cast; ring
+  rw [hsplit]
+  have hsum' : Summable (fun n : ℕ => (1 : ℂ) / ((n + 2 : ℕ) : ℂ) ^ s) :=
+    ((summable_nat_add_iff 1).mpr hsum).congr fun n => by simp only [f]; congr 2; push_cast; ring
+  exact norm_tsum_div_nat_add_two_le hs hsum' fun _ => by simp
 
 /-- π²/6 − 1 < 1 (π < 3.15 ⇒ π² < 9.93 < 12). -/
 lemma pi_sq_div_six_sub_one_lt_one : Real.pi ^ 2 / 6 - 1 < 1 := by
   have := Real.pi_lt_d2  -- π < 3.15
   nlinarith [Real.pi_pos]
 
-/-- Lower bound at the Jensen disc centre: 0 < 2 − π²/6 ≤ ‖ζ(s)‖ for Re s ≥ 2. -/
-theorem norm_riemannZeta_ge_of_two_le_re {s : ℂ} (hs : 2 ≤ s.re) :
-    2 - Real.pi ^ 2 / 6 ≤ ‖riemannZeta s‖ := by
-  have h := norm_riemannZeta_sub_one_le hs
-  have h' : ‖(1 : ℂ)‖ - ‖1 - riemannZeta s‖ ≤ ‖riemannZeta s‖ := by
-    simpa using norm_sub_norm_le (1 : ℂ) (1 - riemannZeta s)
-  rw [norm_sub_rev] at h'
-  simp only [norm_one] at h'
+lemma two_sub_pi_sq_div_six_le_norm {z : ℂ} (h : ‖z - 1‖ ≤ Real.pi ^ 2 / 6 - 1) :
+    2 - Real.pi ^ 2 / 6 ≤ ‖z‖ := by
+  have h' : ‖(1 : ℂ)‖ - ‖1 - z‖ ≤ ‖z‖ := by simpa using norm_sub_norm_le (1 : ℂ) (1 - z)
+  rw [norm_sub_rev, norm_one] at h'
   linarith
 
-lemma two_sub_pi_sq_div_six_pos : 0 < 2 - Real.pi ^ 2 / 6 := by
-  linarith [pi_sq_div_six_sub_one_lt_one]
+/-- Lower bound at the Jensen disc centre: 0 < 2 − π²/6 ≤ ‖ζ(s)‖ for Re s ≥ 2. -/
+theorem norm_riemannZeta_ge_of_two_le_re {s : ℂ} (hs : 2 ≤ s.re) :
+    2 - Real.pi ^ 2 / 6 ≤ ‖riemannZeta s‖ :=
+  two_sub_pi_sq_div_six_le_norm (norm_riemannZeta_sub_one_le hs)
 
 /-- 1/3 < 2 − π²/6 (π < 3.15 ⇒ π²/6 < 1.654). -/
 lemma one_third_lt_two_sub_pi_sq_div_six : (1 / 3 : ℝ) < 2 - Real.pi ^ 2 / 6 := by
@@ -217,11 +199,6 @@ theorem zeta_lower_bound_two : ∀ t : ℝ, (1 / 3 : ℝ) ≤ ‖riemannZeta (2 
   intro t
   have h := norm_riemannZeta_ge_of_two_le_re (s := 2 + t * I) (by simp)
   linarith [one_third_lt_two_sub_pi_sq_div_six]
-
-/-- ζ does not vanish on Re s ≥ 2 (of course Mathlib has this for Re s ≥ 1:
-`riemannZeta_ne_zero_of_one_le_re`; restated for convenience). -/
-theorem riemannZeta_ne_zero_of_two_le_re {s : ℂ} (hs : 2 ≤ s.re) : riemannZeta s ≠ 0 :=
-  riemannZeta_ne_zero_of_one_le_re (by linarith)
 
 /-- Upper bound on Re s ≥ 2: ‖ζ(s)‖ ≤ π²/6. -/
 theorem norm_riemannZeta_le_of_two_le_re {s : ℂ} (hs : 2 ≤ s.re) :

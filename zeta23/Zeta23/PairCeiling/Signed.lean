@@ -32,23 +32,8 @@ theorem ceiling_signed (hN : 0 < N) {r g h : ℝ → ℝ} {T : Set ℝ} (hT : T.
     (hvalid : c₀ + ∑ j ∈ Finset.Icc 1 N, s j * r ((j:ℝ)/N) ≤ p₁) :
     c₀ + ∫ x in (0:ℝ)..1, r x * x ≤ p₁ + |g 1| * |Efun s N 1| + M * ∫ x in (0:ℝ)..1, |h x| := by
   have hid := abel_ibp_second (s := s) hN hT hr hg hgh hh
-  have hE := continuousOn_Efun (s := s) hN
-  have hhE : IntervalIntegrable (fun x => h x * Efun s N x) volume 0 1 :=
-    hh.mul_continuousOn (by rwa [Set.uIcc_of_le zero_le_one])
-  have h3 : |∫ x in (0:ℝ)..1, h x * Efun s N x| ≤ M * ∫ x in (0:ℝ)..1, |h x| := by
-    calc |∫ x in (0:ℝ)..1, h x * Efun s N x|
-        ≤ ∫ x in (0:ℝ)..1, |h x| * M := by
-          refine intervalIntegral.abs_integral_le_integral_abs (by norm_num) |>.trans ?_
-          refine intervalIntegral.integral_mono_on (by norm_num) hhE.abs (hh.abs.mul_const _) ?_
-          intro x hx
-          rw [abs_mul]
-          exact mul_le_mul_of_nonneg_left (hM x hx) (abs_nonneg _)
-      _ = M * ∫ x in (0:ℝ)..1, |h x| := by rw [intervalIntegral.integral_mul_const]; ring
-  have hedge : 0 ≤ r 1 * Dfun s N 1 := mul_nonneg hr1 hD1
-  have hgE : g 1 * Efun s N 1 ≤ |g 1| * |Efun s N 1| := by
-    rw [← abs_mul]; exact le_abs_self _
-  have hint : -(∫ x in (0:ℝ)..1, h x * Efun s N x) ≤ M * ∫ x in (0:ℝ)..1, |h x| := (neg_le_abs _).trans h3
-  linarith
+  have hgE : g 1 * Efun s N 1 ≤ |g 1| * |Efun s N 1| := by rw [← abs_mul]; exact le_abs_self _
+  linarith [mul_nonneg hr1 hD1, (neg_le_abs (∫ x in (0:ℝ)..1, h x * Efun s N x)).trans (abs_integral_mul_Efun_le hN hh hM)]
 
 /-- **signed ceiling for a near-CUE law.** -/
 theorem ceiling_nearCUE_signed (hN : 0 < N) (S : ℕ → ℝ) {τ : ℝ} (hτ : 0 ≤ τ) (hS : NearCUE S N τ)
@@ -60,11 +45,8 @@ theorem ceiling_nearCUE_signed (hN : 0 < N) (S : ℕ → ℝ) {τ : ℝ} (hτ : 
     (hvalid : c₀ + ∑ j ∈ Finset.Icc 1 N, massOf S N j * r ((j:ℝ)/N) ≤ p) :
     c₀ + ∫ x in (0:ℝ)..1, r x * x
       ≤ p + (1 / (6 * (N : ℝ) ^ 2) + τ / (2 * N)) * |g 1| + (1 / (6 * (N : ℝ) ^ 2) + τ / (2 * N)) * ∫ x in (0:ℝ)..1, |h x| := by
-  have hM := abs_Efun_le_of_nearCUE hN hτ hS
-  have h0 := ceiling_signed hN hT hr hg hgh hh hM hr1 hD1 hvalid
-  have hE1 := abs_Efun_one_le_of_nearCUE hN hτ hS
-  have hb : 0 ≤ |g 1| := abs_nonneg _
-  nlinarith [mul_le_mul_of_nonneg_left hE1 hb]
+  have h0 := ceiling_signed hN hT hr hg hgh hh (abs_Efun_le_of_nearCUE hN hτ hS) hr1 hD1 hvalid
+  nlinarith [mul_le_mul_of_nonneg_left (abs_Efun_one_le_of_nearCUE hN hτ hS) (abs_nonneg (g 1))]
 
 /-! ## the sign certificate D(1) ≥ 0 from the enclosures -/
 
@@ -79,9 +61,7 @@ theorem D1_nonneg_of_edgeNonneg (d : RowCertData) (hc : edgeNonneg d = true) (S 
   have hNr : (0 : ℝ) < d.N := by exact_mod_cast hN
   have hKr : (0 : ℝ) < d.K := by exact_mod_cast hK
   obtain ⟨hlo, _⟩ := sums_sound (S := S) d.encl 0 hS
-  rw [hlen] at hlo
-  have eT : ∑ i ∈ Finset.range d.N, S (0 + i + 1) = T S d.N := by simp [T]
-  rw [eT] at hlo
+  rw [hlen, (show ∑ i ∈ Finset.range d.N, S (0 + i + 1) = T S d.N by simp [T])] at hlo
   have hle' : (d.K : ℝ) * d.N ≤ 2 * (sumLo d.encl : ℝ) := by exact_mod_cast hle
   rw [Dfun_one hN, Csum_massOf, sub_nonneg, div_le_div_iff₀ (by norm_num : (0:ℝ) < 2) hNr]
   nlinarith
@@ -99,17 +79,12 @@ theorem ceiling_law256_signed (S : ℕ → ℝ) (hS : EnclOK LawN256.K S 0 LawN2
     (hvalid : c₀ + ∑ j ∈ Finset.Icc 1 256, massOf S 256 j * r ((j:ℝ)/256) ≤ p) :
     c₀ + ∫ x in (0:ℝ)..1, r x * x ≤ p + 2.5431316e-6 * |g 1| + 2.5431316e-6 * ∫ x in (0:ℝ)..1, |h x| := by
   obtain ⟨hrows, _⟩ := lawN256_rows S hS
-  have hD1 : 0 ≤ Dfun (massOf S 256) 256 1 := by
-    have h := D1_nonneg_of_edgeNonneg LawN256 LawN256_edge S hS
-    have eN : LawN256.N = 256 := rfl
-    simp only [eN] at h
-    exact h
+  have hD1 : 0 ≤ Dfun (massOf S 256) 256 1 := D1_nonneg_of_edgeNonneg LawN256 LawN256_edge S hS
   have h0 := ceiling_nearCUE_signed (N := 256) (by norm_num) S (by positivity) hrows hD1 hT hr hg hgh hh hr1 hvalid
   have hc : (1 / (6 * (256 : ℝ) ^ 2) + ((3 : ℝ) / 10 ^ 40) / (2 * 256)) ≤ 2.5431316e-6 := by norm_num
-  have hb : 0 ≤ |g 1| := abs_nonneg _
-  have hI : 0 ≤ ∫ x in (0:ℝ)..1, |h x| := intervalIntegral.integral_nonneg zero_le_one fun x _ => abs_nonneg _
+  have hI : 0 ≤ ∫ x in (0:ℝ)..1, |h x| := intervalIntegral.integral_nonneg zero_le_one fun _ _ => abs_nonneg _
   push_cast at h0
-  nlinarith [mul_le_mul_of_nonneg_right hc hb, mul_le_mul_of_nonneg_right hc hI]
+  nlinarith [mul_le_mul_of_nonneg_right hc (abs_nonneg (g 1)), mul_le_mul_of_nonneg_right hc hI]
 
 end PairCeiling
 end Zeta23

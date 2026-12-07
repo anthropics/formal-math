@@ -21,6 +21,36 @@ namespace WeilEF
 
 open Complex Topology Filter Set
 
+/-- **Generic zero-sum limit**: finite sums over `{|Im ρ| < R_j} ∩ Zset` (for monotone `R_j ≥ j`)
+converge to the tsum of an absolutely convergent `g` over `Zset`. -/
+theorem zero_sum_limit_of {Zset : Set ℂ} (g : ℂ → ℂ) (hsum : Summable (fun ρ : Zset => g ρ))
+    {R : ℕ → ℝ} (hRmono : Monotone R) (hRge : ∀ j : ℕ, (j : ℝ) ≤ R j)
+    {Z : ℕ → Finset ℂ}
+    (hZ : ∀ j : ℕ, ((Z j : Set ℂ) = {ρ : ℂ | ρ ∈ Zset ∧ -R j < ρ.im ∧ ρ.im < R j})) :
+    Tendsto (fun j : ℕ => ∑ ρ ∈ Z j, g ρ) atTop (𝓝 (∑' ρ : Zset, g ρ)) := by
+  classical
+  have hmemZ : ∀ j ρ, ρ ∈ Z j ↔ ρ ∈ Zset ∧ -R j < ρ.im ∧ ρ.im < R j := fun j ρ => by
+    rw [← Finset.mem_coe, hZ j]; rfl
+  set s : ℕ → Finset Zset := fun j => (Z j).subtype (· ∈ Zset) with hsdef
+  have hsum_eq : ∀ j, ∑ x ∈ s j, g x = ∑ ρ ∈ Z j, g ρ := fun j => by
+    have h1 := Finset.sum_subtype_eq_sum_filter (s := Z j) (p := (· ∈ Zset)) g
+    have h2 : (Z j).filter (· ∈ Zset) = Z j :=
+      Finset.filter_true_of_mem fun ρ hρ => ((hmemZ j ρ).mp hρ).1
+    rw [h2] at h1; rw [← h1]
+  have hmono : Monotone s := fun i j hij x hx => by
+    rw [Finset.mem_subtype, hmemZ] at hx ⊢
+    have := hRmono hij; exact ⟨hx.1, by linarith [hx.2.1], by linarith [hx.2.2]⟩
+  have hexh : ∀ B : Finset Zset, ∃ j, B ≤ s j := fun B => by
+    set M : ℝ := ∑ x ∈ B, |((x : ℂ)).im|
+    obtain ⟨j, hj⟩ := exists_nat_gt M
+    refine ⟨j, fun x hx => ?_⟩
+    rw [Finset.mem_subtype, hmemZ]
+    have habs := abs_le.mp (Finset.single_le_sum (f := fun x : Zset => |((x : ℂ)).im|)
+      (fun _ _ => abs_nonneg _) hx)
+    have hRj := hRge j
+    exact ⟨x.2, by linarith [habs.1], by linarith [habs.2]⟩
+  exact (hsum.hasSum.comp (tendsto_atTop_atTop_of_monotone hmono hexh)).congr fun j => hsum_eq j
+
 /-- **Zero-sum limit.** The truncated zero sums over `|Im ρ| < R_j` converge to the full
 tsum over all nontrivial zeros. -/
 theorem zero_sum_limit (hs : ZetaSeam) {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
@@ -28,62 +58,11 @@ theorem zero_sum_limit (hs : ZetaSeam) {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k)
     {Z : ℕ → Finset ℂ}
     (hZ : ∀ j : ℕ, ((Z j : Set ℂ) = {ρ : ℂ | IsNontrivialZero ρ ∧ -R j < ρ.im ∧ ρ.im < R j})) :
     Tendsto (fun j : ℕ => ∑ ρ ∈ Z j, (zeroMult ρ : ℂ) * Hfn k ρ) atTop
-      (𝓝 (∑' ρ : (zetaZeros hs).carrier, ((zetaZeros hs).mult ρ : ℂ) * Hfn k ρ)) := by
-  classical
-  set g : (zetaZeros hs).carrier → ℂ := fun ρ => ((zetaZeros hs).mult ρ : ℂ) * Hfn k ρ with hg
-  -- absolute convergence : Hfn k ρ = paperFT k (gammaOf ρ) definitionally
-  have hsum : Summable g := EF_zero_sum_summable hs hk hkc
-  have hmemZ : ∀ j ρ, ρ ∈ Z j ↔ IsNontrivialZero ρ ∧ -R j < ρ.im ∧ ρ.im < R j := by
-    intro j ρ
-    rw [← Finset.mem_coe, hZ j]
-    rfl
-  -- the finite sets, viewed in the carrier subtype
-  set s : ℕ → Finset (zetaZeros hs).carrier :=
-    fun j => (Z j).subtype (· ∈ (zetaZeros hs).carrier) with hsdef
-  have hsum_eq : ∀ j, ∑ x ∈ s j, g x = ∑ ρ ∈ Z j, (zeroMult ρ : ℂ) * Hfn k ρ := by
-    intro j
-    have h1 := Finset.sum_subtype_eq_sum_filter (s := Z j)
-      (p := (· ∈ (zetaZeros hs).carrier)) (fun ρ : ℂ => (zeroMult ρ : ℂ) * Hfn k ρ)
-    have h2 : (Z j).filter (· ∈ (zetaZeros hs).carrier) = Z j := by
-      apply Finset.filter_true_of_mem
-      intro ρ hρ
-      exact ((hmemZ j ρ).mp hρ).1
-    rw [h2] at h1
-    rw [← h1]
-    rfl
-  -- monotone and exhausting
-  have hRmono : ∀ i j : ℕ, i ≤ j → R i ≤ R j := by
-    intro i j hij
-    rcases hij.eq_or_lt with h | h
-    · rw [h]
-    · have : (i : ℝ) + 1 ≤ j := by exact_mod_cast h
-      linarith [(hR i).2, (hR j).1]
-  have hmono : Monotone s := by
-    intro i j hij x hx
-    rw [Finset.mem_subtype, hmemZ] at hx ⊢
-    obtain ⟨h1, h2, h3⟩ := hx
-    have := hRmono i j hij
-    exact ⟨h1, by linarith, by linarith⟩
-  have hexh : ∀ b : Finset (zetaZeros hs).carrier, ∃ j, b ≤ s j := by
-    intro b
-    set M : ℝ := ∑ x ∈ b, |((x : ℂ)).im| with hM
-    have hMle : ∀ x ∈ b, |((x : ℂ)).im| ≤ M := fun x hx =>
-      Finset.single_le_sum (f := fun x : (zetaZeros hs).carrier => |((x : ℂ)).im|)
-        (fun _ _ => abs_nonneg _) hx
-    obtain ⟨j, hj⟩ := exists_nat_gt M
-    refine ⟨j, fun x hx => ?_⟩
-    rw [Finset.mem_subtype, hmemZ]
-    have hx0 : IsNontrivialZero (x : ℂ) := x.2
-    have habs := abs_le.mp (hMle x hx)
-    have hRj := (hR j).1
-    exact ⟨hx0, by linarith [habs.1], by linarith [habs.2]⟩
-  have hs_tend : Tendsto s atTop atTop := tendsto_atTop_atTop_of_monotone hmono hexh
-  have hT : Tendsto (fun S : Finset (zetaZeros hs).carrier => ∑ x ∈ S, g x) atTop
-      (𝓝 (∑' x, g x)) := by
-    exact hsum.hasSum
-  have := hT.comp hs_tend
-  refine this.congr (fun j => ?_)
-  simp only [Function.comp_apply, hsum_eq]
+      (𝓝 (∑' ρ : (zetaZeros hs).carrier, ((zetaZeros hs).mult ρ : ℂ) * Hfn k ρ)) :=
+  zero_sum_limit_of (Zset := (zetaZeros hs).carrier) (fun ρ => (zeroMult ρ : ℂ) * Hfn k ρ)
+    (EF_zero_sum_summable hs hk hkc)
+    (monotone_of_unit_intervals (m := 7) fun j => ⟨(hR j).1, by linarith [(hR j).2]⟩)
+    (fun j => by linarith [(hR j).1]) hZ
 
 end WeilEF
 end Zeta23

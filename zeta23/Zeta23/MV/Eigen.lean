@@ -27,20 +27,6 @@ namespace MV
 
 variable {ι : Type*} [Fintype ι] [DecidableEq ι] {freq δ : ι → ℝ}
 
-/-- **Step 2, Preissmann–Lévêque identity.**  Only injectivity of `freq` and
-positivity of `c` are needed.  `heig` is the eigen-relation `(H u)_m = iμ u_m` for the
-skew-Hermitian `H_{mn} = c_m c_n/(freq m − freq n)`. -/
-theorem eigen_identity (hinj : Function.Injective freq) (c : ι → ℝ) (hc : ∀ r, 0 < c r)
-    (u : ι → ℂ) (μ : ℝ)
-    (heig : ∀ m, ∑ n ∈ Finset.univ.erase m,
-        ((c m * c n / (freq m - freq n) : ℝ) : ℂ) * u n = (μ : ℂ) * Complex.I * u m)
-    (m : ι) :
-    μ ^ 2 * ‖u m‖ ^ 2 =
-      (∑ n ∈ Finset.univ.erase m, (c m * c n) ^ 2 * ‖u n‖ ^ 2 / (freq m - freq n) ^ 2)
-      + 2 * ∑ n ∈ Finset.univ.erase m,
-          c m ^ 3 * c n * (u m * conj (u n)).re / (freq m - freq n) ^ 2 :=
-  eigen_identity' hinj c hc u μ heig m
-
 /-- **Step 3, eigenvalue bound**: every eigenvalue of the normalized matrix
 (`c = √δ`) with a unit eigenvector has `|μ| ≤ 13`. -/
 theorem eigen_bound (h : Adm freq δ) (u : ι → ℂ) (hu : ∑ n, ‖u n‖ ^ 2 = 1) (μ : ℝ)
@@ -55,87 +41,50 @@ theorem eigen_bound (h : Adm freq δ) (u : ι → ℂ) (hu : ∑ n, ‖u n‖ ^ 
   have hsumid : μ ^ 2
       = (∑ m, ∑ n ∈ Finset.univ.erase m, (c m * c n) ^ 2 * ‖u n‖ ^ 2 / (freq m - freq n) ^ 2)
         + 2 * ∑ m, ∑ n ∈ Finset.univ.erase m,
-            c m ^ 3 * c n * (u m * (starRingEnd ℂ) (u n)).re / (freq m - freq n) ^ 2 := by
-    calc μ ^ 2 = μ ^ 2 * ∑ m, ‖u m‖ ^ 2 := by rw [hu, mul_one]
-      _ = ∑ m, μ ^ 2 * ‖u m‖ ^ 2 := Finset.mul_sum _ _ _
-      _ = ∑ m, ((∑ n ∈ Finset.univ.erase m, (c m * c n) ^ 2 * ‖u n‖ ^ 2 / (freq m - freq n) ^ 2)
-            + 2 * ∑ n ∈ Finset.univ.erase m,
-                c m ^ 3 * c n * (u m * (starRingEnd ℂ) (u n)).re / (freq m - freq n) ^ 2) :=
-          Finset.sum_congr rfl fun m _ => hid m
-      _ = _ := by
-          rw [Finset.sum_add_distrib, ← Finset.mul_sum]
+            c m ^ 3 * c n * (u m * conj (u n)).re / (freq m - freq n) ^ 2 := by
+    rw [← mul_one (μ ^ 2), ← hu, Finset.mul_sum]
+    simp_rw [hid]
+    rw [Finset.sum_add_distrib, ← Finset.mul_sum]
   have hS : (∑ m, ∑ n ∈ Finset.univ.erase m,
       (c m * c n) ^ 2 * ‖u n‖ ^ 2 / (freq m - freq n) ^ 2) ≤ 9 := by
-    have e1 : ∀ m n, (c m * c n) ^ 2 * ‖u n‖ ^ 2 / (freq m - freq n) ^ 2
-        = (δ n * ‖u n‖ ^ 2) * (δ m / (freq n - freq m) ^ 2) := by
-      intro m n
-      rw [hc]
-      simp only [mul_pow, Real.sq_sqrt (h.pos m).le, Real.sq_sqrt (h.pos n).le,
-        show (freq m - freq n) ^ 2 = (freq n - freq m) ^ 2 by ring]
-      ring
     calc ∑ m, ∑ n ∈ Finset.univ.erase m, (c m * c n) ^ 2 * ‖u n‖ ^ 2 / (freq m - freq n) ^ 2
         = ∑ m, ∑ n ∈ Finset.univ.erase m, (δ n * ‖u n‖ ^ 2) * (δ m / (freq n - freq m) ^ 2) :=
-          Finset.sum_congr rfl fun m _ => Finset.sum_congr rfl fun n _ => e1 m n
-      _ = ∑ n, ∑ m ∈ Finset.univ.erase n, (δ n * ‖u n‖ ^ 2) * (δ m / (freq n - freq m) ^ 2) :=
-          sum_erase_comm _
+          Finset.sum_congr rfl fun m _ => Finset.sum_congr rfl fun n _ => by
+            rw [hc]; simp only [mul_pow, Real.sq_sqrt (h.pos m).le, Real.sq_sqrt (h.pos n).le,
+              show (freq m - freq n) ^ 2 = (freq n - freq m) ^ 2 by ring]; ring
       _ = ∑ n, (δ n * ‖u n‖ ^ 2) * ∑ m ∈ Finset.univ.erase n, δ m / (freq n - freq m) ^ 2 := by
-          refine Finset.sum_congr rfl fun n _ => ?_
-          rw [Finset.mul_sum]
-      _ ≤ ∑ n, (δ n * ‖u n‖ ^ 2) * (9 / δ n) := by
-          refine Finset.sum_le_sum fun n _ => ?_
-          refine mul_le_mul_of_nonneg_left (h.spacing_sq n) ?_
-          have := (h.pos n).le
-          positivity
-      _ = ∑ n, 9 * ‖u n‖ ^ 2 := by
-          refine Finset.sum_congr rfl fun n _ => ?_
-          have hδn := (h.pos n).ne'
-          field_simp
+          rw [sum_erase_comm]; exact Finset.sum_congr rfl fun n _ => (Finset.mul_sum ..).symm
+      _ ≤ ∑ n, (δ n * ‖u n‖ ^ 2) * (9 / δ n) :=
+          Finset.sum_le_sum fun n _ => mul_le_mul_of_nonneg_left (h.spacing_sq n)
+            (mul_nonneg (h.pos n).le (sq_nonneg _))
+      _ = ∑ n, 9 * ‖u n‖ ^ 2 :=
+          Finset.sum_congr rfl fun n _ => by have := (h.pos n).ne'; field_simp
       _ = 9 := by rw [← Finset.mul_sum, hu, mul_one]
   have hT : |∑ m, ∑ n ∈ Finset.univ.erase m,
-      c m ^ 3 * c n * (u m * (starRingEnd ℂ) (u n)).re / (freq m - freq n) ^ 2| ≤ 73 := by
-    have hper : ∀ m n : ι, |c m ^ 3 * c n * (u m * (starRingEnd ℂ) (u n)).re
-          / (freq m - freq n) ^ 2|
-        ≤ δ m * Real.sqrt (δ m) * Real.sqrt (δ n) * ‖u m‖ * ‖u n‖ / (freq m - freq n) ^ 2 := by
-      intro m n
-      have hre : |(u m * (starRingEnd ℂ) (u n)).re| ≤ ‖u m‖ * ‖u n‖ := by
-        refine (Complex.abs_re_le_norm _).trans ?_
-        rw [norm_mul, RCLike.norm_conj]
+      c m ^ 3 * c n * (u m * conj (u n)).re / (freq m - freq n) ^ 2| ≤ 73 := by
+    have hper : ∀ m n : ι, |c m ^ 3 * c n * (u m * conj (u n)).re / (freq m - freq n) ^ 2|
+        ≤ δ m * Real.sqrt (δ m) * Real.sqrt (δ n) * ‖u m‖ * ‖u n‖ / (freq m - freq n) ^ 2 := fun m n => by
+      have hre : |(u m * conj (u n)).re| ≤ ‖u m‖ * ‖u n‖ := by
+        simpa [norm_mul, RCLike.norm_conj] using Complex.abs_re_le_norm (u m * conj (u n))
       have hcube : c m ^ 3 = δ m * Real.sqrt (δ m) := by
-        rw [hc]
-        calc Real.sqrt (δ m) ^ 3 = Real.sqrt (δ m) ^ 2 * Real.sqrt (δ m) := by ring
-          _ = δ m * Real.sqrt (δ m) := by rw [Real.sq_sqrt (h.pos m).le]
-      rw [abs_div, abs_of_nonneg (sq_nonneg (freq m - freq n)), abs_mul, hcube]
-      have hnn : (0:ℝ) ≤ δ m * Real.sqrt (δ m) * Real.sqrt (δ n) := by
-        have := (h.pos m).le
-        have := (h.pos n).le
-        positivity
-      have h1 : |δ m * Real.sqrt (δ m) * (c n)| = δ m * Real.sqrt (δ m) * Real.sqrt (δ n) := by
-        rw [hc, abs_of_nonneg hnn]
-      rw [h1]
-      calc δ m * Real.sqrt (δ m) * Real.sqrt (δ n) * |(u m * (starRingEnd ℂ) (u n)).re|
-            / (freq m - freq n) ^ 2
-          ≤ δ m * Real.sqrt (δ m) * Real.sqrt (δ n) * (‖u m‖ * ‖u n‖)
-              / (freq m - freq n) ^ 2 := by gcongr
-        _ = δ m * Real.sqrt (δ m) * Real.sqrt (δ n) * ‖u m‖ * ‖u n‖
-              / (freq m - freq n) ^ 2 := by ring
+        rw [hc, show Real.sqrt (δ m) ^ 3 = Real.sqrt (δ m) ^ 2 * Real.sqrt (δ m) by ring,
+          Real.sq_sqrt (h.pos m).le]
+      have hnn : (0 : ℝ) ≤ δ m * Real.sqrt (δ m) * Real.sqrt (δ n) := by
+        have := (h.pos m).le; have := (h.pos n).le; positivity
+      rw [abs_div, abs_of_nonneg (sq_nonneg (freq m - freq n)), abs_mul, hcube, hc, abs_of_nonneg hnn]
+      calc δ m * Real.sqrt (δ m) * Real.sqrt (δ n) * |(u m * conj (u n)).re| / (freq m - freq n) ^ 2
+          ≤ δ m * Real.sqrt (δ m) * Real.sqrt (δ n) * (‖u m‖ * ‖u n‖) / (freq m - freq n) ^ 2 := by gcongr
+        _ = _ := by ring
     calc |∑ m, ∑ n ∈ Finset.univ.erase m,
-          c m ^ 3 * c n * (u m * (starRingEnd ℂ) (u n)).re / (freq m - freq n) ^ 2|
-        ≤ ∑ m, |∑ n ∈ Finset.univ.erase m,
-            c m ^ 3 * c n * (u m * (starRingEnd ℂ) (u n)).re / (freq m - freq n) ^ 2| :=
-          Finset.abs_sum_le_sum_abs _ _
-      _ ≤ ∑ m, ∑ n ∈ Finset.univ.erase m,
-            |c m ^ 3 * c n * (u m * (starRingEnd ℂ) (u n)).re / (freq m - freq n) ^ 2| :=
-          Finset.sum_le_sum fun m _ => Finset.abs_sum_le_sum_abs _ _
-      _ ≤ ∑ m, ∑ n ∈ Finset.univ.erase m,
-            δ m * Real.sqrt (δ m) * Real.sqrt (δ n) * ‖u m‖ * ‖u n‖ / (freq m - freq n) ^ 2 :=
+          c m ^ 3 * c n * (u m * conj (u n)).re / (freq m - freq n) ^ 2|
+        ≤ ∑ m, ∑ n ∈ Finset.univ.erase m,
+            |c m ^ 3 * c n * (u m * conj (u n)).re / (freq m - freq n) ^ 2| :=
+          (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun _ _ => Finset.abs_sum_le_sum_abs _ _)
+      _ ≤ Uform freq δ (fun r => ‖u r‖) :=
           Finset.sum_le_sum fun m _ => Finset.sum_le_sum fun n _ => hper m n
-      _ = Uform freq δ (fun r => ‖u r‖) := rfl
-      _ ≤ 73 * ∑ n, ‖u n‖ ^ 2 := Uform_le h _ fun r => norm_nonneg _
+      _ ≤ 73 * ∑ n, ‖u n‖ ^ 2 := Uform_le h _ fun _ => norm_nonneg _
       _ = 73 := by rw [hu, mul_one]
-  have hmain : μ ^ 2 ≤ 155 := by
-    have h2 := abs_le.1 hT
-    linarith [hS, h2.1, h2.2]
-  nlinarith [abs_nonneg μ, sq_abs μ]
+  nlinarith [hsumid, hS, (abs_le.1 hT).2, abs_nonneg μ, sq_abs μ]
 
 end MV
 end Zeta23

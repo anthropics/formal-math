@@ -131,18 +131,4 @@ theorem ZeroConfig.Gz_eq_Gp (Z : ZeroConfig) (P : Params) (T : ℝ)
     (GzGp.fk_contDiff P T hφC2 l) (GzGp.fk_tsupport P T hφsupp k) (GzGp.fk_tsupport P T hφsupp l)
   rw [GzGp.Gz_eq_W, hW, GzGp.EFrhs_eq_Gp]
 
-/-- Also: under H-EF the zero-side entries are (absolutely) summable — needed to write E = G − A as
-the sum over zeros with γ ∉ I' . -/
-theorem ZeroConfig.summable_Gsummand (Z : ZeroConfig) (P : Params) (T : ℝ)
-    (hEF : ExplicitFormulaPaper Z) (hL : 0 < P.L T)
-    (hφC2 : ContDiff ℝ 2 (fun u => (P.phi T u : ℂ)))
-    (hφsupp : tsupport (P.phi T) ⊆ Icc (-(P.L T / 2)) (P.L T / 2)) (k l : Fin (P.d T)) :
-    Summable (fun ρ : Z.carrier => Z.Gsummand P T k l ρ) := by
-  obtain ⟨hS, -, -⟩ := hEF (P.L T) hL (P.fk T k) (P.fk T l) (GzGp.fk_contDiff P T hφC2 k)
-    (GzGp.fk_contDiff P T hφC2 l) (GzGp.fk_tsupport P T hφsupp k) (GzGp.fk_tsupport P T hφsupp l)
-  refine hS.congr fun ρ => ?_
-  unfold ZeroConfig.Gsummand ZeroConfig.Wsummand
-  rw [GzGp.paperFT_fk, GzGp.paperFT_fk, ← Complex.conj_ofReal (P.tau T l), ← map_sub,
-    GzGp.phiHat_conj, Complex.conj_conj, Complex.conj_ofReal]
-
 end Zeta23

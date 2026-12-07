@@ -43,15 +43,10 @@ variable {P : Params} {T : ℝ}
 
 /-! #### hypothesis-free facts -/
 theorem phiHat_ofReal (r : ℝ) : P.phiHat T r = (P.phiHatR T r : ℂ) := Taper.phiHat_ofReal r
-theorem Phi_ofReal (r : ℝ) : P.Phi T r = (P.PhiR T r : ℂ) := Taper.Phi_ofReal r
 theorem phiHat_conj (z : ℂ) : P.phiHat T (starRingEnd ℂ z) = starRingEnd ℂ (P.phiHat T z) :=
   Taper.phiHat_conj z
 theorem phiHatR_even (r : ℝ) : P.phiHatR T (-r) = P.phiHatR T r := Taper.phiHatR_even r
 theorem PhiR_even (r : ℝ) : P.PhiR T (-r) = P.PhiR T r := Taper.PhiR_even r
-theorem Aphi_even (y : ℝ) : P.Aphi T (-y) = P.Aphi T y := Taper.Aphi_even y
-theorem g_even (y : ℝ) : P.g T (-y) = P.g T y := Taper.g_even y
-theorem psi'_even (r : ℝ) : P.psi' T (-r) = P.psi' T r := Taper.psi_even r
-
 section
 variable (hP : P.Valid) (hwL : 8 * P.w ≤ P.L T)
 include hP hwL
@@ -59,24 +54,12 @@ include hP hwL
 /-! #### φ̂, Φ real/even/continuous; conj symmetry -/
 theorem phiHatR_continuous : Continuous (P.phiHatR T) :=
   Taper.phiHatR_continuous hP.taper (w_pos hP) (two_w_le hwL hP)
-theorem PhiR_continuous : Continuous (P.PhiR T) :=
-  Taper.PhiR_continuous hP.taper (w_pos hP) (two_w_le hwL hP)
 theorem PhiR_contDiff_one : ContDiff ℝ 1 (P.PhiR T) :=
   Taper.PhiR_contDiff_one hP.taper (w_pos hP) (two_w_le hwL hP)
 
 /-! #### [eq:PhigA]-line facts -/
-theorem phiHatR_zero_le : P.phiHatR T 0 ≤ P.L T :=
-  Taper.phiHatR_zero_le hP.taper (w_pos hP) (two_w_le hwL hP)
 theorem PhiR_zero : P.PhiR T 0 = P.a T * P.L T :=
   Taper.PhiR_zero hP.taper (w_pos hP) (two_w_le hwL hP)
-theorem g_zero : P.g T 0 = P.b T * P.L T := Taper.g_zero hP.taper (w_pos hP) (two_w_le hwL hP)
-theorem Aphi_zero : P.Aphi T 0 = P.a T * P.L T :=
-  Taper.Aphi_zero hP.taper (w_pos hP) (two_w_le hwL hP)
-theorem phiHatR_sq_eq (r : ℝ) :
-    ((P.phiHatR T r) ^ 2 : ℂ) = paperFT (fun u => (P.Aphi T u : ℂ)) r :=
-  Taper.phiHatR_sq_eq hP.taper (w_pos hP) (two_w_le hwL hP) r
-theorem PhiR_sq_eq (r : ℝ) : ((P.PhiR T r) ^ 2 : ℂ) = paperFT (fun u => (P.g T u : ℂ)) r :=
-  Taper.PhiR_sq_eq hP.taper (w_pos hP) (two_w_le hwL hP) r
 theorem integral_phiHatR_sq : ∫ r, P.phiHatR T r ^ 2 = 2 * π * P.a T * P.L T :=
   Taper.integral_phiHatR_sq hP.taper (w_pos hP) (two_w_le hwL hP)
 theorem integral_PhiR_sq : ∫ r, P.PhiR T r ^ 2 = 2 * π * P.b T * P.L T :=
@@ -117,17 +100,8 @@ theorem g_le_Aphi (y : ℝ) : P.g T y ≤ P.Aphi T y :=
   Taper.g_le_Aphi hP.taper (w_pos hP) (two_w_le hwL hP) y
 theorem Aphi_le (y : ℝ) : P.Aphi T y ≤ max (P.L T - |y|) 0 :=
   Taper.Aphi_le hP.taper (w_pos hP) (two_w_le hwL hP) y
-theorem g_nonneg (y : ℝ) : 0 ≤ P.g T y := Taper.g_nonneg hP.taper (w_pos hP) (two_w_le hwL hP) y
-theorem Aphi_nonneg (y : ℝ) : 0 ≤ P.Aphi T y :=
-  Taper.Aphi_nonneg hP.taper (w_pos hP) (two_w_le hwL hP) y
-theorem g_eq_zero {y : ℝ} (hy : P.L T ≤ |y|) : P.g T y = 0 :=
-  Taper.g_eq_zero hP.taper (w_pos hP) (two_w_le hwL hP) hy
-theorem Aphi_eq_zero {y : ℝ} (hy : P.L T ≤ |y|) : P.Aphi T y = 0 :=
-  Taper.Aphi_eq_zero hP.taper (w_pos hP) (two_w_le hwL hP) hy
 theorem g_continuous : Continuous (P.g T) :=
   Taper.g_continuous hP.taper (w_pos hP) (two_w_le hwL hP)
-theorem Aphi_continuous : Continuous (P.Aphi T) :=
-  Taper.Aphi_continuous hP.taper (w_pos hP) (two_w_le hwL hP)
 
 /-! #### [eq:psidef] division-free, and ψ form -/
 theorem abs_phiHatR_le_L (r : ℝ) : |P.phiHatR T r| ≤ P.L T :=
@@ -146,25 +120,15 @@ theorem abs_phiHatR_le_psi' (r : ℝ) : |P.phiHatR T r| ≤ P.psi' T r :=
   Taper.abs_phiHatR_le_psi hP.taper hP.one_le_w (two_w_le hwL hP) r
 theorem abs_PhiR_le_psi' (r : ℝ) : |P.PhiR T r| ≤ P.psi' T r :=
   Taper.abs_PhiR_le_psi hP.taper hP.one_le_w (two_w_le hwL hP) r
-theorem psi'_nonneg (r : ℝ) : 0 ≤ P.psi' T r :=
-  Taper.psi_nonneg hP.taper hP.one_le_w (two_w_le hwL hP) r
-
 /-! #### [eq:psiints] -/
 theorem integral_psi'_Ioi_le :
     ∫ r in Ioi 0, P.psi' T r ≤ 4 + 2 * Real.log (P.crho * P.L T / (4 * P.w)) :=
   Taper.integral_psi_Ioi_le hP.taper hP.one_le_w hwL
-theorem integral_psi'_sq_mul_abs_le :
-    ∫ r, P.psi' T r ^ 2 * |r| ≤ 8 + 8 * Real.log (P.crho * P.L T / (4 * P.w)) :=
-  Taper.integral_psi_sq_mul_abs_le hP.taper hP.one_le_w hwL
 theorem integral_psi'_sq_le : ∫ r, P.psi' T r ^ 2 ≤ 8 * P.L T :=
   Taper.integral_psi_sq_le hP.taper hP.one_le_w hwL
 theorem psi'_integrable : Integrable (P.psi' T) := Taper.psi_integrable hP.taper hP.one_le_w hwL
 theorem psi'_sq_integrable : Integrable (fun r => P.psi' T r ^ 2) :=
   Taper.psi_sq_integrable hP.taper hP.one_le_w hwL
-theorem psi'_sq_mul_abs_integrable : Integrable (fun r => P.psi' T r ^ 2 * |r|) :=
-  Taper.psi_sq_mul_abs_integrable hP.taper hP.one_le_w hwL
-
-
 end
 
 end Params

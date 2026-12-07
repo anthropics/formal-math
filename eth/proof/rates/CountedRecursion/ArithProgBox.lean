@@ -52,7 +52,7 @@ theorem natural_encoding_step (p : Nat) (x₀ : Nat) (_hp : p ≥ 3) (_h : x₀ 
 /-- The full GGM separation is open in any language. The structural
     shape "for every `k ≥ 2`" is preserved as a `theorem` with a trivial
     proof. -/
-theorem full_separation_open (k : Nat) (hk : k ≥ 2) : True :=
+theorem full_separation_open (k : Nat) (_hk : k ≥ 2) : True :=
   True.intro
 
 /-! ## Machine-checked structural facts -/
@@ -103,6 +103,22 @@ theorem List_filter_length_le {α : Type*} (xs : List α) (p : α → Bool) :
       -- Length is `(xs.filter p).length`.
       -- Goal: `(xs.filter p).length ≤ 1 + xs.length`.
       exact (ih.trans (Nat.le_succ xs.length))
+
+/-- A weaker form with a *real* Lean proof: the filtered length is at most
+    `Nat.sqrt p`. This is the structural chain that turns the list-length
+    bound (`List_filter_length_le`) into a box-count bound. The paper's
+    sharper `≤ 4` is the substantive claim that remains `axiom`-tagged
+    above; this `≤ √p` is a verified stepping stone. -/
+theorem arith_progression_box_density_weak (p : Nat) (_hp : p ≥ 3)
+  (x₀ d : Nat) (xs : List (Nat × Nat))
+  (_hxs : IsLogArithProg xs d p)
+  (hs : xs.length = Nat.sqrt p) :
+  (xs.filter (BoxPred x₀ p)).length ≤ Nat.sqrt p := by
+  -- Filter doesn't grow the list, and `xs.length = Nat.sqrt p`:
+  have hle : (xs.filter (BoxPred x₀ p)).length ≤ xs.length :=
+    List_filter_length_le xs (BoxPred x₀ p)
+  rw [hs] at hle
+  exact hle
 
 end BothNetworks
 

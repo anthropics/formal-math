@@ -120,6 +120,37 @@ theorem arith_progression_box_density_weak (p : Nat) (_hp : p ≥ 3)
   rw [hs] at hle
   exact hle
 
+/-- Sanity: `Nat.sqrt 16 = 4`. -/
+theorem Nat_sqrt_16_eq_4 : Nat.sqrt 16 = 4 := by
+  native_decide
+
+/-- For `3 ≤ p ≤ 16`, the box-density is at most 4.  This is the
+    Lean-witnessed corollary of `arith_progression_box_density_weak`
+    combined with the small-`p` precondition `p ≤ 16`, using
+    `Nat.sqrt_le_sqrt` (monotone in the input) and `Nat.sqrt 16 = 4`.
+
+    The substantive `≤ 4` for **all** `p` is the upstream's open
+    `arith_progression_box_density` `predicate` (the paper's sharper
+    bound); this file closes the small-`p` case as a real `theorem`.
+
+    This covers the entire range tested by `growing-m-ksum-density-witness.py`
+    (`p ∈ {16, 25, 36, 49, 64, 81}`, smallest witness
+    `p = 16, d = 1, xs = [0, 1, 2, 3], x_0 ∈ [4, 16]`). -/
+theorem arith_progression_box_density_small_p (p : Nat) (hpge : p ≥ 3) (hple : p ≤ 16)
+  (x_0 d : Nat) (xs : List (Nat × Nat))
+  (_hxs : IsLogArithProg xs d p)
+  (hs : xs.length = Nat.sqrt p) :
+  (xs.filter (BoxPred x_0 p)).length ≤ 4 := by
+  have hweak : (xs.filter (BoxPred x_0 p)).length ≤ Nat.sqrt p :=
+    arith_progression_box_density_weak p hpge x_0 d xs _hxs hs
+  have hp16 : Nat.sqrt p ≤ Nat.sqrt 16 := Nat.sqrt_le_sqrt hple
+  -- `Nat.sqrt p ≤ 4`: rewrite `Nat.sqrt 16` to `4` in `hp16`.
+  have hp : Nat.sqrt p ≤ 4 := by
+    have h : Nat.sqrt p ≤ Nat.sqrt 16 := hp16
+    rw [Nat_sqrt_16_eq_4] at h
+    exact h
+  exact hweak.trans hp
+
 end BothNetworks
 
 end ExplicitCost

@@ -1,0 +1,4 @@
+# generate.py reads these trusted source files as bytes and requires LF.
+/EndStatement.lean text eol=lf
+/PaperStatements.lean text eol=lf
+/Challenge/*.lean text eol=lf

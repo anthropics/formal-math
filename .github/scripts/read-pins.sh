@@ -5,6 +5,9 @@ pins="$(dirname "${BASH_SOURCE[0]}")/../pins/$(basename "$PWD").env"
 if [ -f "$pins" ]; then
   echo "project pins: $pins"
   while IFS='=' read -r key value || [ -n "$key" ]; do
+    # A Windows checkout or editor can leave a carriage return at the end.
+    key=${key%$'\r'}
+    value=${value%$'\r'}
     case "$key" in
       '' | '#'*) continue ;;
       COMPARATOR_COMMIT | NANODA_COMMIT | LANDRUN_COMMIT) pattern='^[0-9a-f]{40}$' ;;

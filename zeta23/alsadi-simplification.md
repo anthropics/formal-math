@@ -2,18 +2,30 @@
 
 ## Summary
 
-We measure all `.lean` files in `zeta23/` (excluding `.lake/` and `docbuild/`).
-We report two numbers for each snapshot:
+We measure all `.lean` files in `zeta23/` (excluding `.lake/` and `docbuild/`) between baseline `db8472e` (`main`) and current `HEAD` (`zeta23-simplify`).
 
-- **Total lines**: every line in every `.lean` file.
-- **Code LOC**: source lines only, with blank lines and comments (`--` and `/- ... -/`) removed.
+**Verdict: The `zeta23` reduction is genuine proof simplification, not horizontal line packing.** Line-length-independent proof size dropped by **47.27% in Lean tokens** (`−641,846`) and **45.68% in non-whitespace code characters** (`−1,409,823`). Proof bindings (`have`/`let`/`obtain`/etc.) dropped by **65.75%** (`−15,031`), declarations dropped by **24.44%** (`−1,318`), scaffolding tokens dropped by **21.63%**, semicolons **decreased** by **19.35%**, and max line length **shrank** from `850` to `197` chars (`0` lines over `300` chars).
 
-| Snapshot | Files | Total lines | Code LOC | Total lines saved | Code LOC saved |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Baseline (`main`) | 326 | 103,032 | 80,949 | — | — |
-| Current | 277 | 52,265 | 36,414 | **50,767 (49.3%)** | **44,535 (55.0%)** |
+| Group | Metric | Baseline (`db8472e`) | Current (`HEAD`) | Change |
+| --- | --- | ---: | ---: | ---: |
+| **Primary (Real Proof Size)** | **Lean tokens (no comments)** | 1,357,871 | 716,025 | **−641,846 (−47.27%)** |
+| **Primary (Real Proof Size)** | **Non-whitespace code chars** | 3,086,585 | 1,676,762 | **−1,409,823 (−45.68%)** |
+| **Primary (Real Proof Size)** | Declarations (`lemma`/`def`/etc.) | 5,393 | 4,075 | **−1,318 (−24.44%)** |
+| **Primary (Real Proof Size)** | Proof bindings (`have`/`let`/`obtain`/etc.) | 22,861 | 7,830 | **−15,031 (−65.75%)** |
+| **Structure & Scaffolding** | `.lean` files | 326 | 277 | −49 (−15.03%) |
+| **Structure & Scaffolding** | `import` lines | 1,133 | 798 | −335 (−29.57%) |
+| **Structure & Scaffolding** | Scaffolding lines (`import`/`open`/`variable`/`section`/`end`) | 3,903 | 3,053 | −850 (−21.78%) |
+| **Structure & Scaffolding** | Scaffolding tokens | 18,772 | 14,712 | −4,060 (−21.63%) |
+| **Line Counts** | Source LoC (no blanks, no comments) | 80,949 | 36,414 | **−44,535 (−55.02%)** |
+| **Line Counts** | Raw lines (all lines) | 103,032 | 52,265 | **−50,767 (−49.27%)** |
+| **Anti-Packing Guardrails** | Semicolons (`;`) | 4,750 | 3,831 | **−919 (−19.35%)** |
+| **Anti-Packing Guardrails** | Mean line length | 47.4 chars | 56.9 chars | +20.07% |
+| **Anti-Packing Guardrails** | 90th / 99th percentile line length | 83 / 102 chars | 92 / 116 chars | +9 / +14 chars |
+| **Anti-Packing Guardrails** | Max line length | 850 chars | 197 chars | **−653 (−76.82%)** |
+| **Anti-Packing Guardrails** | Lines > 120 chars | 100 | 247 | +147 (0.68% of lines) |
+| **Anti-Packing Guardrails** | Lines > 300 chars | 2 | 0 | **−2 (−100.00%)** |
 
-From baseline to current, we removed **44,535 Code LOC (55.0%)** and **50,767 total lines (49.3%)**, while eliminating all 14 `set_option maxHeartbeats` overrides (`0` remaining) and all 26 structural record overlaps (`<struct-overlaps pairs="0">`).
+From baseline to current, we removed **641,846 Lean tokens (47.27%)**, **1,409,823 non-whitespace code chars (45.68%)**, **44,535 Code LOC (55.02%)**, and **50,767 total lines (49.27%)**, while eliminating all 14 `set_option maxHeartbeats` overrides (`0` remaining) and all 26 structural record overlaps (`<struct-overlaps pairs="0">`).
 
 All three headline theorem groups stay complete, with no new `sorry` and no new axioms (`[propext, Classical.choice, Quot.sound]`, plus `[propext]` / axiom-free on the `LawN256` kernel checks):
 

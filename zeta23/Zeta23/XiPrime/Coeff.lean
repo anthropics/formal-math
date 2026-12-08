@@ -19,11 +19,9 @@ from
   Also here: Coeff/LSeries (L(C_J,s) = B/(Λ⋆−A), for the explicit-formula modules).
 -/
 import Zeta23.XiPrime.Statement
-import Zeta23.XiPrime.Coeff.Upper
 import Zeta23.XiPrime.Coeff.H3
 import Zeta23.XiPrime.Coeff.LSeries
 import Zeta23.XiPrime.Coeff.LT
-import Zeta23.XiPrime.Certificate.D1
 
 open scoped BigOperators ArithmeticFunction
 open Complex
@@ -33,25 +31,12 @@ noncomputable section
 namespace Zeta23
 namespace XiPrime
 
-/-- ‖(l/2 : ℂ)‖ ≥ l/2. -/
-lemma norm_real_half_l_ge (T : ℝ) : l T / 2 ≤ ‖(((l T / 2 : ℝ)) : ℂ)‖ := by
-  rw [Complex.norm_real, Real.norm_eq_abs]; exact le_abs_self _
-
 /-- **[XF′ Lemma 7.1 + Remark 7.2] for the ξ′ family b_N = C(N; L_T).** -/
 theorem xiCoeffFamily_hyps : xiCoeffFamily.Hyps where
   c_one := fun _ => xiCoeff_one _
   H1 := coeff_H1 (fun T => LT T) (fun T _ => norm_LT_ge T)
   H2 := coeff_H2 (fun T => LT T) (fun T _ => norm_LT_ge T)
   H3 := coeff_H3 (fun T => LT T) (fun T => re_LT T) (fun T => abs_im_LT_le T)
-  D_cont := continuous_D1
-  D_nonneg := fun _ hs => D1_nonneg hs.1
-
-/-- **the same for the Z′ family b_N = C(N; l/2) (real parameter).** -/
-theorem wCoeffFamily_hyps : wCoeffFamily.Hyps where
-  c_one := fun _ => xiCoeff_one _
-  H1 := coeff_H1 (fun T => ((l T / 2 : ℝ) : ℂ)) (fun T _ => norm_real_half_l_ge T)
-  H2 := coeff_H2 (fun T => ((l T / 2 : ℝ) : ℂ)) (fun T _ => norm_real_half_l_ge T)
-  H3 := coeff_H3 (fun T => ((l T / 2 : ℝ) : ℂ)) (fun T => by simp) (fun T => by simp)
   D_cont := continuous_D1
   D_nonneg := fun _ hs => D1_nonneg hs.1
 

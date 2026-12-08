@@ -31,12 +31,7 @@ exactly the statement of its Challenge namesake and uses only the permitted axio
 -/
 import ChallengeDeps
 import Zeta23.Unconditional
-import Zeta23.FinalMult
-import Zeta23.ThmD.Final
-import Zeta23.ThmD.Mult
-import Zeta23.ThmE.Final
 import Zeta23.ThmE.Mult
-import Zeta23.ThmDE.Final
 import Zeta23.ThmDE.Mult
 
 noncomputable section

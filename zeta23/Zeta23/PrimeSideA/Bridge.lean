@@ -9,7 +9,6 @@ SPDX-License-Identifier: Apache-2.0
 -/
 import Zeta23.PrimeSideB.Concrete
 import Zeta23.Taper
-import Zeta23.Taper.Norms
 import Zeta23.Poisson
 import Zeta23.PiFacts
 
@@ -65,6 +64,7 @@ theorem localHyps_concrete {P : Params} (hP : P.Valid) {T : ℝ} (hwL : 8 * P.w 
   integral_phiHat_sq_mul_sq_le := Params.integral_phiHatR_sq_mul_sq_le hP hwL
   phiHat_sq_integral := Params.integral_phiHatR_sq hP hwL
   phiHat_sq_fourier := Params.integral_phiHatR_sq_mul_cos hP hwL
+  g_nonneg := fun y => le_trans (le_max_right _ _) (Params.g_ge hP hwL y)
   g_lower := Params.g_ge hP hwL
   g_le_Aphi := Params.g_le_Aphi hP hwL
   Aphi_le := Params.Aphi_le hP hwL
@@ -82,6 +82,11 @@ theorem localHyps_concrete {P : Params} (hP : P.Valid) {T : ℝ} (hwL : 8 * P.w 
   Phi_sq_integral := Params.integral_PhiR_sq hP hwL
   Phi_sq_fourier := Params.integral_PhiR_sq_mul_cos hP hwL
   poisson := Params.hasSum_phiHatR_mul hP hwL
+  b_ge_half := by
+    show 1 / 2 ≤ P.b T
+    have hL : 0 < P.L T := by linarith [hP.one_le_w]
+    have h1 : 2 * P.w / P.L T ≤ 1 / 4 := by rw [div_le_iff₀ hL]; linarith
+    linarith [Params.one_sub_le_b hP hwL]
   b_lower := Params.one_sub_le_b hP hwL
   b_le_a := Params.b_le_a hP hwL
   a_le_one := Params.a_le_one hP hwL

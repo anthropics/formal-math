@@ -39,7 +39,7 @@ def polyInt (c : List ℝ) (a b : ℝ) : ℝ :=
 theorem integral_polyEval (c : List ℝ) (a b : ℝ) :
     ∫ x in a..b, polyEval c x = polyInt c a b := by
   unfold polyEval polyInt
-  rw [intervalIntegral.integral_finset_sum]
+  rw [intervalIntegral.integral_finsetSum]
   · refine Finset.sum_congr rfl fun k _ => ?_
     rw [intervalIntegral.integral_const_mul, integral_pow]
   · intro k _
@@ -191,10 +191,6 @@ theorem continuous_vQuartic : Continuous vQuartic := by unfold vQuartic; fun_pro
 
 theorem vQuartic_nonneg_on {s : ℝ} (hs : s ∈ Icc (-(1:ℝ)/2) (1/2)) : 0 ≤ vQuartic s :=
   (vQuartic_pos ⟨by linarith [hs.1], hs.2⟩).le
-
-theorem continuous_vFlat : Continuous vFlat := continuous_const
-
-theorem vFlat_nonneg (s : ℝ) : 0 ≤ vFlat s := by simp [vFlat]
 
 theorem convQ_nonneg {r : ℝ} (hr : r ∈ Icc (0:ℝ) 1) : 0 ≤ convQ r := by
   -- (v⋆v)(r) is an integral of a product of positive functions over an interval of length 1 − r ≥ 0

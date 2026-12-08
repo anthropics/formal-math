@@ -96,107 +96,96 @@ theorem integral_psiA_shift (a : ℝ) :
     ∫ τ : ℝ, psiA cϱ p (τ - a) = ∫ r : ℝ, psiA cϱ p r :=
   integral_sub_right_eq_self (psiA cϱ p) a
 
-set_option maxHeartbeats 1000000 in
+private lemma integrableOn_psiA_mul_sqrt_Ioi (hF : LocalHypsCoreW cϱ p F)
+    (hmeas : AEStronglyMeasurable (fun r : ℝ => psiA cϱ p r * Real.sqrt |r|) volume) :
+    IntegrableOn (fun r : ℝ => psiA cϱ p r * Real.sqrt |r|) (Ioi 1) := by
+  have hw : 0 < p.w := by linarith [hF.one_le_w]
+  have hc : (0 : ℝ) ≤ cϱ := by linarith [hF.four_le_cϱ]
+  refine ((integrableOn_Ioi_rpow_of_lt (by norm_num : (-(3 / 2) : ℝ) < -1)
+    one_pos).const_mul (cϱ / p.w)).mono' hmeas.restrict ?_
+  filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
+  have hr0 : (0 : ℝ) < r := lt_trans one_pos hr
+  rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg (psiA_nonneg hF.L_pos.le hc hw r) (Real.sqrt_nonneg _))]
+  calc psiA cϱ p r * Real.sqrt |r| ≤ cϱ / (p.w * r ^ 2) * r ^ (1 / 2 : ℝ) := by
+        rw [abs_of_pos hr0, Real.sqrt_eq_rpow]
+        exact mul_le_mul_of_nonneg_right (psiA_le_div_sq hr0.ne') (Real.rpow_nonneg hr0.le _)
+    _ = (cϱ / p.w) * r ^ (-(3 / 2) : ℝ) := by
+        rw [show (-(3 / 2) : ℝ) = 1 / 2 - 2 by norm_num, Real.rpow_sub hr0, Real.rpow_two]
+        field_simp
+
+private lemma integrableOn_psiA_mul_sqrt_Icc (hF : LocalHypsCoreW cϱ p F)
+    (hmeas : AEStronglyMeasurable (fun r : ℝ => psiA cϱ p r * Real.sqrt |r|) volume) :
+    IntegrableOn (fun r : ℝ => psiA cϱ p r * Real.sqrt |r|) (Icc (-1) 1) := by
+  have hw : 0 < p.w := by linarith [hF.one_le_w]
+  have hc : (0 : ℝ) ≤ cϱ := by linarith [hF.four_le_cϱ]
+  have hconst : IntegrableOn (fun _ : ℝ => p.L) (Icc (-1 : ℝ) 1) :=
+    integrableOn_const (by rw [Real.volume_Icc]; exact ENNReal.ofReal_ne_top)
+  refine hconst.mono' hmeas.restrict ?_
+  filter_upwards [ae_restrict_mem measurableSet_Icc] with r hr
+  rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg (psiA_nonneg hF.L_pos.le hc hw r) (Real.sqrt_nonneg _))]
+  calc psiA cϱ p r * Real.sqrt |r| ≤ p.L * 1 := by
+        refine mul_le_mul (psiA_le_L r) ?_ (Real.sqrt_nonneg _) hF.L_pos.le
+        rw [show (1 : ℝ) = Real.sqrt 1 from Real.sqrt_one.symm]
+        exact Real.sqrt_le_sqrt (abs_le.mpr ⟨hr.1, hr.2⟩)
+    _ = p.L := mul_one _
+
 /-- ψ(r)·√|r| is integrable (L·√|r| near 0, (c/w)|r|^(−3/2) at infinity). -/
 theorem integrable_psiA_mul_sqrt (hF : LocalHypsCoreW cϱ p F) :
     Integrable (fun r : ℝ => psiA cϱ p r * Real.sqrt |r|) := by
-  have hL := hF.L_pos
-  have hw : 0 < p.w := by linarith [hF.one_le_w]
-  have hc : (0 : ℝ) ≤ cϱ := by linarith [hF.four_le_cϱ]
   have hmeas : AEStronglyMeasurable (fun r : ℝ => psiA cϱ p r * Real.sqrt |r|) volume :=
     (psiA_aestronglyMeasurable hF).mul
       (Real.continuous_sqrt.comp continuous_abs).aestronglyMeasurable
-  have hnn : ∀ r : ℝ, 0 ≤ psiA cϱ p r * Real.sqrt |r| :=
-    fun r => mul_nonneg (psiA_nonneg hL.le hc hw r) (Real.sqrt_nonneg _)
-  have heven : ∀ r : ℝ, psiA cϱ p (-r) * Real.sqrt |(-r)| = psiA cϱ p r * Real.sqrt |r| := by
-    intro r; rw [psiA_even, abs_neg]
-  have htail : ∀ r : ℝ, r ∈ Ioi (1 : ℝ) →
-      psiA cϱ p r * Real.sqrt |r| ≤ (cϱ / p.w) * r ^ (-(3 / 2) : ℝ) := by
-    intro r hr
-    have hr1 : (1 : ℝ) < r := hr
-    have hr0 : (0 : ℝ) < r := by linarith
-    have h1 : psiA cϱ p r ≤ cϱ / (p.w * r ^ 2) := psiA_le_div_sq (by linarith)
-    have h2 : Real.sqrt |r| = r ^ (1 / 2 : ℝ) := by
-      rw [abs_of_pos hr0, Real.sqrt_eq_rpow]
-    calc psiA cϱ p r * Real.sqrt |r| ≤ cϱ / (p.w * r ^ 2) * r ^ (1 / 2 : ℝ) := by
-          rw [h2]; gcongr
-      _ = (cϱ / p.w) * r ^ (-(3 / 2) : ℝ) := by
-          rw [show (-(3 / 2) : ℝ) = 1 / 2 - 2 by norm_num, Real.rpow_sub hr0, Real.rpow_two]
-          field_simp
-  have hIoi : IntegrableOn (fun r : ℝ => psiA cϱ p r * Real.sqrt |r|) (Ioi 1) := by
-    refine ((integrableOn_Ioi_rpow_of_lt (by norm_num : (-(3 / 2) : ℝ) < -1)
-      one_pos).const_mul (cϱ / p.w)).mono' hmeas.restrict ?_
-    filter_upwards [ae_restrict_mem measurableSet_Ioi] with r hr
-    rw [Real.norm_eq_abs, abs_of_nonneg (hnn r)]
-    exact htail r hr
+  have hIoi := integrableOn_psiA_mul_sqrt_Ioi hF hmeas
   have hIio : IntegrableOn (fun r : ℝ => psiA cϱ p r * Real.sqrt |r|) (Iio (-1)) := by
     have hIoi' : IntegrableOn (fun r : ℝ => psiA cϱ p r * Real.sqrt |r|) (Ioi (-(-1) : ℝ)) := by
       rw [neg_neg]; exact hIoi
-    have h := hIoi'.comp_neg_Iio
-    exact h.congr_fun (fun r _ => heven r) measurableSet_Iio
-  have hIcc : IntegrableOn (fun r : ℝ => psiA cϱ p r * Real.sqrt |r|) (Icc (-1) 1) := by
-    have hconst : IntegrableOn (fun _ : ℝ => p.L) (Icc (-1 : ℝ) 1) :=
-      integrableOn_const (by rw [Real.volume_Icc]; exact ENNReal.ofReal_ne_top)
-    refine hconst.mono' hmeas.restrict ?_
-    filter_upwards [ae_restrict_mem measurableSet_Icc] with r hr
-    rw [Real.norm_eq_abs, abs_of_nonneg (hnn r)]
-    calc psiA cϱ p r * Real.sqrt |r| ≤ p.L * 1 := by
-          refine mul_le_mul (psiA_le_L r) ?_ (Real.sqrt_nonneg _) hL.le
-          rw [show (1 : ℝ) = Real.sqrt 1 from Real.sqrt_one.symm]
-          exact Real.sqrt_le_sqrt (abs_le.mpr ⟨hr.1, hr.2⟩)
-      _ = p.L := mul_one _
+    exact hIoi'.comp_neg_Iio.congr_fun (fun r _ => by simp only [Function.comp_apply, psiA_even, abs_neg]) measurableSet_Iio
+  have hIcc := integrableOn_psiA_mul_sqrt_Icc hF hmeas
   have hall : IntegrableOn (fun r : ℝ => psiA cϱ p r * Real.sqrt |r|) univ := by
-    rw [show (univ : Set ℝ) = Iio (-1) ∪ (Icc (-1) 1 ∪ Ioi 1) from ?_]
-    · exact hIio.union (hIcc.union hIoi)
-    · rw [Set.Icc_union_Ioi_eq_Ici (by norm_num : (-1 : ℝ) ≤ 1), Set.Iio_union_Ici]
+    rw [show (univ : Set ℝ) = Iio (-1) ∪ (Icc (-1) 1 ∪ Ioi 1) from by
+      rw [Set.Icc_union_Ioi_eq_Ici (by norm_num : (-1 : ℝ) ≤ 1), Set.Iio_union_Ici]]
+    exact hIio.union (hIcc.union hIoi)
   rwa [integrableOn_univ] at hall
 
-/-- ψ(· − a)·|ν| is integrable, for a ∈ [T, 2T]. -/
-theorem integrable_psiA_shift_mul_nu (hνc : Continuous ν) (hF : LocalHypsCoreW cϱ p F)
-    (hν : NuBound p B ν) (hB1 : 1 ≤ B) (hT : 1 ≤ p.T) {a : ℝ} (ha : a ∈ Icc p.T (2 * p.T)) :
-    Integrable (fun τ : ℝ => psiA cϱ p (τ - a) * |ν τ|) := by
-  have hT0 : 0 < p.T := by linarith
-  have hL := hF.L_pos
-  have hw : 0 < p.w := by linarith [hF.one_le_w]
-  have hc : (0 : ℝ) ≤ cϱ := by linarith [hF.four_le_cϱ]
-  have hB0 : 0 ≤ B := by linarith
-  have hmeas : AEStronglyMeasurable (fun τ : ℝ => psiA cϱ p (τ - a) * |ν τ|) volume :=
-    (psiA_shift_integrable hF a).aestronglyMeasurable.mul
-      (hνc.abs.aestronglyMeasurable)
-  have hdom : Integrable (fun τ : ℝ =>
-      psiA cϱ p (τ - a) * (B + 2) + psiA cϱ p (τ - a) * Real.sqrt |τ - a| / Real.sqrt p.T) := by
-    refine ((psiA_shift_integrable hF a).mul_const _).add ?_
-    have := ((integrable_psiA_mul_sqrt hF).comp_sub_right a).div_const (Real.sqrt p.T)
-    exact this
-  refine hdom.mono' hmeas ?_
-  filter_upwards with τ
-  rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg (psiA_nonneg hL.le hc hw _) (abs_nonneg _))]
-  have hν1 : |ν τ| ≤ B + 2 * Real.sqrt (|τ| / (4 * p.T)) :=
-    abs_nuX_le_B_add_sqrt hν hT0 τ
+/-- Pointwise majorant for `ψ(τ − a)·|ν(τ)|` when `a ∈ [T, 2T]`. -/
+theorem psiA_shift_mul_nu_le (hF : LocalHypsCoreW cϱ p F) (hν : NuBound p B ν)
+    (hT : 0 < p.T) {a : ℝ} (ha : a ∈ Icc p.T (2 * p.T)) (τ : ℝ) :
+    psiA cϱ p (τ - a) * |ν τ|
+      ≤ psiA cϱ p (τ - a) * (B + 2) + psiA cϱ p (τ - a) * Real.sqrt |τ - a| / Real.sqrt p.T := by
+  have hν1 : |ν τ| ≤ B + 2 * Real.sqrt (|τ| / (4 * p.T)) := abs_nuX_le_B_add_sqrt hν hT τ
   have hsh : Real.sqrt (|τ| / (4 * p.T)) ≤ 1 + Real.sqrt (|τ - a| / (4 * p.T)) := by
-    have := sqrt_shift_le (a := a) (r := τ - a) (T' := p.T) hT0 (by
-      rw [abs_of_nonneg (by linarith [ha.1] : (0:ℝ) ≤ a)]
-      linarith [ha.2])
+    have := sqrt_shift_le (a := a) (r := τ - a) (T' := p.T) hT (by
+      rw [abs_of_nonneg (by linarith [ha.1] : (0 : ℝ) ≤ a)]; linarith [ha.2])
     simpa using this
   have hsq : Real.sqrt (|τ - a| / (4 * p.T)) = Real.sqrt |τ - a| / (2 * Real.sqrt p.T) := by
     rw [Real.sqrt_div (abs_nonneg _), show (4 : ℝ) * p.T = 2 ^ 2 * p.T by norm_num,
-      Real.sqrt_mul (by positivity), Real.sqrt_sq (by norm_num : (0:ℝ) ≤ 2)]
+      Real.sqrt_mul (by positivity), Real.sqrt_sq (by norm_num : (0 : ℝ) ≤ 2)]
+  have hs0 : 0 < Real.sqrt p.T := Real.sqrt_pos.mpr hT
+  have h2 : 2 * Real.sqrt (|τ - a| / (4 * p.T)) = Real.sqrt |τ - a| / Real.sqrt p.T := by
+    rw [hsq]; field_simp
   have hbound : |ν τ| ≤ (B + 2) + Real.sqrt |τ - a| / Real.sqrt p.T := by
-    have h2 : 2 * Real.sqrt (|τ - a| / (4 * p.T)) ≤ Real.sqrt |τ - a| / Real.sqrt p.T := by
-      rw [hsq]
-      have hs0 : 0 < Real.sqrt p.T := Real.sqrt_pos.mpr hT0
-      refine le_of_eq ?_
-      field_simp
     calc |ν τ| ≤ B + 2 * Real.sqrt (|τ| / (4 * p.T)) := hν1
       _ ≤ B + 2 * (1 + Real.sqrt (|τ - a| / (4 * p.T))) := by gcongr
       _ = (B + 2) + 2 * Real.sqrt (|τ - a| / (4 * p.T)) := by ring
-      _ ≤ (B + 2) + Real.sqrt |τ - a| / Real.sqrt p.T := by linarith [h2]
+      _ = (B + 2) + Real.sqrt |τ - a| / Real.sqrt p.T := by rw [h2]
   calc psiA cϱ p (τ - a) * |ν τ|
-      ≤ psiA cϱ p (τ - a) * ((B + 2) + Real.sqrt |τ - a| / Real.sqrt p.T) := by
-        gcongr
-        exact psiA_nonneg hL.le hc hw _
-    _ = psiA cϱ p (τ - a) * (B + 2) + psiA cϱ p (τ - a) * Real.sqrt |τ - a| / Real.sqrt p.T := by
-        ring
+      ≤ psiA cϱ p (τ - a) * ((B + 2) + Real.sqrt |τ - a| / Real.sqrt p.T) :=
+        mul_le_mul_of_nonneg_left hbound (psiA_nonneg_of hF _)
+    _ = _ := by ring
+
+/-- ψ(· − a)·|ν| is integrable, for a ∈ [T, 2T]. -/
+theorem integrable_psiA_shift_mul_nu (hνc : Continuous ν) (hF : LocalHypsCoreW cϱ p F)
+    (hν : NuBound p B ν) (_hB1 : 1 ≤ B) (hT : 1 ≤ p.T) {a : ℝ} (ha : a ∈ Icc p.T (2 * p.T)) :
+    Integrable (fun τ : ℝ => psiA cϱ p (τ - a) * |ν τ|) := by
+  have hmeas : AEStronglyMeasurable (fun τ : ℝ => psiA cϱ p (τ - a) * |ν τ|) volume :=
+    (psiA_shift_integrable hF a).aestronglyMeasurable.mul hνc.abs.aestronglyMeasurable
+  have hdom : Integrable (fun τ : ℝ =>
+      psiA cϱ p (τ - a) * (B + 2) + psiA cϱ p (τ - a) * Real.sqrt |τ - a| / Real.sqrt p.T) :=
+    ((psiA_shift_integrable hF a).mul_const _).add
+      (((integrable_psiA_mul_sqrt hF).comp_sub_right a).div_const (Real.sqrt p.T))
+  refine hdom.mono' hmeas (Filter.Eventually.of_forall fun τ => ?_)
+  rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg (psiA_nonneg_of hF _) (abs_nonneg _))]
+  exact psiA_shift_mul_nu_le hF hν (by linarith) ha τ
 
 end Weighted
 

@@ -19,7 +19,6 @@ coeffMoments_atV consumes.
 -/
 import Zeta23.XiPrime.Window
 import Zeta23.XiPrime.QuarticWindow.Moments
-import Zeta23.XiPrime.QuarticWindow.Params
 
 open Set Filter Topology
 
@@ -48,12 +47,6 @@ theorem tendsto_cRatio_quartic_of {P : Params} (hP : P.Valid) {D : ℝ → ℝ}
   refine tendsto_cRatio_cWin hP.lam_pos (ThmD.tendsto_lam1 hP.lam_pos) haT hbT hJ ?_
   exact cWin_denom_pos (by rw [integral_vQuartic_sq]; norm_num)
     (jWin_nonneg hD0 (fun _ hs => vQuartic_nonneg_on hs) hP.lam_pos.le hP.lam_le_one) hP.lam_pos.le
-
-/-- positivity of the limit constant (Endgame/CoeffMoments' hc0) for any D ≥ 0 on [0,1]. -/
-theorem cWin_vQuartic_pos {D : ℝ → ℝ} (hD0 : ∀ x ∈ Icc (0:ℝ) 1, 0 ≤ D x) {lam : ℝ} (h0 : 0 < lam)
-    (h1 : lam ≤ 1) : 0 < cWin D lam vQuartic :=
-  cWin_pos (by rw [integral_vQuartic]; norm_num) (by rw [integral_vQuartic_sq]; norm_num)
-    (jWin_nonneg hD0 (fun _ hs => vQuartic_nonneg_on hs) h0.le h1) h0
 
 /-! ## instantiation with the window-moment estimates (see Zeta23/XiPrime/QuarticWindow/{Moments,Params}.lean) -/
 

@@ -9,17 +9,12 @@ Instantiates the abstract §6 assembly (Zeta23.Assembly, over an arbitrary ZeroC
 nontrivial zeros of Mathlib's riemannZeta (Zeta23.zetaZeros), and performs the λ → 1⁻ and
 dyadic-summation wrappers. See Zeta23/Statement.lean for the definitions being talked about.
 -/
-import Zeta23.Statement.Seam
-import Zeta23.Assembly
-import Zeta23.Hypotheses.GzGp
+import Zeta23.Assembly.Certificate
 import Zeta23.Statement.SeamClosed
 import Zeta23.Defs.Profile
-import Zeta23.Taper.Params
-import Zeta23.Tail
 import Zeta23.Tail.Package
 import Zeta23.ZeroSide
 import Zeta23.Poisson
-import Zeta23.PrimeSideTemp
 import Zeta23.ExplicitFormula.Bridge
 import Zeta23.Chebyshev
 
@@ -35,32 +30,16 @@ variable (hs : ZetaSeam)
 /-- N(0,T) → ∞ for ζ's zeros, from H-RvM (via N(0,T) ≥ N(T/2,T)). -/
 lemma tendsto_Ncount_zero_atTop (hR : RiemannVonMangoldt (zetaZeros hs)) :
     Tendsto (fun T => (Ncount 0 T : ℝ)) atTop atTop := by
-  have h1 : Tendsto (fun T : ℝ => ((zetaZeros hs).N (T / 2) (2 * (T / 2)) : ℝ)) atTop atTop :=
-    (Assembly.tendsto_N_atTop (zetaZeros hs) hR).comp (tendsto_id.atTop_div_const two_pos)
-  refine tendsto_atTop_mono' _ ?_ h1
-  filter_upwards [eventually_ge_atTop 0] with T hT
-  have hsplit := Assembly.N_add (zetaZeros hs) (a := 0) (b := T / 2) (c := T) (by linarith)
-    (by linarith)
-  have : 2 * (T / 2) = T := by ring
-  rw [this]
-  simp only [zetaZeros_N] at hsplit ⊢
-  exact_mod_cast hsplit ▸ Nat.le_add_left _ _
+  simpa only [zetaZeros_N] using Assembly.tendsto_N_zero_atTop (zetaZeros hs) hR
 
 /-- Generic dyadic wrapper at the ζ level: a dyadic ε-form for an interval-additive count f
 against N gives the cumulative ε-form. -/
 lemma cumulative_of_dyadic (hR : RiemannVonMangoldt (zetaZeros hs)) {c : ℝ} {f : ℝ → ℝ → ℕ}
     (hf_add : ∀ a b d : ℝ, a ≤ b → b ≤ d → f a d = f a b + f b d)
-    (h : ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (c - ε) * (Ncount T (2 * T) : ℝ) ≤ f T (2 * T)) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (c - ε) * (Ncount 0 T : ℝ) ≤ f 0 T := by
-  refine Assembly.dyadic (f := fun a b => (f a b : ℝ)) (g := fun a b => (Ncount a b : ℝ))
-    (c := c) ?_ ?_ (fun _ _ => Nat.cast_nonneg _) (fun _ _ => Nat.cast_nonneg _)
-    (tendsto_Ncount_zero_atTop hs hR) h
-  · intro a b d hab hbd
-    exact_mod_cast hf_add a b d hab hbd
-  · intro a b d hab hbd
-    have := Assembly.N_add (zetaZeros hs) hab hbd
-    simp only [zetaZeros_N] at this
-    exact_mod_cast this
+    (h : DyadicLowerBound (c) (fun T => f T (2 * T)) (fun T => Ncount T (2 * T))) :
+    DyadicLowerBound (c) (fun T => f 0 T) (fun T => Ncount 0 T) := by
+  simpa only [zetaZeros_N] using
+    Assembly.cumulative_of_dyadic_zeroConfig (zetaZeros hs) hR hf_add (by simpa only [zetaZeros_N] using h)
 
 lemma N0star_add' (hs : ZetaSeam) {a b d : ℝ} (hab : a ≤ b) (hbd : b ≤ d) :
     N0star a d = N0star a b + N0star b d := by
@@ -77,45 +56,16 @@ lemma Ndist_add' (hs : ZetaSeam) {a b d : ℝ} (hab : a ≤ b) (hbd : b ≤ d) :
 /-- λ → 1⁻ wrapper for Theorem A at the ζ level. -/
 theorem thmA_of_lam
     (h : ∀ lam : ℝ, 1 / 2 ≤ lam → lam < 1 →
-      ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (Hfun lam - ε) * (Ncount T (2 * T) : ℝ) ≤ N0star T (2 * T)) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (2 / 3 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0star T (2 * T) :=
+      DyadicLowerBound (Hfun lam) (fun T => N0star T (2 * T)) (fun T => Ncount T (2 * T))) :
+    DyadicLowerBound (2 / 3) (fun T => N0star T (2 * T)) (fun T => Ncount T (2 * T)) :=
   Assembly.eps_form_twoThirds (N := fun T => (Ncount T (2 * T) : ℝ))
     (lower := fun T => (N0star T (2 * T) : ℝ)) (fun _ => Nat.cast_nonneg _) h
 
-/-- λ → 1⁻ wrapper for Theorem B at the ζ level. -/
-theorem thmB_of_lam
-    (h : ∀ lam : ℝ, 1 / 2 ≤ lam → lam < 1 →
-      ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀,
-        (2 * Ffun lam - 1 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0simple T (2 * T)) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (1 / 2 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0simple T (2 * T) :=
-  Assembly.eps_form_half (N := fun T => (Ncount T (2 * T) : ℝ))
-    (lower := fun T => (N0simple T (2 * T) : ℝ)) (fun _ => Nat.cast_nonneg _) h
-
-/-- λ → 1⁻ wrapper for Theorem C at the ζ level. -/
-theorem thmC_of_lam
-    (h : ∀ lam : ℝ, 1 / 2 ≤ lam → lam < 1 →
-      ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (Ffun lam - ε) * (Ncount T (2 * T) : ℝ) ≤ Ndist T (2 * T)) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (3 / 4 - ε) * (Ncount T (2 * T) : ℝ) ≤ Ndist T (2 * T) :=
-  Assembly.eps_form_threeQuarters (N := fun T => (Ncount T (2 * T) : ℝ))
-    (lower := fun T => (Ndist T (2 * T) : ℝ)) (fun _ => Nat.cast_nonneg _) h
-
 /-- dyadic wrapper, Theorem A. -/
 theorem thmA_cumulative_of_dyadic (hR : RiemannVonMangoldt (zetaZeros hs))
-    (h : ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (2 / 3 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0star T (2 * T)) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (2 / 3 - ε) * (Ncount 0 T : ℝ) ≤ N0star 0 T :=
+    (h : DyadicLowerBound (2 / 3) (fun T => N0star T (2 * T)) (fun T => Ncount T (2 * T))) :
+    DyadicLowerBound (2 / 3) (fun T => N0star 0 T) (fun T => Ncount 0 T) :=
   cumulative_of_dyadic hs hR (fun _ _ _ => N0star_add' hs) h
-
-/-- dyadic wrapper, Theorem B. -/
-theorem thmB_cumulative_of_dyadic (hR : RiemannVonMangoldt (zetaZeros hs))
-    (h : ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (1 / 2 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0simple T (2 * T)) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (1 / 2 - ε) * (Ncount 0 T : ℝ) ≤ N0simple 0 T :=
-  cumulative_of_dyadic hs hR (fun _ _ _ => N0simple_add' hs) h
-
-/-- dyadic wrapper, Theorem C. -/
-theorem thmC_cumulative_of_dyadic (hR : RiemannVonMangoldt (zetaZeros hs))
-    (h : ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (3 / 4 - ε) * (Ncount T (2 * T) : ℝ) ≤ Ndist T (2 * T)) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (3 / 4 - ε) * (Ncount 0 T : ℝ) ≤ Ndist 0 T :=
-  cumulative_of_dyadic hs hR (fun _ _ _ => Ndist_add' hs) h
 
 end wrappers
 
@@ -174,7 +124,7 @@ lemma eventually_blockInputs (Z : ZeroConfig) (P : Params) (hP : P.Valid) :
 theorem thmA_lam_of_traces (H : PaperInputs zetaZeroConfig) {ϱ : ℝ → ℝ} (hϱ : TaperProfile ϱ)
     {lam : ℝ} (h0 : 0 < lam) (h1 : lam < 1)
     (hTr : ThmTracesHyp (paramsOf ϱ lam) zetaZeroConfig) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (Hfun lam - ε) * (Ncount T (2 * T) : ℝ) ≤ N0star T (2 * T) := by
+    DyadicLowerBound (Hfun lam) (fun T => N0star T (2 * T)) (fun T => Ncount T (2 * T)) := by
   have hP := paramsOf_valid hϱ h0 h1.le
   obtain ⟨hGzGp, ha, hNII, hcalE⟩ := eventually_side_conditions zetaZeroConfig H _ hP
   obtain ⟨θ₀, hTail, hθ₀⟩ := Tail.eventually_tailPackage zetaZeroConfig H _ hP
@@ -185,7 +135,7 @@ theorem thmA_lam_of_traces (H : PaperInputs zetaZeroConfig) {ϱ : ℝ → ℝ} (
 /-- **Theorem A (2/3, dyadic ε-form) modulo the thm:traces hypothesis.** -/
 theorem thmA_of_traces (H : PaperInputs zetaZeroConfig) {ϱ : ℝ → ℝ} (hϱ : TaperProfile ϱ)
     (hTr : ∀ lam : ℝ, 1 / 2 ≤ lam → lam < 1 → ThmTracesHyp (paramsOf ϱ lam) zetaZeroConfig) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (2 / 3 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0star T (2 * T) := by
+    DyadicLowerBound (2 / 3) (fun T => N0star T (2 * T)) (fun T => Ncount T (2 * T)) := by
   refine thmA_of_lam fun lam hl1 hl2 => ?_
   exact thmA_lam_of_traces H hϱ (by linarith) hl2 (hTr lam hl1 hl2)
 
@@ -193,67 +143,10 @@ theorem thmA_of_traces (H : PaperInputs zetaZeroConfig) {ϱ : ℝ → ℝ} (hϱ 
 theorem thmA_cumulative_of_traces (H : PaperInputs zetaZeroConfig) {ϱ : ℝ → ℝ}
     (hϱ : TaperProfile ϱ)
     (hTr : ∀ lam : ℝ, 1 / 2 ≤ lam → lam < 1 → ThmTracesHyp (paramsOf ϱ lam) zetaZeroConfig) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (2 / 3 - ε) * (Ncount 0 T : ℝ) ≤ N0star 0 T :=
+    DyadicLowerBound (2 / 3) (fun T => N0star 0 T) (fun T => Ncount 0 T) :=
   thmA_cumulative_of_dyadic zetaSeam H.RvM (thmA_of_traces H hϱ hTr)
 
 end M1
-
-section M1BC
-
-open Assembly
-
-/-- Theorem B at fixed λ, modulo the thm:traces hypothesis. -/
-theorem thmB_lam_of_traces (H : PaperInputs zetaZeroConfig) {ϱ : ℝ → ℝ} (hϱ : TaperProfile ϱ)
-    {lam : ℝ} (h0 : 0 < lam) (h1 : lam < 1)
-    (hTr : ThmTracesHyp (paramsOf ϱ lam) zetaZeroConfig) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀,
-      (2 * Ffun lam - 1 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0simple T (2 * T) := by
-  have hP := paramsOf_valid hϱ h0 h1.le
-  obtain ⟨hGzGp, -, hNII, hcalE⟩ := eventually_side_conditions zetaZeroConfig H _ hP
-  obtain ⟨θ₀, hTail, hθ₀⟩ := Tail.eventually_tailPackage zetaZeroConfig H _ hP
-  have hBlock := eventually_blockInputs zetaZeroConfig _ hP
-  simpa [paramsOf] using Assembly.thmB_abstract zetaZeroConfig H (paramsOf ϱ lam) hP h1 hTr hBlock
-    θ₀ hTail hθ₀ hNII hGzGp hcalE
-
-/-- Theorem C at fixed λ, modulo the thm:traces hypothesis. -/
-theorem thmC_lam_of_traces (H : PaperInputs zetaZeroConfig) {ϱ : ℝ → ℝ} (hϱ : TaperProfile ϱ)
-    {lam : ℝ} (h0 : 0 < lam) (h1 : lam < 1)
-    (hTr : ThmTracesHyp (paramsOf ϱ lam) zetaZeroConfig) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (Ffun lam - ε) * (Ncount T (2 * T) : ℝ) ≤ Ndist T (2 * T) := by
-  have hP := paramsOf_valid hϱ h0 h1.le
-  obtain ⟨hGzGp, -, hNII, hcalE⟩ := eventually_side_conditions zetaZeroConfig H _ hP
-  obtain ⟨θ₀, hTail, hθ₀⟩ := Tail.eventually_tailPackage zetaZeroConfig H _ hP
-  have hBlock := eventually_blockInputs zetaZeroConfig _ hP
-  simpa [paramsOf] using Assembly.thmC_abstract zetaZeroConfig H (paramsOf ϱ lam) hP h1 hTr hBlock
-    θ₀ hTail hθ₀ hNII hGzGp hcalE
-
-variable (H : PaperInputs zetaZeroConfig) {ϱ : ℝ → ℝ} (hϱ : TaperProfile ϱ)
-    (hTr : ∀ lam : ℝ, 1 / 2 ≤ lam → lam < 1 → ThmTracesHyp (paramsOf ϱ lam) zetaZeroConfig)
-include H hϱ hTr
-
-/-- Theorem B modulo thm:traces: (1/2 − ε), dyadic. -/
-theorem thmB_of_traces :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (1 / 2 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0simple T (2 * T) := by
-  refine thmB_of_lam fun lam hl1 hl2 => ?_
-  exact thmB_lam_of_traces H hϱ (by linarith) hl2 (hTr lam hl1 hl2)
-
-/-- Theorem B modulo thm:traces, cumulative. -/
-theorem thmB_cumulative_of_traces :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (1 / 2 - ε) * (Ncount 0 T : ℝ) ≤ N0simple 0 T :=
-  thmB_cumulative_of_dyadic zetaSeam H.RvM (thmB_of_traces H hϱ hTr)
-
-/-- Theorem C modulo thm:traces: (3/4 − ε), dyadic. -/
-theorem thmC_of_traces :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (3 / 4 - ε) * (Ncount T (2 * T) : ℝ) ≤ Ndist T (2 * T) := by
-  refine thmC_of_lam fun lam hl1 hl2 => ?_
-  exact thmC_lam_of_traces H hϱ (by linarith) hl2 (hTr lam hl1 hl2)
-
-/-- Theorem C modulo thm:traces, cumulative. -/
-theorem thmC_cumulative_of_traces :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (3 / 4 - ε) * (Ncount 0 T : ℝ) ≤ Ndist 0 T :=
-  thmC_cumulative_of_dyadic zetaSeam H.RvM (thmC_of_traces H hϱ hTr)
-
-end M1BC
 
 /-! ## Minimal trust base, displayed in the type
 
@@ -269,49 +162,6 @@ theorem PaperInputs.of_lit {Z : ZeroConfig} (hEF : EF.EF_lit Z) (hRvM : RiemannV
     (hMV : ∃ C : ℝ, 0 < C ∧ MVHilbert C) (hΓ : GammaFacts) : PaperInputs Z :=
   ⟨EF.explicitFormulaPaper_of_lit Z hEF hΓ, hRvM, Cheb.chebyshevMertens, hMV, hΓ⟩
 
-open Assembly in
-/-- **Theorem A, minimal-trust-base form, modulo the thm:traces hypothesis.** -/
-theorem thmA_final_of_traces
-    (hEF : EF.EF_lit zetaZeroConfig) (hRvM : RiemannVonMangoldt zetaZeroConfig)
-    (hMV : ∃ C : ℝ, 0 < C ∧ MVHilbert C) (hΓ : GammaFacts)
-    {ϱ : ℝ → ℝ} (hϱ : TaperProfile ϱ)
-    (hTr : ∀ lam : ℝ, 1 / 2 ≤ lam → lam < 1 → ThmTracesHyp (paramsOf ϱ lam) zetaZeroConfig) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (2 / 3 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0star T (2 * T) :=
-  thmA_of_traces (PaperInputs.of_lit hEF hRvM hMV hΓ) hϱ hTr
-
 end TrustBase
-
-section M1Std
-
-/-- **Theorem A, hypothesis-minimal form**: with the concrete profile
-ϱ := Real.smoothTransition (Zeta23.stdProfile), so the type carries only the literature trust base
-(hEF, hRvM, hMV, hΓ) and the thm:traces hypothesis hTr. -/
-theorem thmA_std_of_traces
-    (hEF : EF.EF_lit zetaZeroConfig) (hRvM : RiemannVonMangoldt zetaZeroConfig)
-    (hMV : ∃ C : ℝ, 0 < C ∧ MVHilbert C) (hΓ : GammaFacts)
-    (hTr : ∀ lam : ℝ, 1 / 2 ≤ lam → lam < 1 →
-      ThmTracesHyp (paramsOf stdProfile lam) zetaZeroConfig) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (2 / 3 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0star T (2 * T) :=
-  thmA_of_traces (PaperInputs.of_lit hEF hRvM hMV hΓ) taperProfile_stdProfile hTr
-
-/-- same, Theorem B. -/
-theorem thmB_std_of_traces
-    (hEF : EF.EF_lit zetaZeroConfig) (hRvM : RiemannVonMangoldt zetaZeroConfig)
-    (hMV : ∃ C : ℝ, 0 < C ∧ MVHilbert C) (hΓ : GammaFacts)
-    (hTr : ∀ lam : ℝ, 1 / 2 ≤ lam → lam < 1 →
-      ThmTracesHyp (paramsOf stdProfile lam) zetaZeroConfig) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (1 / 2 - ε) * (Ncount T (2 * T) : ℝ) ≤ N0simple T (2 * T) :=
-  thmB_of_traces (PaperInputs.of_lit hEF hRvM hMV hΓ) taperProfile_stdProfile hTr
-
-/-- same, Theorem C. -/
-theorem thmC_std_of_traces
-    (hEF : EF.EF_lit zetaZeroConfig) (hRvM : RiemannVonMangoldt zetaZeroConfig)
-    (hMV : ∃ C : ℝ, 0 < C ∧ MVHilbert C) (hΓ : GammaFacts)
-    (hTr : ∀ lam : ℝ, 1 / 2 ≤ lam → lam < 1 →
-      ThmTracesHyp (paramsOf stdProfile lam) zetaZeroConfig) :
-    ∀ ε > 0, ∃ T₀ : ℝ, ∀ T ≥ T₀, (3 / 4 - ε) * (Ncount T (2 * T) : ℝ) ≤ Ndist T (2 * T) :=
-  thmC_of_traces (PaperInputs.of_lit hEF hRvM hMV hΓ) taperProfile_stdProfile hTr
-
-end M1Std
 
 end Zeta23

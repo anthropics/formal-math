@@ -151,49 +151,13 @@ lemma continuousAt_logDeriv_completedLSym (hq : 1 < q) (hprim : χ.IsPrimitive) 
 
 /-! ## The fold -/
 
-/-- Horizontal fold at a good height T:  ∫_{−1}^{2} F(σ+iT)dσ = 2i·Im ∫_{1/2}^{2} F(σ+iT)dσ. -/
-lemma horizontal_foldChi (hq : 1 < q) (hprim : χ.IsPrimitive) {T : ℝ}
-    (hgood : ∀ ρ, IsNontrivialZeroL χ ρ → ρ.im ≠ T) :
-    ∫ σ in (-1 : ℝ)..2, logDeriv (completedLSym χ) (σ + T * I)
-      = 2 * I * ((∫ σ in (1 / 2 : ℝ)..2, logDeriv (completedLSym χ) (σ + T * I)).im : ℂ) := by
-  set F := logDeriv (completedLSym χ) with hF
-  have hcont : Continuous fun σ : ℝ => F (σ + T * I) := by
-    refine continuous_iff_continuousAt.mpr fun σ => ?_
-    have h := continuousAt_logDeriv_completedLSym hq hprim (s := σ + T * I) (by simpa using hgood)
-    exact ContinuousAt.comp (f := fun σ : ℝ => (σ : ℂ) + T * I) h (by fun_prop)
-  have hsplit := intervalIntegral.integral_add_adjacent_intervals
-    (hcont.intervalIntegrable (μ := volume) (-1) (1 / 2))
-    (hcont.intervalIntegrable (μ := volume) (1 / 2) 2)
-  rw [← hsplit]
-  set A := ∫ σ in (1 / 2 : ℝ)..2, F (σ + T * I) with hA
-  have hleft : ∫ σ in (-1 : ℝ)..(1 / 2), F (σ + T * I) = -conj A := by
-    have hsub := intervalIntegral.integral_comp_sub_left (f := fun x : ℝ => F (x + T * I))
-      (a := (1 / 2 : ℝ)) (b := 2) (1 : ℝ)
-    norm_num at hsub
-    rw [← hsub, hA, ← intervalIntegral_conj, ← intervalIntegral.integral_neg]
-    apply intervalIntegral.integral_congr
-    intro x _
-    have key := logDeriv_completedLSym_one_sub_conj hq hprim (x + T * I)
-    have e : (1 : ℂ) - conj ((x : ℂ) + T * I) = 1 - (x : ℂ) + T * I := by
-      simp [Complex.ext_iff]
-    simp only [hF] at key ⊢
-    rw [← e, key]
-  rw [hleft, neg_add_eq_sub, Complex.sub_conj]
-  push_cast
-  ring
-
-/-- Vertical fold: ∫_{T₁}^{T₂} F(−1+it)dt = −conj ∫_{T₁}^{T₂} F(2+it)dt. -/
-lemma vertical_foldChi (hq : 1 < q) (hprim : χ.IsPrimitive) (T₁ T₂ : ℝ) :
-    ∫ t in T₁..T₂, logDeriv (completedLSym χ) (-1 + t * I)
-      = -conj (∫ t in T₁..T₂, logDeriv (completedLSym χ) (2 + t * I)) := by
-  rw [← intervalIntegral_conj, ← intervalIntegral.integral_neg]
-  apply intervalIntegral.integral_congr
-  intro t _
-  have key := logDeriv_completedLSym_one_sub_conj hq hprim (2 + t * I)
-  have e : (1 : ℂ) - conj ((2 : ℂ) + t * I) = -1 + t * I := by
-    simp [Complex.ext_iff]; norm_num
-  show logDeriv (completedLSym χ) (-1 + t * I) = -conj (logDeriv (completedLSym χ) (2 + t * I))
-  rw [← e, key]
+private lemma continuous_logDeriv_completedLSym_horizontal (hq : 1 < q) (hprim : χ.IsPrimitive)
+    {T : ℝ} (hgood : ∀ ρ, IsNontrivialZeroL χ ρ → ρ.im ≠ T) :
+    Continuous fun σ : ℝ => logDeriv (completedLSym χ) (σ + T * I) :=
+  continuous_iff_continuousAt.mpr fun σ =>
+    ContinuousAt.comp (f := fun σ : ℝ => (σ : ℂ) + T * I)
+      (continuousAt_logDeriv_completedLSym hq hprim (s := σ + T * I) (by simpa using hgood))
+      (by fun_prop)
 
 /-- **The fold** for Λ_sym(s,χ): for good heights T₁ ≤ T₂ (any sign),
 ∮_{∂([−1,2]×[T₁,T₂])} Λ_sym'/Λ_sym = 2i·Im(halfContour (Λ_sym'/Λ_sym) T₁ T₂). -/
@@ -201,39 +165,23 @@ theorem rectangleIntegral_logDeriv_completedLSym_eq_halfContour (hq : 1 < q)
     (hprim : χ.IsPrimitive) {T₁ T₂ : ℝ}
     (hg1 : ∀ ρ, IsNontrivialZeroL χ ρ → ρ.im ≠ T₁) (hg2 : ∀ ρ, IsNontrivialZeroL χ ρ → ρ.im ≠ T₂) :
     RectangleIntegral (logDeriv (completedLSym χ)) (-1 + T₁ * I) (2 + T₂ * I)
-      = 2 * I * ((Zeta23.RvM.halfContour (logDeriv (completedLSym χ)) T₁ T₂).im : ℂ) := by
-  have hre1 : (-1 + T₁ * I).re = -1 := by simp
-  have him1 : (-1 + T₁ * I).im = T₁ := by simp
-  have hre2 : (2 + T₂ * I : ℂ).re = 2 := by simp
-  have him2 : (2 + T₂ * I : ℂ).im = T₂ := by simp
-  simp only [RectangleIntegral, HIntegral, VIntegral, hre1, him1, hre2, him2, smul_eq_mul,
-    Complex.ofReal_neg, Complex.ofReal_one, Complex.ofReal_ofNat]
-  rw [horizontal_foldChi hq hprim hg1, horizontal_foldChi hq hprim hg2, vertical_foldChi hq hprim T₁ T₂]
-  simp only [Zeta23.RvM.halfContour, Complex.add_im, Complex.sub_im, Complex.mul_I_im]
-  generalize (∫ σ in (1 / 2 : ℝ)..2, logDeriv (completedLSym χ) (σ + T₁ * I)) = A₁
-  generalize (∫ σ in (1 / 2 : ℝ)..2, logDeriv (completedLSym χ) (σ + T₂ * I)) = A₂
-  generalize (∫ t in T₁..T₂, logDeriv (completedLSym χ) (2 + t * I)) = B
-  have e1 : 2 * I * (A₁.im : ℂ) - 2 * I * (A₂.im : ℂ) + I * B - I * -conj B
-      = 2 * I * (A₁.im : ℂ) - 2 * I * (A₂.im : ℂ) + I * (B + conj B) := by ring
-  rw [e1, Complex.add_conj]
-  push_cast
-  ring
+      = 2 * I * ((Zeta23.RvM.halfContour (logDeriv (completedLSym χ)) T₁ T₂).im : ℂ) :=
+  Zeta23.RvM.rectangleIntegral_eq_halfContour_of_fold
+    (continuous_logDeriv_completedLSym_horizontal hq hprim hg1)
+    (continuous_logDeriv_completedLSym_horizontal hq hprim hg2)
+    (fun _ _ => logDeriv_completedLSym_one_sub_conj hq hprim _)
+    (fun _ _ => logDeriv_completedLSym_one_sub_conj hq hprim _)
+    (fun _ _ => logDeriv_completedLSym_one_sub_conj hq hprim _)
 
 /-- **N_χ(T₁,T₂) = (1/π)·Im ∫_L Λ_sym'/Λ_sym** for good heights T₁ ≤ T₂ of any sign. -/
 theorem NcountL_eq_im_halfContour (hq : 1 < q) (hprim : χ.IsPrimitive) {T₁ T₂ : ℝ}
     (h12 : T₁ ≤ T₂)
     (hg1 : ∀ ρ, IsNontrivialZeroL χ ρ → ρ.im ≠ T₁) (hg2 : ∀ ρ, IsNontrivialZeroL χ ρ → ρ.im ≠ T₂) :
     (NcountL χ T₁ T₂ : ℝ)
-      = (1 / Real.pi) * (Zeta23.RvM.halfContour (logDeriv (completedLSym χ)) T₁ T₂).im := by
-  have h := rectangleIntegral'_logDeriv_completedLSym_eq_NcountL hq hprim h12 hg1 hg2
-  change (1 / (2 * Real.pi * I)) • RectangleIntegral _ _ _ = _ at h
-  rw [rectangleIntegral_logDeriv_completedLSym_eq_halfContour hq hprim hg1 hg2, smul_eq_mul] at h
-  have h' : ((NcountL χ T₁ T₂ : ℝ) : ℂ)
-      = (((1 / Real.pi) * (Zeta23.RvM.halfContour (logDeriv (completedLSym χ)) T₁ T₂).im : ℝ) : ℂ) := by
-    push_cast
-    rw [← h]
-    field_simp
-  exact_mod_cast h'
+      = (1 / Real.pi) * (Zeta23.RvM.halfContour (logDeriv (completedLSym χ)) T₁ T₂).im :=
+  Zeta23.RvM.natCast_eq_im_halfContour
+    (rectangleIntegral'_logDeriv_completedLSym_eq_NcountL hq hprim h12 hg1 hg2)
+    (rectangleIntegral_logDeriv_completedLSym_eq_halfContour hq hprim hg1 hg2)
 
 end ThmE
 end Zeta23

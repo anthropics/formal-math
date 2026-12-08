@@ -66,31 +66,20 @@ theorem atV_localFun (hP : P.Valid) (hv : ∀ s, v (-s) = v s) :
   rw [localFun_eq_admWindow, atV_phi_valid T hP hv]; rfl
 
 theorem atV_a (hP : P.Valid) (hv : ∀ s, v (-s) = v s) :
-    (P.atV v T).a T = AdmWindow.av (P.phiV v T) (P.L T) := by
-  rw [show (P.atV v T).a T = ((P.atV v T).localFun T).a from rfl, atV_localFun T hP hv]; rfl
+    (P.atV v T).a T = AdmWindow.av (P.phiV v T) (P.L T) :=
+  congrArg (·.a) (atV_localFun T hP hv)
 
 theorem atV_b (hP : P.Valid) (hv : ∀ s, v (-s) = v s) :
-    (P.atV v T).b T = AdmWindow.bv (P.phiV v T) (P.L T) := by
-  rw [show (P.atV v T).b T = ((P.atV v T).localFun T).b from rfl, atV_localFun T hP hv]; rfl
+    (P.atV v T).b T = AdmWindow.bv (P.phiV v T) (P.L T) :=
+  congrArg (·.b) (atV_localFun T hP hv)
 
 theorem atV_phiHat (hP : P.Valid) (hv : ∀ s, v (-s) = v s) :
-    (P.atV v T).phiHat T = AdmWindow.vHat (P.phiV v T) := by
-  show AdmWindow.vHat ((P.atV v T).phi T) = _
-  rw [atV_phi_valid T hP hv]
+    (P.atV v T).phiHat T = AdmWindow.vHat (P.phiV v T) :=
+  congrArg AdmWindow.vHat (atV_phi_valid T hP hv)
 
 theorem atV_phiHatR (hP : P.Valid) (hv : ∀ s, v (-s) = v s) :
-    (P.atV v T).phiHatR T = AdmWindow.vHatR (P.phiV v T) := by
-  show AdmWindow.vHatR ((P.atV v T).phi T) = _
-  rw [atV_phi_valid T hP hv]
-
-/-- the prime-side traces of `P.atV v T` at height T are the abstract-layer traces of the φ_v data. -/
-theorem atV_trGtilde (hP : P.Valid) (hv : ∀ s, v (-s) = v s) :
-    (P.atV v T).trGtilde T = PrimeSide.trGtA (P.toSetting T) (AdmWindow.localFun (P.phiV v T) (P.L T)) := by
-  rw [← PrimeSide.trGtA_concrete (P.atV v T) T, atV_localFun T hP hv]; rfl
-
-theorem atV_trGtildeSq (hP : P.Valid) (hv : ∀ s, v (-s) = v s) :
-    (P.atV v T).trGtildeSq T = PrimeSide.trGt2A (P.toSetting T) (AdmWindow.localFun (P.phiV v T) (P.L T)) := by
-  rw [← PrimeSide.trGt2A_concrete (P.atV v T) T, atV_localFun T hP hv]; rfl
+    (P.atV v T).phiHatR T = AdmWindow.vHatR (P.phiV v T) :=
+  congrArg AdmWindow.vHatR (atV_phi_valid T hP hv)
 
 /-! ### eventual side conditions shared by the QuarticWindow files -/
 

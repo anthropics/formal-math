@@ -14,7 +14,6 @@ Jcorr_estimate (Expansion + EntryError + DirichletLine), prime_term_complex (Pri
 FamilyHyps.perT / pow_log_absorb (FamilyFacts).
 -/
 import Zeta23.XiPrime.ExplicitFormula.ZeroFree
-import Zeta23.XiPrime.ExplicitFormula.FullLine
 import Zeta23.XiPrime.ExplicitFormula.JTerm
 import Zeta23.XiPrime.ExplicitFormula.PrimeTermJ
 import Zeta23.XiPrime.ExplicitFormula.FamilyFacts
@@ -105,33 +104,20 @@ def TestWeightFacts (Pf : ℝ → Params) : Prop :=
 /-- a compactly supported k vanishes at ±log N for N > e^L. -/
 theorem k_log_eq_zero {k : ℝ → ℂ} {L : ℝ} (hks : tsupport k ⊆ Icc (-L) L) {N : ℕ}
     (hN : Real.exp L < (N : ℝ)) : k (Real.log N) = 0 ∧ k (-Real.log N) = 0 := by
-  have hN0 : (0:ℝ) < N := lt_trans (Real.exp_pos L) hN
-  have hlog : L < Real.log N := by
-    rw [Real.lt_log_iff_exp_lt hN0]; exact hN
-  constructor
-  · apply image_eq_zero_of_notMem_tsupport
-    intro h; have := (hks h).2; linarith
-  · apply image_eq_zero_of_notMem_tsupport
-    intro h; have := (hks h).1; linarith
+  have hlog : L < Real.log N := (Real.lt_log_iff_exp_lt (lt_trans (Real.exp_pos L) hN)).mpr hN
+  exact ⟨image_eq_zero_of_notMem_tsupport fun h => by linarith [(hks h).2],
+    image_eq_zero_of_notMem_tsupport fun h => by linarith [(hks h).1]⟩
 
 theorem summable_coeff_mul_k {k : ℝ → ℂ} {L : ℝ} (hks : tsupport k ⊆ Icc (-L) L) (c : ℕ → ℂ) (sgn : Bool) :
     Summable (fun N : ℕ => c N / ((Real.sqrt N : ℝ) : ℂ) *
       k (if sgn then Real.log N else -Real.log N)) := by
-  refine summable_of_hasFiniteSupport ((Set.finite_Iic ⌈Real.exp L⌉₊).subset ?_)
-  intro N hN
-  rw [Function.mem_support] at hN
-  rw [Set.mem_Iic]
+  refine summable_of_hasFiniteSupport ((Set.finite_Iic ⌈Real.exp L⌉₊).subset fun N hN => ?_)
   by_contra h
-  push Not at h
-  have hN' : Real.exp L < (N : ℝ) := lt_of_le_of_lt (Nat.le_ceil _) (by exact_mod_cast h)
-  obtain ⟨h1, h2⟩ := k_log_eq_zero hks hN'
-  apply hN
-  cases sgn <;> simp [h1, h2]
+  obtain ⟨h1, h2⟩ := k_log_eq_zero hks (lt_of_le_of_lt (Nat.le_ceil _) (by exact_mod_cast not_le.mp h))
+  apply hN; cases sgn <;> simp [h1, h2]
 
-theorem max_one_le_four_add (x : ℝ) : max 1 (x ^ 2) ≤ 4 + x ^ 2 := by
-  rcases le_total 1 (x ^ 2) with h | h
-  · rw [max_eq_right h]; linarith
-  · rw [max_eq_left h]; nlinarith
+theorem max_one_le_four_add (x : ℝ) : max 1 (x ^ 2) ≤ 4 + x ^ 2 :=
+  max_le (by linarith [sq_nonneg x]) (by linarith)
 
 /-! ## The assembly -/
 
@@ -150,14 +136,10 @@ theorem xiEF_of (hGB : GramBridgeFacts) (hCO : CoeffFacts)
   set T₀ : ℝ := max (max (max T₁ Tw) (max TJ Ta)) (Real.exp (2 * (R₀ + 1))) with hT₀
   refine ⟨2 * K * Cw * Ca, δ, T₀, hδ0, fun T hT k l => ?_⟩
   -- thresholds
-  have hT₁ : T₁ ≤ T := le_trans (le_trans (le_trans (le_max_left _ _) (le_max_left _ _)) (le_max_left _ _)) hT
-  have hTw : Tw ≤ T := le_trans (le_trans (le_trans (le_max_right _ _) (le_max_left _ _)) (le_max_left _ _)) hT
-  have hTJ : TJ ≤ T := le_trans (le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) (le_max_left _ _)) hT
-  have hTa : Ta ≤ T := le_trans (le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) (le_max_left _ _)) hT
-  have hTR : Real.exp (2 * (R₀ + 1)) ≤ T := le_trans (le_max_right _ _) hT
+  have ⟨hT₁, hTw, hTJ, hTa, hTR⟩ : T₁ ≤ T ∧ Tw ≤ T ∧ TJ ≤ T ∧ Ta ≤ T ∧ Real.exp (2 * (R₀ + 1)) ≤ T := by
+    simp only [hT₀, max_le_iff] at hT; exact ⟨hT.1.1.1, hT.1.1.2, hT.1.2.1, hT.1.2.2, hT.2⟩
   have hT8 : 8 ≤ T := le_trans hTJ8 hTJ
   have hT0 : 0 < T := by linarith
-  -- per-height facts
   obtain ⟨-, hL1, -, hX, hLlog, hX34, hφC2, hsupp, hL0, -, -, -⟩ := hper T hT₁
   obtain ⟨hkcd, hkc, hks, hw1, hw2, hw1', hw2'⟩ := htw T hTw (k : ℤ) (l : ℤ)
   set kf : ℝ → ℂ := kfun (Pf T) T k l with hkf
@@ -165,121 +147,71 @@ theorem xiEF_of (hGB : GramBridgeFacts) (hCO : CoeffFacts)
   set b : ℝ := (Pf T).tau T l with hb_def
   have ha : T ≤ a := (hGB.tau_mem (Pf T) T hL0 hT0 k).1
   have hb : T ≤ b := (hGB.tau_mem (Pf T) T hL0 hT0 l).1
-  have hτs : (Pf T).tauStar T k l = (a + b) / 2 := rfl
   set Λs : ℂ := Lstar ((a + b) / 2) with hΛs
-  -- ‖Λ⋆‖ ≥ R₀
   have hΛR : R₀ ≤ ‖Λs‖ := by
     have h1 := norm_Lstar_ge' (τ := (a + b) / 2) (by linarith)
     have h2 : Real.log T ≤ Real.log ((a + b) / 2) := Real.log_le_log hT0 (by linarith)
-    have h3 : 2 * (R₀ + 1) ≤ Real.log T := by
-      have := Real.log_le_log (Real.exp_pos _) hTR
-      rwa [Real.log_exp] at this
+    have h3 : 2 * (R₀ + 1) ≤ Real.log T := by simpa only [Real.log_exp] using Real.log_le_log (Real.exp_pos _) hTR
     rw [hΛs]; linarith
-  have hΛR' : R₀ ≤ ‖conj Λs‖ := by rwa [Complex.norm_conj]
-  -- coefficients
   set cJ : ℕ → ℂ := xiCoeffJ' Λs with hcJ
   obtain ⟨hcs, hC1⟩ := hco Λs hΛR
-  obtain ⟨-, hC1c⟩ := hco (conj Λs) hΛR'
-  have hcJconj : (fun N => conj (cJ N)) = xiCoeffJ' (conj Λs) := by
-    funext N; rw [hcJ, hconj]
-  have hC1' : ∀ t : ℝ, LSeries (fun N => conj (cJ N)) (((5/4:ℝ):ℂ) + t * I) = Dfro (conj Λs) t := by
-    intro t; rw [hcJconj]; exact hC1c t
-  -- weights
+  obtain ⟨-, hC1c⟩ := hco (conj Λs) (by rwa [Complex.norm_conj])
+  have hC1' : ∀ t : ℝ, LSeries (fun N => conj (cJ N)) (((5/4:ℝ):ℂ) + t * I) = Dfro (conj Λs) t := fun t => by
+    rw [show (fun N => conj (cJ N)) = xiCoeffJ' (conj Λs) from funext fun N => by rw [hcJ, hconj]]; exact hC1c t
   set W : ℝ := Cw * (Pf T).X T ^ (3/4 : ℝ) * (Pf T).L T ^ 2 with hW
   set W' : ℝ := Cw * (Pf T).X T ^ (3/4 : ℝ) * (Pf T).L T with hW'
   have hXpos : 0 ≤ (Pf T).X T ^ (3/4 : ℝ) := Real.rpow_nonneg (by rw [hX]; exact (Real.exp_pos _).le) _
-  have hW0 : 0 ≤ W := by rw [hW]; positivity
-  have hW'0 : 0 ≤ W' := by rw [hW']; positivity
-  -- the J estimate
-  have hJk := hJ hkcd hkc (T := T) (a := a) (b := b) (W := W) (W' := W') hTJ ha hb hW0 hW'0
+  have hJk := hJ hkcd hkc (T := T) (a := a) (b := b) (W := W) (W' := W') hTJ ha hb (by positivity) (by positivity)
     hw1 hw2 hw1' hw2' hcs hC1 hC1'
-  -- the explicit formula in literature form with correction
   obtain ⟨hsumρ, hlit⟩ := xiPrime_EF_lit_corr' hkcd hkc
-  have hgam : ∀ ρ : ℂ, paperFT kf (gammaOf ρ) = Hfn kf ρ := fun _ => rfl
-  simp_rw [hgam] at hsumρ hlit
-  -- zero side
-  have hGz : Z.Gz (Pf T) T k l = Zeta23.EF.literatureRHS kf + Jcorr kf := by
-    rw [hGB.gz_tsum Z hZ hm (Pf T) T hφC2 hsupp k l]; exact hlit
-  have hlitG : Zeta23.EF.literatureRHS kf = (((Pf T).Gentry T k l : ℝ) : ℂ) := hGB.lit_eq_Gentry (Pf T) T hφC2 hsupp hL0 k l
-  -- the frozen main term as a prime-side density
+  change Summable (fun ρ : {ρ : ℂ | IsXiDerivZero ρ} => (xiDerivMult (ρ : ℂ) : ℂ) * Hfn kf ρ) at hsumρ
+  change ∑' ρ : {ρ : ℂ | IsXiDerivZero ρ}, (xiDerivMult (ρ : ℂ) : ℂ) * Hfn kf ρ = _ at hlit
   have hFk := Zeta23.EF.integrable_fourier_of_contDiff_two hkcd hkc
   have hS : (∑' N : ℕ, cJ N / ((Real.sqrt N : ℝ) : ℂ) * kf (Real.log N))
       + (∑' N : ℕ, conj (cJ N) / ((Real.sqrt N : ℝ) : ℂ) * kf (-Real.log N))
       = ∫ τ : ℝ, paperFT kf τ * ((Pc ((Pf T).X T) cJ τ : ℝ) : ℂ) := by
     have h1 := summable_coeff_mul_k hks cJ true
     have h2 := summable_coeff_mul_k hks (fun N => conj (cJ N)) false
-    simp only [ite_true] at h1
-    simp only [Bool.false_eq_true, ite_false] at h2
+    simp only [ite_true, Bool.false_eq_true, ite_false] at h1 h2
     rw [← Summable.tsum_add h1 h2, hX, ← prime_term_complex hkcd.continuous hks hFk cJ]
-    refine tsum_congr fun N => ?_
-    ring
-  have hnuc : ∀ τ : ℝ, nuc ((Pf T).X T) (xiCoeff (Lstar ((Pf T).tauStar T k l))) τ = nuX ((Pf T).X T) τ + Pc ((Pf T).X T) cJ τ := by
-    intro τ; rw [hτs, nuc_xiCoeff_eq']; rfl
-  have hintPc : Integrable (fun τ : ℝ => paperFT kf τ * ((Pc ((Pf T).X T) cJ τ : ℝ) : ℂ)) := by
-    rw [hX]; exact integrable_paperFT_mul_Pc ((Pf T).L T) hFk cJ
-  have hG1 := hGB.Gentry1_eq (Pf T) T hφC2 hsupp hL0 k l cJ hnuc hintPc
-  -- the entry error equals the J error
-  have hdiff : Z.Gz (Pf T) T k l - (((Pf T).Gentry1 T k l : ℝ) : ℂ)
-      = Jcorr kf - ((∑' N : ℕ, cJ N / ((Real.sqrt N : ℝ) : ℂ) * kf (Real.log N))
-          + ∑' N : ℕ, conj (cJ N) / ((Real.sqrt N : ℝ) : ℂ) * kf (-Real.log N)) := by
-    rw [hGz, hlitG, hG1, hS]; ring
+    exact tsum_congr fun N => by ring
+  have hG1 := hGB.Gentry1_eq (Pf T) T hφC2 hsupp hL0 k l cJ
+    (fun τ => by rw [show (Pf T).tauStar T k l = (a + b) / 2 from rfl, nuc_xiCoeff_eq']; rfl)
+    (by rw [hX]; exact integrable_paperFT_mul_Pc ((Pf T).L T) hFk cJ)
   refine ⟨hGB.summable_of Z hZ hm (Pf T) T hφC2 hsupp k l hsumρ, ?_⟩
-  rw [hdiff]
+  rw [show Z.Gz (Pf T) T k l - (((Pf T).Gentry1 T k l : ℝ) : ℂ)
+      = Jcorr kf - ((∑' N : ℕ, cJ N / ((Real.sqrt N : ℝ) : ℂ) * kf (Real.log N))
+          + ∑' N : ℕ, conj (cJ N) / ((Real.sqrt N : ℝ) : ℂ) * kf (-Real.log N)) by
+    rw [hGB.gz_tsum Z hZ hm (Pf T) T hφC2 hsupp k l, hlit,
+      hGB.lit_eq_Gentry (Pf T) T hφC2 hsupp hL0 k l, hG1, hS]; ring]
   refine hJk.trans ?_
   -- the numeric absorption
   obtain ⟨hab1, hab2⟩ := habs T hTa
   have hlogT : 0 < Real.log T := Real.log_pos (by linarith)
-  have hXL : (Pf T).X T ^ (3/4 : ℝ) * (Pf T).L T ^ 2 ≤ T ^ (3 * lam / 4) * Real.log T ^ 2 := by
-    refine mul_le_mul hX34 ?_ (by positivity) (Real.rpow_nonneg hT0.le _)
-    exact pow_le_pow_left₀ hL0.le hLlog 2
+  have hXL : (Pf T).X T ^ (3/4 : ℝ) * (Pf T).L T ^ 2 ≤ T ^ (3 * lam / 4) * Real.log T ^ 2 :=
+    mul_le_mul hX34 (pow_le_pow_left₀ hL0.le hLlog 2) (by positivity) (Real.rpow_nonneg hT0.le _)
+  have hWle : W ≤ Cw * (T ^ (3 * lam / 4) * Real.log T ^ 2) := by
+    rw [hW, mul_assoc]; exact mul_le_mul_of_nonneg_left hXL hCw0
   have hWW : W + W' ≤ 2 * Cw * (T ^ (3 * lam / 4) * Real.log T ^ 2) := by
-    have hLL : (Pf T).L T ≤ (Pf T).L T ^ 2 := by nlinarith [hL1]
-    have e : W + W' = Cw * (Pf T).X T ^ (3/4 : ℝ) * ((Pf T).L T ^ 2 + (Pf T).L T) := by
-      rw [hW, hW']; ring
-    rw [e]
-    calc Cw * (Pf T).X T ^ (3/4 : ℝ) * ((Pf T).L T ^ 2 + (Pf T).L T)
-        ≤ Cw * (Pf T).X T ^ (3/4 : ℝ) * (2 * (Pf T).L T ^ 2) :=
-          mul_le_mul_of_nonneg_left (by linarith) (mul_nonneg hCw0 hXpos)
-      _ = 2 * Cw * ((Pf T).X T ^ (3/4 : ℝ) * (Pf T).L T ^ 2) := by ring
-      _ ≤ 2 * Cw * (T ^ (3 * lam / 4) * Real.log T ^ 2) :=
-          mul_le_mul_of_nonneg_left hXL (by positivity)
-  have hΔ : 0 < 4 + (a - b) ^ 2 := by positivity
+    have : W' ≤ W := by rw [hW, hW']; gcongr; nlinarith [hL1]
+    linarith
   have hmax : 0 < max 1 ((a - b) ^ 2) := lt_of_lt_of_le one_pos (le_max_left _ _)
   have h1 : (W + W') / (T * Real.log T) / (4 + (a - b) ^ 2)
       ≤ 2 * Cw * Ca * T ^ (-δ) * (1 / max 1 ((a - b) ^ 2)) := by
-    have e1 : (W + W') / (T * Real.log T) ≤ 2 * Cw * Ca * T ^ (-δ) := by
-      calc (W + W') / (T * Real.log T)
-          ≤ 2 * Cw * (T ^ (3 * lam / 4) * Real.log T ^ 2) / (T * Real.log T) :=
-            div_le_div_of_nonneg_right hWW (by positivity)
-        _ = 2 * Cw * (T ^ (3 * lam / 4) * Real.log T ^ 2 * 1 / (T * Real.log T)) := by ring
-        _ ≤ 2 * Cw * (Ca * T ^ (-((1 - 3 * lam / 4) / 2))) := mul_le_mul_of_nonneg_left hab1 (by positivity)
-        _ = 2 * Cw * Ca * T ^ (-δ) := by rw [hδ]; ring
-    have e2 : 1 / (4 + (a - b) ^ 2) ≤ 1 / max 1 ((a - b) ^ 2) :=
-      div_le_div_of_nonneg_left zero_le_one hmax (max_one_le_four_add _)
-    calc (W + W') / (T * Real.log T) / (4 + (a - b) ^ 2)
-        = (W + W') / (T * Real.log T) * (1 / (4 + (a - b) ^ 2)) := by ring
-      _ ≤ 2 * Cw * Ca * T ^ (-δ) * (1 / max 1 ((a - b) ^ 2)) :=
-          mul_le_mul e1 e2 (by positivity) (by positivity)
-  have h2 : W / T ^ 2 ≤ Cw * Ca * T ^ (-δ) * (1 / T) := by
-    have hWle : W ≤ Cw * (T ^ (3 * lam / 4) * Real.log T ^ 2) := by
-      rw [hW, show Cw * (Pf T).X T ^ (3/4 : ℝ) * (Pf T).L T ^ 2
-        = Cw * ((Pf T).X T ^ (3/4 : ℝ) * (Pf T).L T ^ 2) by ring]
-      exact mul_le_mul_of_nonneg_left hXL hCw0
-    calc W / T ^ 2 ≤ Cw * (T ^ (3 * lam / 4) * Real.log T ^ 2) / T ^ 2 :=
-          div_le_div_of_nonneg_right hWle (by positivity)
-      _ = Cw * (T ^ (3 * lam / 4) * Real.log T ^ 2 * 1 / T ^ 2) := by ring
-      _ ≤ Cw * (Ca * T ^ (-((1 - 3 * lam / 4) / 2)) / T) := mul_le_mul_of_nonneg_left hab2 hCw0
-      _ = Cw * Ca * T ^ (-δ) * (1 / T) := by rw [hδ]; ring
+    have e1 : (W + W') / (T * Real.log T) ≤ 2 * Cw * Ca * T ^ (-δ) :=
+      ((div_le_div_of_nonneg_right hWW (by positivity)).trans_eq (by ring)).trans
+        ((mul_le_mul_of_nonneg_left hab1 (by positivity : 0 ≤ 2 * Cw)).trans_eq (by rw [hδ]; ring))
+    exact (by ring : _ = (W + W') / (T * Real.log T) * (1 / (4 + (a - b) ^ 2))).trans_le
+      (mul_le_mul e1 (div_le_div_of_nonneg_left zero_le_one hmax (max_one_le_four_add _)) (by positivity) (by positivity))
+  have h2 : W / T ^ 2 ≤ Cw * Ca * T ^ (-δ) * (1 / T) :=
+    ((div_le_div_of_nonneg_right hWle (by positivity)).trans_eq (by ring)).trans
+      ((mul_le_mul_of_nonneg_left hab2 hCw0).trans_eq (by rw [hδ]; ring))
   have hTδ : 0 ≤ T ^ (-δ) := Real.rpow_nonneg hT0.le _
+  have hnn : 0 ≤ K * Cw * Ca * T ^ (-δ) * (1 / T) := by positivity
   calc K * ((W + W') / (T * Real.log T) / (4 + (a - b) ^ 2) + W / T ^ 2)
       ≤ K * (2 * Cw * Ca * T ^ (-δ) * (1 / max 1 ((a - b) ^ 2)) + Cw * Ca * T ^ (-δ) * (1 / T)) :=
         mul_le_mul_of_nonneg_left (add_le_add h1 h2) hK0
-    _ ≤ 2 * K * Cw * Ca * T ^ (-δ) * (1 / max 1 ((a - b) ^ 2) + 1 / T) := by
-        have hnn : 0 ≤ K * Cw * Ca * T ^ (-δ) * (1 / T) := by positivity
-        have e : 2 * K * Cw * Ca * T ^ (-δ) * (1 / max 1 ((a - b) ^ 2) + 1 / T)
-            = K * (2 * Cw * Ca * T ^ (-δ) * (1 / max 1 ((a - b) ^ 2)) + Cw * Ca * T ^ (-δ) * (1 / T))
-              + K * Cw * Ca * T ^ (-δ) * (1 / T) := by ring
-        rw [e]; linarith
+    _ ≤ 2 * K * Cw * Ca * T ^ (-δ) * (1 / max 1 ((a - b) ^ 2) + 1 / T) := by linarith
 
 end XiPrime
 end Zeta23

@@ -89,101 +89,108 @@ theorem norm_paperFT_mul_one_add_sq_le {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k)
   calc ‖paperFT k τ‖ * (1 + τ ^ 2) = ‖paperFT k τ‖ + ‖paperFT k τ‖ * τ ^ 2 := by ring
     _ ≤ _ := add_le_add h1 h2
 
-/-- From H-Γ: `|μ(τ)| ≤ K₂ (1+|τ|)^{1/2}` for all τ (continuity on [−1,1]; Stirling [eq:mufacts]
-`μ(τ) = (1/2π)log(|τ|/2π) + O(τ^{-2})` and `log x ≤ 2x^{1/2}` for |τ| ≥ 1). -/
-theorem abs_mu_le_of_gammaFacts (hΓ : GammaFacts) :
-    ∃ K₂ : ℝ, 0 ≤ K₂ ∧ ∀ τ : ℝ, |mu τ| ≤ K₂ * (1 + |τ|) ^ (1 / 2 : ℝ) := by
-  obtain ⟨C, hC⟩ := hΓ.stirling
+/-- Generic Stirling-to-sqrt-growth bound: any continuous `μ : ℝ → ℝ` with
+`|μ τ - (1/2π) log(q|τ|/2π)| ≤ C / τ²` for `|τ| ≥ 1` (`0 < q`) satisfies
+`|μ τ| ≤ K₂ (1 + |τ|)^{1/2}` for all `τ`. -/
+theorem abs_le_of_stirling {μ : ℝ → ℝ} {q : ℝ} (hq : 0 < q) (hcont : Continuous μ)
+    (hstir : ∃ C : ℝ, ∀ τ : ℝ, 1 ≤ |τ| →
+      |μ τ - 1 / (2 * π) * Real.log (q * |τ| / (2 * π))| ≤ C / τ ^ 2) :
+    ∃ K₂ : ℝ, 0 ≤ K₂ ∧ ∀ τ : ℝ, |μ τ| ≤ K₂ * (1 + |τ|) ^ (1 / 2 : ℝ) := by
+  obtain ⟨C, hC⟩ := hstir
   obtain ⟨M, hM⟩ := isCompact_Icc.exists_bound_of_continuousOn
-    (hΓ.smooth.continuous.continuousOn (s := Icc (-1 : ℝ) 1))
+    (hcont.continuousOn (s := Icc (-1 : ℝ) 1))
   have hπ : 0 < 1 / (2 * π) := by positivity
-  have hL0 : 0 ≤ (1 / (2 * π)) * |Real.log (2 * π)| := mul_nonneg hπ.le (abs_nonneg _)
-  set K₂ : ℝ := max M 0 + |C| + (1 / (2 * π)) * |Real.log (2 * π)| + 1 / π with hK₂
+  set Lq : ℝ := |Real.log (2 * π / q)|
+  have hLq0 : 0 ≤ Lq := abs_nonneg _
+  set K₂ : ℝ := max M 0 + |C| + (1 / (2 * π)) * Lq + 1 / π
   have hK₂nn : 0 ≤ K₂ := by
     have : 0 ≤ max M 0 := le_max_right _ _
-    have : 0 ≤ 1 / π := by positivity
+    have : (0 : ℝ) ≤ 1 / π := by positivity
     positivity
   refine ⟨K₂, hK₂nn, fun τ => ?_⟩
   have hb1 : 1 ≤ (1 + |τ|) ^ (1 / 2 : ℝ) :=
     Real.one_le_rpow (by linarith [abs_nonneg τ]) (by norm_num)
   rcases le_or_gt |τ| 1 with hτ | hτ
-  · -- |τ| ≤ 1: continuity bound
-    have := hM τ (abs_le.mp hτ)
+  · have := hM τ (abs_le.mp hτ)
     rw [Real.norm_eq_abs] at this
-    calc |mu τ| ≤ max M 0 := this.trans (le_max_left _ _)
+    calc |μ τ| ≤ max M 0 := this.trans (le_max_left _ _)
       _ ≤ K₂ * 1 := by
-        rw [mul_one, hK₂]
-        have : 0 ≤ 1 / π := by positivity
+        rw [mul_one]; dsimp [K₂]
+        have : (0 : ℝ) ≤ 1 / π := by positivity
+        have : (0 : ℝ) ≤ (1 / (2 * π)) * Lq := by positivity
         linarith [abs_nonneg C]
       _ ≤ K₂ * (1 + |τ|) ^ (1 / 2 : ℝ) := by gcongr
-  · -- |τ| ≥ 1: Stirling
-    have hτ1 : 1 ≤ |τ| := hτ.le
+  · have hτ1 : 1 ≤ |τ| := hτ.le
     have hst := hC τ hτ1
     have hsq : 1 ≤ τ ^ 2 := by rw [← sq_abs]; nlinarith
-    have hCτ : C / τ ^ 2 ≤ |C| := by
-      calc C / τ ^ 2 ≤ |C| / τ ^ 2 := by gcongr; exact le_abs_self C
-        _ ≤ |C| := div_le_self (abs_nonneg C) hsq
-    have hlog : |Real.log (|τ| / (2 * π))| ≤ Real.log |τ| + |Real.log (2 * π)| := by
-      rw [Real.log_div (by positivity) (by positivity)]
-      calc abs (Real.log |τ| - Real.log (2 * π))
-          ≤ abs (Real.log |τ|) + |Real.log (2 * π)| := abs_sub _ _
-        _ = Real.log |τ| + |Real.log (2 * π)| := by rw [abs_of_nonneg (Real.log_nonneg hτ1)]
+    have hCτ : C / τ ^ 2 ≤ |C| :=
+      (div_le_div_of_nonneg_right (le_abs_self C) (by positivity)).trans (div_le_self (abs_nonneg C) hsq)
+    have hlog : |Real.log (q * |τ| / (2 * π))| ≤ Real.log |τ| + Lq := by
+      rw [show q * |τ| / (2 * π) = |τ| / (2 * π / q) by field_simp,
+        Real.log_div (by positivity) (by positivity)]
+      calc abs (Real.log |τ| - Real.log (2 * π / q)) ≤ abs (Real.log |τ|) + Lq := abs_sub _ _
+        _ = Real.log |τ| + Lq := by rw [abs_of_nonneg (Real.log_nonneg hτ1)]
     have hlog2 : Real.log |τ| ≤ 2 * (1 + |τ|) ^ (1 / 2 : ℝ) := by
       have := Real.log_le_rpow_div (abs_nonneg τ) (by norm_num : (0 : ℝ) < 1 / 2)
       have hmono : |τ| ^ (1 / 2 : ℝ) ≤ (1 + |τ|) ^ (1 / 2 : ℝ) :=
         Real.rpow_le_rpow (abs_nonneg τ) (by linarith) (by norm_num)
-      calc Real.log |τ| ≤ |τ| ^ (1 / 2 : ℝ) / (1 / 2) := this
-        _ = 2 * |τ| ^ (1 / 2 : ℝ) := by ring
-        _ ≤ 2 * (1 + |τ|) ^ (1 / 2 : ℝ) := by gcongr
-    have hmu : |mu τ| ≤ |C| + (1 / (2 * π)) * (Real.log |τ| + |Real.log (2 * π)|) := by
-      have htri : |mu τ| ≤ |mu τ - 1 / (2 * π) * Real.log (|τ| / (2 * π))|
-          + |1 / (2 * π) * Real.log (|τ| / (2 * π))| := by
-        have := abs_add_le (mu τ - 1 / (2 * π) * Real.log (|τ| / (2 * π)))
-          (1 / (2 * π) * Real.log (|τ| / (2 * π)))
-        rwa [sub_add_cancel] at this
-      calc |mu τ| ≤ C / τ ^ 2 + |1 / (2 * π) * Real.log (|τ| / (2 * π))| := by linarith
-        _ ≤ |C| + (1 / (2 * π)) * (Real.log |τ| + |Real.log (2 * π)|) := by
-          rw [abs_mul, abs_of_pos hπ]
-          gcongr
-    set b := (1 + |τ|) ^ (1 / 2 : ℝ) with hb
-    calc |mu τ| ≤ |C| + (1 / (2 * π)) * (Real.log |τ| + |Real.log (2 * π)|) := hmu
-      _ ≤ |C| + (1 / (2 * π)) * (2 * b + |Real.log (2 * π)|) := by gcongr
-      _ = (|C| + (1 / (2 * π)) * |Real.log (2 * π)|) * 1 + (1 / π) * b := by ring
-      _ ≤ (|C| + (1 / (2 * π)) * |Real.log (2 * π)|) * b + (1 / π) * b := by gcongr
-      _ = (|C| + (1 / (2 * π)) * |Real.log (2 * π)| + 1 / π) * b := by ring
-      _ ≤ K₂ * b := by
-        gcongr; rw [hK₂]; linarith [le_max_right M 0]
+      linarith
+    have hmu : |μ τ| ≤ |C| + (1 / (2 * π)) * (Real.log |τ| + Lq) := by
+      have htri : |μ τ| ≤ |μ τ - 1 / (2 * π) * Real.log (q * |τ| / (2 * π))|
+          + |1 / (2 * π) * Real.log (q * |τ| / (2 * π))| := by
+        simpa [sub_add_cancel] using abs_add_le (μ τ - 1 / (2 * π) * Real.log (q * |τ| / (2 * π)))
+          (1 / (2 * π) * Real.log (q * |τ| / (2 * π)))
+      calc |μ τ| ≤ C / τ ^ 2 + |1 / (2 * π) * Real.log (q * |τ| / (2 * π))| := by linarith
+        _ ≤ |C| + (1 / (2 * π)) * (Real.log |τ| + Lq) := by rw [abs_mul, abs_of_pos hπ]; gcongr
+    set b := (1 + |τ|) ^ (1 / 2 : ℝ)
+    calc |μ τ| ≤ |C| + (1 / (2 * π)) * (Real.log |τ| + Lq) := hmu
+      _ ≤ |C| + (1 / (2 * π)) * (2 * b + Lq) := by gcongr
+      _ = (|C| + (1 / (2 * π)) * Lq) * 1 + (1 / π) * b := by ring
+      _ ≤ (|C| + (1 / (2 * π)) * Lq) * b + (1 / π) * b := by gcongr
+      _ = (|C| + (1 / (2 * π)) * Lq + 1 / π) * b := by ring
+      _ ≤ K₂ * b := by gcongr; dsimp [K₂]; linarith [le_max_right M 0]
 
-/-- `k ∈ C_c²(ℝ)` and H-Γ ⇒ `h_k · μ` integrable on ℝ (dominated by `K (1+|τ|)^{−3/2}`). -/
-theorem integrable_paperFT_mul_mu {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
-    (hΓ : GammaFacts) : Integrable (fun τ : ℝ => paperFT k τ * (mu τ : ℂ)) := by
+/-- Generic integrability: `k ∈ C_c²(ℝ)` and continuous `μ` with `|μ τ| ≤ K₂ (1+|τ|)^{1/2}`
+imply `h_k · μ` is integrable on `ℝ`. -/
+theorem integrable_paperFT_mul_of_sqrt_growth {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k)
+    (hkc : HasCompactSupport k) {μ : ℝ → ℝ} (hcont : Continuous μ)
+    (hμ : ∃ K₂ : ℝ, 0 ≤ K₂ ∧ ∀ τ : ℝ, |μ τ| ≤ K₂ * (1 + |τ|) ^ (1 / 2 : ℝ)) :
+    Integrable (fun τ : ℝ => paperFT k τ * (μ τ : ℂ)) := by
   obtain ⟨Λ, hΛ⟩ := exists_abs_le_of_hasCompactSupport hkc
-  obtain ⟨K₂, hK₂, hmu⟩ := abs_mu_le_of_gammaFacts hΓ
-  set K₁ : ℝ := (∫ u, ‖k u‖) + ∫ u, ‖deriv (deriv k) u‖ with hK₁
+  obtain ⟨K₂, hK₂, hmu⟩ := hμ
+  set K₁ : ℝ := (∫ u, ‖k u‖) + ∫ u, ‖deriv (deriv k) u‖
   have hK₁nn : 0 ≤ K₁ := by positivity
-  have hmeas : AEStronglyMeasurable (fun τ : ℝ => paperFT k τ * (mu τ : ℂ)) :=
+  have hmeas : AEStronglyMeasurable (fun τ : ℝ => paperFT k τ * (μ τ : ℂ)) :=
     (integrable_paperFT_ofReal (integrable_fourier_of_contDiff_two hk hkc)).aestronglyMeasurable.mul
-      (Complex.continuous_ofReal.comp hΓ.smooth.continuous).aestronglyMeasurable
+      (Complex.continuous_ofReal.comp hcont).aestronglyMeasurable
   have hdom : Integrable (fun τ : ℝ => 2 * K₁ * K₂ * (1 + ‖τ‖) ^ (-(3 / 2) : ℝ)) :=
     (integrable_one_add_norm (by rw [Module.finrank_self]; norm_num)).const_mul _
   refine hdom.mono' hmeas (Eventually.of_forall fun τ => ?_)
   rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, Real.norm_eq_abs]
   have hb : 0 < 1 + |τ| := by linarith [abs_nonneg τ]
   have h1 : ‖paperFT k τ‖ * (1 + τ ^ 2) ≤ K₁ := norm_paperFT_mul_one_add_sq_le hk hΛ τ
-  have h2 : |mu τ| ≤ K₂ * (1 + |τ|) ^ (1 / 2 : ℝ) := hmu τ
+  have h2 : |μ τ| ≤ K₂ * (1 + |τ|) ^ (1 / 2 : ℝ) := hmu τ
   have hsq : (1 + |τ|) ^ (2 : ℝ) ≤ 2 * (1 + τ ^ 2) := by
     rw [Real.rpow_two]; nlinarith [sq_abs τ, sq_nonneg (1 - |τ|)]
-  -- (1+|τ|)^{1/2} ≤ 2(1+τ²)(1+|τ|)^{-3/2}
   have key : (1 + |τ|) ^ (1 / 2 : ℝ) ≤ 2 * (1 + τ ^ 2) * (1 + |τ|) ^ (-(3 / 2) : ℝ) := by
     rw [show (1 / 2 : ℝ) = 2 + (-(3 / 2)) by norm_num, Real.rpow_add hb]
     exact mul_le_mul_of_nonneg_right hsq (Real.rpow_nonneg hb.le _)
-  calc ‖paperFT k τ‖ * |mu τ|
+  calc ‖paperFT k τ‖ * |μ τ|
       ≤ ‖paperFT k τ‖ * (K₂ * (1 + |τ|) ^ (1 / 2 : ℝ)) := by gcongr
     _ ≤ ‖paperFT k τ‖ * (K₂ * (2 * (1 + τ ^ 2) * (1 + |τ|) ^ (-(3 / 2) : ℝ))) := by gcongr
     _ = (‖paperFT k τ‖ * (1 + τ ^ 2)) * (2 * K₂ * (1 + |τ|) ^ (-(3 / 2) : ℝ)) := by ring
-    _ ≤ K₁ * (2 * K₂ * (1 + |τ|) ^ (-(3 / 2) : ℝ)) := by
-        gcongr
+    _ ≤ K₁ * (2 * K₂ * (1 + |τ|) ^ (-(3 / 2) : ℝ)) := by gcongr
     _ = 2 * K₁ * K₂ * (1 + |τ|) ^ (-(3 / 2) : ℝ) := by ring
+
+/-- From H-Γ: `|μ(τ)| ≤ K₂ (1+|τ|)^{1/2}` for all τ. -/
+theorem abs_mu_le_of_gammaFacts (hΓ : GammaFacts) :
+    ∃ K₂ : ℝ, 0 ≤ K₂ ∧ ∀ τ : ℝ, |mu τ| ≤ K₂ * (1 + |τ|) ^ (1 / 2 : ℝ) :=
+  abs_le_of_stirling one_pos hΓ.smooth.continuous (by simpa using hΓ.stirling)
+
+/-- `k ∈ C_c²(ℝ)` and H-Γ ⇒ `h_k · μ` integrable on ℝ. -/
+theorem integrable_paperFT_mul_mu {k : ℝ → ℂ} (hk : ContDiff ℝ 2 k) (hkc : HasCompactSupport k)
+    (hΓ : GammaFacts) : Integrable (fun τ : ℝ => paperFT k τ * (mu τ : ℂ)) :=
+  integrable_paperFT_mul_of_sqrt_growth hk hkc hΓ.smooth.continuous (abs_mu_le_of_gammaFacts hΓ)
 
 /-- **The bridge.**  The literature-form explicit formula [eq:EFstd] (`EF_lit`) together with the
 Stirling-type facts H-Γ for μ (already a field of `PaperInputs`) implies the paper's

@@ -118,7 +118,7 @@ theorem abs_sub_midpoint_le (t a b : ℝ) : |t - (a + b) / 2| ≤ (|t - a| + |t 
   exact div_le_div_of_nonneg_right (abs_add_le _ _) zero_le_two
 
 /-- **core estimate** (see file header). -/
-theorem entry_core {w g : ℝ → ℂ} {a b T ε Cg W W' : ℝ} (hT : 0 < T) (ha : T ≤ a) (hb : T ≤ b)
+theorem entry_core {w g : ℝ → ℂ} {a b T ε Cg W W' : ℝ} (hT : 0 < T) (ha : T ≤ a) (_hb : T ≤ b)
     (hwc : Continuous w) (hgc : Continuous g)
     (hε : 0 ≤ ε) (hCg : 0 ≤ Cg) (hW : 0 ≤ W) (hW' : 0 ≤ W')
     (hw : ∀ t, ‖w t‖ ≤ W * (cauchyK a t * cauchyK b t))

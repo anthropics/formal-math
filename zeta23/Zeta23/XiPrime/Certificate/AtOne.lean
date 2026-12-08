@@ -86,38 +86,40 @@ def kap9Flat : ℝ := 100905635384 / 88388425125
 /-- the quartic κ₉. -/
 def kap9Quartic : ℝ := 277244140547469154168336 / 245053976636191319722125
 
-theorem jWin_D1_one_vFlat_le : jWin D1 1 vFlat ≤ 12517210259 / 88388425125 + eps9 := by
-  have h := jWin_one_le_of_le (v := vFlat) (w := fun r => 1 - r) (continuousOn_D1 _)
-    (continuous_D1trunc 9).continuousOn (by fun_prop) (fun r hr => by linarith [hr.2])
-    (e := eps9) (fun r hr => D1_le_D1trunc9_add hr.1 hr.2) (fun r _ => vConv_vFlat r)
-  rw [jWin_trunc9_vFlat, two_integral_vConv_vFlat, mul_one] at h
-  exact h
+private theorem jWin_D1_one_sandwich {v w : ℝ → ℝ} {J I : ℝ} (hw : ContinuousOn w (Icc 0 1))
+    (hw0 : ∀ r ∈ Icc (0:ℝ) 1, 0 ≤ w r) (hvw : ∀ r ∈ Icc (0:ℝ) 1, vConv v r = w r)
+    (hJ : jWin (D1trunc 9) 1 v = J) (hI : 2 * ∫ r in (0:ℝ)..1, w r = I) :
+    J ≤ jWin D1 1 v ∧ jWin D1 1 v ≤ J + eps9 * I := by
+  refine ⟨?_, ?_⟩
+  · have h := jWin_one_le_of_le (continuous_D1trunc 9).continuousOn (continuousOn_D1 _) hw hw0
+      (e := 0) (fun r hr => by linarith [D1trunc_le_D1 9 hr.1]) hvw
+    rw [hJ] at h; linarith
+  · have h := jWin_one_le_of_le (continuousOn_D1 _) (continuous_D1trunc 9).continuousOn hw hw0
+      (e := eps9) (fun r hr => D1_le_D1trunc9_add hr.1 hr.2) hvw
+    rwa [hJ, hI] at h
 
-theorem le_jWin_D1_one_vFlat : 12517210259 / 88388425125 ≤ jWin D1 1 vFlat := by
-  have h := jWin_one_le_of_le (v := vFlat) (w := fun r => 1 - r)
-    (continuous_D1trunc 9).continuousOn (continuousOn_D1 _) (by fun_prop)
-    (fun r hr => by linarith [hr.2]) (e := 0)
-    (fun r hr => by linarith [D1trunc_le_D1 9 hr.1]) (fun r _ => vConv_vFlat r)
-  rw [jWin_trunc9_vFlat] at h
-  linarith
+private def jWin_D1_one_vFlat_sandwich :=
+  jWin_D1_one_sandwich (w := fun r => 1 - r) (by fun_prop) (fun r hr => by linarith [hr.2])
+    (fun r _ => vConv_vFlat r) jWin_trunc9_vFlat two_integral_vConv_vFlat
+
+private def jWin_D1_one_vQuartic_sandwich :=
+  jWin_D1_one_sandwich (w := convQ) (by unfold convQ; fun_prop) (fun _ hr => convQ_nonneg hr)
+    (fun r _ => vConv_vQuartic r) jWin_trunc9_vQuartic two_integral_convQ
+
+theorem jWin_D1_one_vFlat_le : jWin D1 1 vFlat ≤ 12517210259 / 88388425125 + eps9 := by
+  simpa using jWin_D1_one_vFlat_sandwich.2
+
+theorem le_jWin_D1_one_vFlat : 12517210259 / 88388425125 ≤ jWin D1 1 vFlat :=
+  jWin_D1_one_vFlat_sandwich.1
 
 theorem jWin_D1_one_vQuartic_le :
     jWin D1 1 vQuartic ≤ 29965280330934234270211 / 285991090937677125000000
-      + eps9 * (2777 / 3000 : ℝ) ^ 2 := by
-  have h := jWin_one_le_of_le (v := vQuartic) (w := convQ) (continuousOn_D1 _)
-    (continuous_D1trunc 9).continuousOn (by unfold convQ; fun_prop) (fun r hr => convQ_nonneg hr)
-    (e := eps9) (fun r hr => D1_le_D1trunc9_add hr.1 hr.2) (fun r _ => vConv_vQuartic r)
-  rw [jWin_trunc9_vQuartic, two_integral_convQ] at h
-  exact h
+      + eps9 * (2777 / 3000 : ℝ) ^ 2 :=
+  jWin_D1_one_vQuartic_sandwich.2
 
 theorem le_jWin_D1_one_vQuartic :
-    29965280330934234270211 / 285991090937677125000000 ≤ jWin D1 1 vQuartic := by
-  have h := jWin_one_le_of_le (v := vQuartic) (w := convQ)
-    (continuous_D1trunc 9).continuousOn (continuousOn_D1 _) (by unfold convQ; fun_prop)
-    (fun r hr => convQ_nonneg hr) (e := 0)
-    (fun r hr => by linarith [D1trunc_le_D1 9 hr.1]) (fun r _ => vConv_vQuartic r)
-  rw [jWin_trunc9_vQuartic] at h
-  linarith
+    29965280330934234270211 / 285991090937677125000000 ≤ jWin D1 1 vQuartic :=
+  jWin_D1_one_vQuartic_sandwich.1
 
 /-- **flat window:** κ₉ ≤ κ₁(1, vFlat) ≤ κ₉ + ε₉. -/
 theorem kappaXi_one_vFlat_mem : kappaXi 1 vFlat ∈ Icc kap9Flat (kap9Flat + eps9) := by

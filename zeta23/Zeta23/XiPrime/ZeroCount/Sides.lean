@@ -14,7 +14,6 @@ Zeta23/XiPrime/ZeroCount/Sides.lean — the Y′/Y pieces of the half-contour ar
         (up to the sign of the first), so each log moves by ≤ π (ArgBound (A); RvM.vertical_two for ζ).
 -/
 import Zeta23.XiPrime.ZeroCount.Landau
-import Zeta23.XiPrime.ZeroCount.ArgBound
 import Zeta23.XiPrime.ZeroCount.Contour
 import Zeta23.RvM.Backlund
 
@@ -81,35 +80,24 @@ lemma logDeriv_Yfn_two {t : ℝ} (hG : Gfn (2 + t * I) ≠ 0) (ht : 2 ≤ |t|) :
     logDeriv Yfn (2 + t * I)
       = logDeriv Pneg (2 + t * I) + logDeriv riemannZeta (2 + t * I) + logDeriv Gfn (2 + t * I) := by
   set s : ℂ := 2 + t * I with hs
-  have hopen : IsOpen {z : ℂ | 1 < z.re} := isOpen_lt continuous_const Complex.continuous_re
-  have hsU : s ∈ {z : ℂ | 1 < z.re} := by simp [hs]
   set F : ℂ → ℂ := fun z => (-1 : ℂ) * (Pneg z * (riemannZeta z * Gfn z)) with hFdef
   have hev : Yfn =ᶠ[𝓝 s] F := by
-    filter_upwards [hopen.mem_nhds hsU] with z hz
-    have hz0 : 0 < z.re := lt_trans zero_lt_one hz
-    have hz1 : z ≠ 1 := fun h => by rw [h] at hz; simp at hz
-    rw [Yfn_eq_factor hz0 hz1 (riemannZeta_ne_zero_of_one_lt_re hz)]
-    simp only [hFdef, Pneg, Gfn]
-    ring
-  have hP : Pneg s ≠ 0 := by
-    intro h
-    have := re_Pneg_two t
-    rw [← hs, h] at this
-    simp at this
-    nlinarith [sq_abs t]
-  have hζ : riemannZeta s ≠ 0 := zeta_two_line_ne_zero t
-  have hdP : DifferentiableAt ℂ Pneg s := (Pneg_analyticAt s).differentiableAt
-  have hdζ : DifferentiableAt ℂ riemannZeta s := differentiableAt_riemannZeta (two_line_ne_one t)
-  have hdG : DifferentiableAt ℂ Gfn s := (Gfn_analyticAt_two t).differentiableAt
-  have h1 : logDeriv Yfn s = logDeriv F s := by
-    rw [logDeriv_apply, logDeriv_apply, hev.deriv_eq, hev.eq_of_nhds]
-  rw [h1, hFdef, logDeriv_const_mul s (-1 : ℂ) (by norm_num)]
-  have h2 : logDeriv (fun z => Pneg z * (riemannZeta z * Gfn z)) s
-      = logDeriv Pneg s + logDeriv (fun z => riemannZeta z * Gfn z) s :=
-    logDeriv_mul s hP (mul_ne_zero hζ hG) hdP (hdζ.mul hdG)
-  have h3 : logDeriv (fun z => riemannZeta z * Gfn z) s = logDeriv riemannZeta s + logDeriv Gfn s :=
-    logDeriv_mul s hζ hG hdζ hdG
-  rw [h2, h3]
+    filter_upwards [(isOpen_lt continuous_const Complex.continuous_re).mem_nhds
+      (show (1 : ℝ) < s.re by simp [hs])] with z hz
+    rw [Yfn_eq_factor (lt_trans zero_lt_one hz) (fun h => by rw [h] at hz; simp at hz)
+      (riemannZeta_ne_zero_of_one_lt_re hz)]
+    simp only [hFdef, Pneg, Gfn]; ring
+  have hP : Pneg s ≠ 0 := fun h => by
+    have := re_Pneg_two t; rw [← hs, h] at this; simp at this; nlinarith [sq_abs t]
+  have hζ := zeta_two_line_ne_zero t
+  have hdP := (Pneg_analyticAt s).differentiableAt
+  have hdζ := differentiableAt_riemannZeta (two_line_ne_one t)
+  have hdG := (Gfn_analyticAt_two t).differentiableAt
+  rw [show logDeriv Yfn s = logDeriv F s by
+      rw [logDeriv_apply, logDeriv_apply, hev.deriv_eq, hev.eq_of_nhds],
+    hFdef, logDeriv_const_mul s (-1 : ℂ) (by norm_num),
+    logDeriv_mul (f := Pneg) (g := fun z => riemannZeta z * Gfn z) s hP (mul_ne_zero hζ hG) hdP (hdζ.mul hdG),
+    logDeriv_mul (f := riemannZeta) (g := Gfn) s hζ hG hdζ hdG]
   ring
 
 lemma intervalIntegrable_logDeriv_two {f : ℂ → ℂ} {T₁ T₂ : ℝ}
@@ -147,40 +135,24 @@ theorem vertical_bound : ∃ t₁ : ℝ, 2 ≤ t₁ ∧ ∀ T₁ T₂ : ℝ, t�
     simp only
     rw [logDeriv_Yfn_two (hGne t ht) (hfacts t ht).1]
     ring
-  have hIP : IntervalIntegrable (fun t : ℝ => logDeriv Pneg (2 + t * I) * I) volume T₁ T₂ :=
-    intervalIntegrable_logDeriv_two fun t ht => by
-      rw [uIcc_of_le h12] at ht
-      exact ⟨Pneg_analyticAt _, hPne t ht⟩
-  have hIZ : IntervalIntegrable (fun t : ℝ => logDeriv riemannZeta (2 + t * I) * I) volume T₁ T₂ :=
-    intervalIntegrable_logDeriv_two fun t _ =>
-      ⟨Zeta23.WeilEF.analyticAt_riemannZeta (two_line_ne_one t), zeta_two_line_ne_zero t⟩
-  have hIG : IntervalIntegrable (fun t : ℝ => logDeriv Gfn (2 + t * I) * I) volume T₁ T₂ :=
-    intervalIntegrable_logDeriv_two fun t ht => by
-      rw [uIcc_of_le h12] at ht
-      exact ⟨Gfn_analyticAt_two t, hGne t ht⟩
+  have hIP := intervalIntegrable_logDeriv_two (T₁ := T₁) (T₂ := T₂) fun t ht => by
+    rw [uIcc_of_le h12] at ht; exact ⟨Pneg_analyticAt _, hPne t ht⟩
+  have hIZ := intervalIntegrable_logDeriv_two (T₁ := T₁) (T₂ := T₂) fun t _ =>
+    ⟨Zeta23.WeilEF.analyticAt_riemannZeta (two_line_ne_one t), zeta_two_line_ne_zero t⟩
+  have hIG := intervalIntegrable_logDeriv_two (T₁ := T₁) (T₂ := T₂) fun t ht => by
+    rw [uIcc_of_le h12] at ht; exact ⟨Gfn_analyticAt_two t, hGne t ht⟩
   rw [integral_congr hcongr, integral_add (hIP.add hIZ) hIG, integral_add hIP hIZ]
   simp only [Complex.add_im]
-  -- the three bounds
-  have e2 : ∀ t : ℝ, (((2 : ℝ) : ℂ) + t * I) = (2 : ℂ) + t * I := fun t => by push_cast; ring
+  have e2 : ∀ t : ℝ, (((2 : ℝ) : ℂ) + t * I) = (2 : ℂ) + t * I := fun _ => by push_cast; ring
   have b1 : |(∫ t in T₁..T₂, logDeriv Pneg (2 + t * I) * I).im| ≤ Real.pi := by
-    have := abs_im_integral_logDeriv_vertical_le_pi (f := Pneg) (σ := 2) h12
+    simpa only [e2] using abs_im_integral_logDeriv_vertical_le_pi (f := Pneg) (σ := 2) h12
       (fun t _ => by rw [e2]; exact Pneg_analyticAt _) (fun t ht => by rw [e2]; exact (hfacts t ht).2.2)
-    simpa only [e2] using this
-  have b2 : |(∫ t in T₁..T₂, logDeriv riemannZeta (2 + t * I) * I).im| ≤ Real.pi :=
-    Zeta23.RvM.vertical_two T₁ T₂
+  have b2 := Zeta23.RvM.vertical_two T₁ T₂
   have b3 : |(∫ t in T₁..T₂, logDeriv Gfn (2 + t * I) * I).im| ≤ Real.pi := by
-    have := abs_im_integral_logDeriv_vertical_le_pi (f := Gfn) (σ := 2) h12
+    simpa only [e2] using abs_im_integral_logDeriv_vertical_le_pi (f := Gfn) (σ := 2) h12
       (fun t _ => by rw [e2]; exact Gfn_analyticAt_two t)
       (fun t ht => by rw [e2]; linarith [(hfacts t ht).2.1])
-    simpa only [e2] using this
-  calc |(∫ t in T₁..T₂, logDeriv Pneg (2 + t * I) * I).im
-        + (∫ t in T₁..T₂, logDeriv riemannZeta (2 + t * I) * I).im
-        + (∫ t in T₁..T₂, logDeriv Gfn (2 + t * I) * I).im|
-      ≤ |(∫ t in T₁..T₂, logDeriv Pneg (2 + t * I) * I).im|
-        + |(∫ t in T₁..T₂, logDeriv riemannZeta (2 + t * I) * I).im|
-        + |(∫ t in T₁..T₂, logDeriv Gfn (2 + t * I) * I).im| := abs_add_three _ _ _
-    _ ≤ Real.pi + Real.pi + Real.pi := by gcongr
-    _ = 3 * Real.pi := by ring
+  exact (abs_add_three _ _ _).trans (by linarith)
 
 end ZeroCount
 end XiPrime

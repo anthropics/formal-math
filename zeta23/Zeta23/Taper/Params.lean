@@ -12,7 +12,6 @@ pulling Taper/Decay, Taper/Fourier.  Hypotheses: `hP : P.Valid`,
 `hwL : 8 * P.w ≤ P.L T` ([eq:wrange]).  The remaining Params-layer facts (φ̂/Φ, ψ, g, A_φ,
 Plancherel) are in the umbrella Zeta23/Taper.lean.
 -/
-import Zeta23.Taper.Basic
 import Zeta23.Taper.Norms
 import Zeta23.Taper.Strip
 
@@ -25,22 +24,10 @@ namespace Params
 variable (P : Params) (T : ℝ)
 
 theorem phi_eq : P.phi T = Taper.phi P.ϱ (P.L T) P.w := rfl
-theorem a_eq : P.a T = Taper.aConst P.ϱ (P.L T) P.w := rfl
-theorem b_eq : P.b T = Taper.bConst P.ϱ (P.L T) P.w := rfl
-theorem phiHat_eq : P.phiHat T = Taper.phiHat P.ϱ (P.L T) P.w := rfl
-theorem phiHatR_eq : P.phiHatR T = Taper.phiHatR P.ϱ (P.L T) P.w := rfl
-theorem Phi_eq : P.Phi T = Taper.Phi P.ϱ (P.L T) P.w := rfl
-theorem PhiR_eq : P.PhiR T = Taper.PhiR P.ϱ (P.L T) P.w := rfl
-theorem g_eq : P.g T = Taper.g P.ϱ (P.L T) P.w := rfl
-theorem Aphi_eq : P.Aphi T = Taper.Aphi P.ϱ (P.L T) P.w := rfl
 theorem crho_eq : P.crho = Taper.cRho P.ϱ := rfl
 
-/-- ψ (value `L` at `r = 0`); see `Taper.psi`.  Since Defs uses the same body,
-`P.psi T = P.psi' T` is `rfl` (`psi_eq_psi'`); both names are available. -/
+/-- ψ (value `L` at `r = 0`); see `Taper.psi`. -/
 noncomputable def psi' (r : ℝ) : ℝ := Taper.psi P.ϱ (P.L T) P.w r
-
-theorem psi_eq_psi' : P.psi T = P.psi' T := rfl
-theorem psi_eq : P.psi T = Taper.psi P.ϱ (P.L T) P.w := rfl
 
 /-- `C₁ := ‖φ''‖₁` [prop:tail]. -/
 noncomputable def C1 : ℝ := Taper.C1 P.ϱ (P.L T) P.w
@@ -84,7 +71,6 @@ theorem b_le_a : P.b T ≤ P.a T := Taper.bConst_le_aConst hP.taper (w_pos hP) (
 theorem a_le_one : P.a T ≤ 1 := Taper.aConst_le_one hP.taper (w_pos hP) (two_w_le hwL hP)
 theorem one_sub_le_b : 1 - 2 * P.w / P.L T ≤ P.b T :=
   Taper.one_sub_le_bConst hP.taper (w_pos hP) (two_w_le hwL hP)
-theorem b_nonneg : 0 ≤ P.b T := Taper.bConst_nonneg hP.taper (w_pos hP) (two_w_le hwL hP)
 theorem three_quarters_le_b : 3 / 4 ≤ P.b T := by
   have h1 := one_sub_le_b hP hwL
   have hL : 0 < P.L T := by linarith [hP.one_le_w]

@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 -/
 /-
 Zeta23/ThmD/BridgeD.lean — the Montgomery–Taylor window is an admissible window:
-`AdmWindow (phiD ϱ λ L w) L w (cDT ϱ λ)`, using the estimates of Zeta23/ThmD/Window.lean;
+`AdmWindow (phiD ϱ λ L w) L w (cDT ϱ λ)`, directly from `admWindow_phiM (modFactor_cosD ...)`;
 the §5 local hypotheses for the D-data then come from Zeta23/ThmD/WindowCore.lean.
 -/
 import Zeta23.ThmD.WindowLocalHyps
@@ -21,27 +21,11 @@ namespace ThmD
 
 variable {ϱ : ℝ → ℝ} {lam L w : ℝ}
 
-lemma four_le_cDT (hϱ : TaperProfile ϱ) (lam : ℝ) : 4 ≤ cDT ϱ lam := by
-  unfold cDT
-  have h := Taper.four_le_cRho hϱ
-  nlinarith [sq_nonneg lam]
-
 /-- **The Montgomery–Taylor window is admissible** (paper §7.1, sentence 1: even, C_c²,
 same support, ‖φ_D'‖₁, ‖(φ_D²)'‖₁ ≤ 2, second-derivative norms ≪ 1/w). -/
 theorem admWindow_phiD (hϱ : TaperProfile ϱ) (h0 : 0 < lam) (h1 : lam ≤ 1) (hw : 1 ≤ w)
-    (hwL : 8 * w ≤ L) : AdmWindow (phiD ϱ lam L w) L w (cDT ϱ lam) where
-  one_le_w := hw
-  w8 := hwL
-  four_le_c := four_le_cDT hϱ lam
-  even := phiD_even
-  nonneg := phiD_nonneg hϱ
-  le_one := phiD_le_one hϱ
-  contDiff := phiD_contDiff hϱ h0 h1 (by linarith) (by linarith)
-  support := fun _ hu => phiD_eq_zero hϱ (by linarith) hu
-  l1_deriv := integral_abs_deriv_phiD_le hϱ h0 h1 (by linarith) (by linarith)
-  l1_deriv_sq := integral_abs_deriv_phiD_sq_le hϱ h0 h1 (by linarith) (by linarith)
-  l1_deriv2 := integral_abs_deriv2_phiD_le hϱ h0 h1 hw hwL
-  l1_deriv2_sq := integral_abs_deriv2_phiD_sq_le hϱ h0 h1 hw hwL
+    (hwL : 8 * w ≤ L) : AdmWindow (phiD ϱ lam L w) L w (cDT ϱ lam) :=
+  admWindow_phiM (modFactor_cosD h0 h1 (by linarith)) hϱ hw hwL
 
 /-! ## Params-level wrappers (the D-analogue of `Params.localFun`) -/
 

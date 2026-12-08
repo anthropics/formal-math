@@ -22,7 +22,6 @@ The analytic side conditions they ask for (φ̂ real/conj-symmetric, lem:poisson
 import Zeta23.ThmD.ParamsD
 import Zeta23.ZeroSide
 import Zeta23.Tail
-import Zeta23.Hypotheses.GzGp
 
 noncomputable section
 
@@ -54,10 +53,7 @@ theorem atD_tau_eq (P : Params) (T : ℝ) (k : ℤ) :
 
 /-! ### Eventual side conditions in T -/
 
-lemma tendsto_L (hP : P.Valid) : Tendsto P.L atTop atTop := by
-  have h : Tendsto (fun T : ℝ => Real.log (T / (2 * Real.pi))) atTop atTop :=
-    Real.tendsto_log_atTop.comp (tendsto_id.atTop_div_const (by positivity))
-  exact (h.const_mul_atTop hP.lam_pos).congr fun T => by simp [Params.L, l]
+lemma tendsto_L (hP : P.Valid) : Tendsto P.L atTop atTop := Tail.tendsto_L_atTop P hP
 
 lemma eventually_w8 (hP : P.Valid) : ∀ᶠ T in atTop, 8 * P.w ≤ P.L T :=
   (tendsto_L hP).eventually_ge_atTop _
@@ -75,11 +71,6 @@ theorem aD_range_of (hP : P.Valid) {T : ℝ} (h8 : 8 * P.w ≤ P.L T) (h4π : 4 
   calc (1 : ℝ) / 2 ≤ AdmWindow.bv (P.phiD T) (P.L T) :=
         bv_phiD_ge_half hP.taper hP.lam_pos hP.lam_le_one hP.one_le_w h8 h4π
     _ ≤ AdmWindow.av (P.phiD T) (P.L T) := hW.bv_le_av
-
-theorem eventually_aD_range {P : Params} (hP : P.Valid) :
-    ∀ᶠ T in atTop, 1 / 2 ≤ (P.atD T).a T ∧ (P.atD T).a T ≤ 1 := by
-  filter_upwards [eventually_w8 hP, eventually_w4pi hP] with T h8 h4π
-  exact aD_range_of hP h8 h4π
 
 /-! ### lem:poisson for φ_D and prop:block -/
 
@@ -108,14 +99,19 @@ theorem eventually_blockInputsD (Z : ZeroConfig) {P : Params} (hP : P.Valid) :
 
 /-! ### The H-EF bridge for φ_D -/
 
+/-- Shared smoothness and support side conditions for `P.atD T` (used in `GzGpD_of` and `ThmDE`). -/
+lemma atD_smooth_support (hP : P.Valid) {T : ℝ} (h8 : 8 * P.w ≤ P.L T) :
+    0 < P.L T ∧ ContDiff ℝ 2 (fun u => ((P.atD T).phi T u : ℂ)) ∧
+      tsupport ((P.atD T).phi T) ⊆ Icc (-(P.L T / 2)) (P.L T / 2) := by
+  have hW := admWindow_params hP h8
+  refine ⟨by linarith [hP.one_le_w], ?_, ?_⟩
+  · rw [Params.atD_phi_valid T hP]; exact hW.vC_contDiff
+  · rw [Params.atD_phi_valid T hP]; exact closure_minimal hW.support_subset isClosed_Icc
+
 theorem GzGpD_of (Z : ZeroConfig) (H : PaperInputs Z) (hP : P.Valid) {T : ℝ}
     (h8 : 8 * P.w ≤ P.L T) : Z.Gz (P.atD T) T = (P.atD T).Gp T := by
-  have hW := admWindow_params hP h8
-  have hL : 0 < P.L T := by linarith [hP.one_le_w]
-  refine Z.Gz_eq_Gp (P.atD T) T H.EF hL ?_ ?_
-  · rw [Params.atD_phi_valid T hP]; exact hW.vC_contDiff
-  · rw [Params.atD_phi_valid T hP]
-    exact closure_minimal hW.support_subset isClosed_Icc
+  obtain ⟨hL, hC, hS⟩ := atD_smooth_support hP h8
+  exact Z.Gz_eq_Gp (P.atD T) T H.EF hL hC hS
 
 theorem eventually_GzGpD (Z : ZeroConfig) (H : PaperInputs Z) {P : Params} (hP : P.Valid) :
     ∀ᶠ T in atTop, Z.Gz (P.atD T) T = (P.atD T).Gp T := by
@@ -142,31 +138,27 @@ theorem hdecayD (hP : P.Valid) {T : ℝ} (h8 : 8 * P.w ≤ P.L T) (r y : ℝ) (h
     (hz : (r : ℂ) - I * y ≠ 0) :
     ‖(P.atD T).phiHat T (r - I * y)‖
       ≤ Real.exp ((P.atD T).L T / 4) * C1D P T / ‖(r : ℂ) - I * y‖ ^ 2 := by
-  have hW := admWindow_params hP h8
-  have hL : 0 ≤ P.L T := hW.L_pos.le
-  rw [atD_phiHat hP, Params.atD_L, le_div_iff₀ (by positivity)]
-  refine le_trans (hW.norm_vHat_mul_sq_le _) ?_
-  unfold C1D
-  gcongr
-  have him : ((r : ℂ) - I * y).im = -y := by simp
-  rw [him, abs_neg]
-  nlinarith
+  rw [atD_phiHat hP, Params.atD_L]
+  exact (admWindow_params hP h8).norm_vHat_sub_I_mul_le r y hy hz
+
+theorem eventually_tailPackageD_of_localCount (Z : ZeroConfig) {P : Params} (hP : P.Valid)
+    {A₀ : ℝ} (hA₀ : 1 ≤ A₀)
+    (hloc : ∀ t : ℝ, (Z.N t (t + 1) : ℝ) ≤ A₀ * Real.log (|t| + 3)) :
+    ∃ θ₀ : ℝ → ℝ, (∀ᶠ T in atTop, Assembly.TailInputs Z (P.atD T) T (θ₀ T)) ∧
+      ∃ C : ℝ, ∀ᶠ T in atTop, θ₀ T ≤ C * l T * T ^ (P.lam / 2 - 1) :=
+  Tail.eventually_tailPackage_of Z hP P.atD (fun _ => rfl) hA₀ hloc (C1D P)
+    (C1D_nonneg P) (R := cDT P.ϱ P.lam / 2)
+    ((eventually_w8 hP).mono fun T h8 => by linarith [C1D_le hP h8])
+    ((eventually_w8 hP).mono fun T h8 r y hy hz => hdecayD hP h8 r y hy hz)
+    (by filter_upwards [eventually_w8 hP, eventually_w4pi hP] with T h8 h4π
+        linarith [(aD_range_of hP h8 h4π).1])
+    (Eventually.of_forall fun T z => GzGp.phiHat_conj _ T z)
 
 theorem eventually_tailPackageD (Z : ZeroConfig) (H : PaperInputs Z) {P : Params} (hP : P.Valid) :
     ∃ θ₀ : ℝ → ℝ, (∀ᶠ T in atTop, Assembly.TailInputs Z (P.atD T) T (θ₀ T)) ∧
       ∃ C : ℝ, ∀ᶠ T in atTop, θ₀ T ≤ C * l T * T ^ (P.lam / 2 - 1) := by
   obtain ⟨A₀, hA₀, hloc⟩ := H.RvM.local_count
-  refine ⟨fun T => Tail.theta0 A₀ (Real.exp (P.L T / 4) * C1D P T) T, ?_, ?_⟩
-  · have hL2 : ∀ᶠ T in atTop, 2 ≤ P.L T := (tendsto_L hP).eventually_ge_atTop 2
-    filter_upwards [eventually_ge_atTop Tail.T₀, hL2, eventually_w8 hP, eventually_w4pi hP]
-      with T hT hL h8 h4π
-    have HT : Tail.TailHyp Z (P.atD T) T A₀ (C1D P T) :=
-      { hT := hT, hL := hL, hA₀ := hA₀, hloc := hloc, hC₁ := C1D_nonneg P T,
-        hdecay := fun r y hy hz => hdecayD hP h8 r y hy hz }
-    have ha : 0 < (P.atD T).a T := by linarith [(aD_range_of hP h8 h4π).1]
-    exact HT.tailInputs ha (fun z => GzGp.phiHat_conj _ T z)
-  · exact Tail.eventually_theta0_le P hP hA₀ (C1D P) (C1D_nonneg P) (R := cDT P.ϱ P.lam / 2)
-      ((eventually_w8 hP).mono fun T h8 => by linarith [C1D_le hP h8])
+  exact eventually_tailPackageD_of_localCount Z hP hA₀ hloc
 
 end ThmD
 end Zeta23

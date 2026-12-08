@@ -80,10 +80,10 @@ lemma star_dotProduct_mulVec_eq {A : Matrix ι ι ℂ} (hA : A.IsHermitian) (x :
   have hsc : star x ᵥ* U = star c := by
     rw [hc_def, star_mulVec, show (star U)ᴴ = U from conjTranspose_conjTranspose U]
   conv_lhs => rw [← RHLinalg.specMap_id hA]
-  unfold RHLinalg.specMap
+  unfold RHLinalg.specMap Matrix.IsHermitian.cfc
   rw [conjStarAlgAut_apply, ← Matrix.mulVec_mulVec, ← Matrix.mulVec_mulVec,
     dotProduct_mulVec (star x) U, hsc, ← hc_def]
-  simp only [id, dotProduct, mulVec_diagonal, Pi.star_apply, Complex.star_def]
+  simp only [id, dotProduct, mulVec_diagonal, Function.comp_apply, Pi.star_apply, Complex.star_def]
   push_cast
   refine Finset.sum_congr rfl fun i _ => ?_
   rw [← Complex.conj_mul', mul_left_comm]
@@ -107,41 +107,27 @@ lemma abs_eigenvalue_le {C : ℝ} (hb : EigenBound C) {freq δ : ι → ℝ} (h 
     |(Mmat_isHermitian freq δ).eigenvalues j| ≤ C := by
   set hM := Mmat_isHermitian freq δ
   set ν : ℝ := hM.eigenvalues j
-  set v : ι → ℂ := ⇑(hM.eigenvectorBasis j) with hvdef
+  set v : ι → ℂ := ⇑(hM.eigenvectorBasis j)
   have hv : Mmat freq δ *ᵥ v = ν • v := hM.mulVec_eigenvectorBasis j
   have hunit : ∑ n, ‖v n‖ ^ 2 = 1 := by
-    have h1 : ‖hM.eigenvectorBasis j‖ = 1 := hM.eigenvectorBasis.orthonormal.1 j
-    rw [← EuclideanSpace.norm_sq_eq, h1, one_pow]
-  -- the eigen-relation in `eigen_bound`'s shape, with μ := −ν
+    rw [← EuclideanSpace.norm_sq_eq, hM.eigenvectorBasis.orthonormal.1 j, one_pow]
   have heig : ∀ m, ∑ n ∈ Finset.univ.erase m,
       ((Real.sqrt (δ m) * Real.sqrt (δ n) / (freq m - freq n) : ℝ) : ℂ) * v n
-        = ((-ν : ℝ) : ℂ) * Complex.I * v m := by
-    intro m
+        = ((-ν : ℝ) : ℂ) * Complex.I * v m := fun m => by
     have hm := congrFun hv m
     simp only [Matrix.mulVec, dotProduct, Pi.smul_apply, Complex.real_smul] at hm
-    -- Σ_s (k m s) I v s = ν v m ; drop the diagonal term (k m m = 0)
-    have hsplit : ∑ s, Mmat freq δ m s * v s
-        = ∑ s ∈ Finset.univ.erase m, (kfun freq δ m s : ℂ) * Complex.I * v s := by
-      rw [← Finset.add_sum_erase _ _ (Finset.mem_univ m)]
-      simp [Mmat, kfun]
-    rw [hsplit] at hm
-    have hk : ∀ s ∈ Finset.univ.erase m, (kfun freq δ m s : ℂ) * Complex.I * v s
-        = Complex.I * (((Real.sqrt (δ m) * Real.sqrt (δ s) / (freq m - freq s) : ℝ) : ℂ) * v s) := by
-      intro s hs
-      have hsm : m ≠ s := fun e => (Finset.mem_erase.mp hs).1 e.symm
-      simp only [kfun, if_neg hsm]; ring
+    rw [← Finset.add_sum_erase _ _ (Finset.mem_univ m), show Mmat freq δ m m * v m = 0 by simp [Mmat, kfun],
+      zero_add] at hm
+    have hk : ∀ s ∈ Finset.univ.erase m, Mmat freq δ m s * v s
+        = Complex.I * (((Real.sqrt (δ m) * Real.sqrt (δ s) / (freq m - freq s) : ℝ) : ℂ) * v s) :=
+      fun s hs => by simp only [Mmat, kfun, if_neg (Ne.symm (Finset.mem_erase.mp hs).1)]; ring
     rw [Finset.sum_congr rfl hk, ← Finset.mul_sum] at hm
-    -- I * X = ν v_m  ⇒  X = (−ν) I v_m
-    have hI : Complex.I ≠ 0 := Complex.I_ne_zero
-    calc ∑ n ∈ Finset.univ.erase m,
-          ((Real.sqrt (δ m) * Real.sqrt (δ n) / (freq m - freq n) : ℝ) : ℂ) * v n
-        = -Complex.I * (Complex.I * ∑ n ∈ Finset.univ.erase m,
+    calc _ = -Complex.I * (Complex.I * ∑ n ∈ Finset.univ.erase m,
             ((Real.sqrt (δ m) * Real.sqrt (δ n) / (freq m - freq n) : ℝ) : ℂ) * v n) := by
           rw [← mul_assoc, neg_mul, Complex.I_mul_I, neg_neg, one_mul]
       _ = -Complex.I * ((ν : ℂ) * v m) := by rw [hm]
       _ = ((-ν : ℝ) : ℂ) * Complex.I * v m := by push_cast; ring
-  have := hb ι freq δ h v hunit (-ν) heig
-  simpa using this
+  simpa using hb ι freq δ h v hunit (-ν) heig
 
 /-- The Hermitian form of `M` is bounded by `C ‖y‖²`. -/
 lemma norm_form_le {C : ℝ} (hb : EigenBound C) {freq δ : ι → ℝ} (h : Adm freq δ) (y : ι → ℂ) :
@@ -157,40 +143,27 @@ lemma norm_form_le {C : ℝ} (hb : EigenBound C) {freq δ : ι → ℝ} (h : Adm
 Montgomery–Vaughan weighted Hilbert inequality (diagonal / literature form, Zeta23/MV.lean). -/
 theorem mvDiag_of_eigenBound {C : ℝ} (hb : EigenBound C) : MVDiag C := by
   intro ι _ _ freq δ x hinj hpos hadm
-  have h : Adm freq δ := ⟨hinj, hpos, hadm⟩
-  -- y_r := x_r / √δ_r
   set y : ι → ℂ := fun r => x r / (Real.sqrt (δ r) : ℂ) with hydef
-  have hsq : ∀ r, (Real.sqrt (δ r) : ℂ) ≠ 0 := fun r => by
-    exact_mod_cast (Real.sqrt_pos.mpr (hpos r)).ne'
-  have hxy : ∀ r, x r = (Real.sqrt (δ r) : ℂ) * y r := fun r => by
-    simp only [hydef]; field_simp [hsq r]
-  -- Σ ‖y_r‖² = Σ ‖x_r‖²/δ_r
-  have hnorm : ∑ r, ‖y r‖ ^ 2 = ∑ r, ‖x r‖ ^ 2 / δ r := by
-    refine Finset.sum_congr rfl fun r _ => ?_
-    simp only [hydef, norm_div, Complex.norm_real, Real.norm_eq_abs,
-      abs_of_nonneg (Real.sqrt_nonneg _), div_pow, Real.sq_sqrt (hpos r).le]
-  -- the double sum is rewritten termwise:
-  -- Σ_{r,s} [r≠s] x_r x̄_s/(λ_r−λ_s) = Σ_r Σ_s y_r conj(y_s) k_{rs}
+  have hsq : ∀ r, (Real.sqrt (δ r) : ℂ) ≠ 0 := fun r => by exact_mod_cast (Real.sqrt_pos.mpr (hpos r)).ne'
+  have hxy : ∀ r, x r = (Real.sqrt (δ r) : ℂ) * y r := fun r => by simp only [hydef]; field_simp [hsq r]
+  have hnorm : ∑ r, ‖y r‖ ^ 2 = ∑ r, ‖x r‖ ^ 2 / δ r :=
+    Finset.sum_congr rfl fun r _ => by
+      simp only [hydef, norm_div, Complex.norm_real, Real.norm_eq_abs,
+        abs_of_nonneg (Real.sqrt_nonneg _), div_pow, Real.sq_sqrt (hpos r).le]
   have hterm : ∀ r s, (if r = s then (0 : ℂ) else x r * conj (x s) / ((freq r - freq s : ℝ) : ℂ))
-      = y r * conj (y s) * (kfun freq δ r s : ℂ) := by
-    intro r s
+      = y r * conj (y s) * (kfun freq δ r s : ℂ) := fun r s => by
     by_cases hrs : r = s
     · simp [hrs, kfun]
-    · rw [if_neg hrs]
-      simp only [kfun, if_neg hrs, hxy r, hxy s, map_mul, Complex.conj_ofReal]
-      have hf : ((freq r - freq s : ℝ) : ℂ) ≠ 0 := by
-        exact_mod_cast sub_ne_zero.mpr (fun e => hrs (hinj e))
-      push_cast
-      field_simp
+    · have : ((freq r - freq s : ℝ) : ℂ) ≠ 0 := by exact_mod_cast sub_ne_zero.mpr (fun e => hrs (hinj e))
+      simp only [kfun, if_neg hrs, hxy r, hxy s, map_mul, Complex.conj_ofReal]; push_cast; field_simp
   have hsum : (∑ r, ∑ s, if r = s then (0 : ℂ) else x r * conj (x s) / ((freq r - freq s : ℝ) : ℂ))
       = conj (star y ⬝ᵥ (Mmat freq δ *ᵥ y)) * Complex.I := by
     simp only [hterm, dotProduct, Matrix.mulVec, Mmat, Pi.star_apply, Complex.star_def, map_sum,
       map_mul, Complex.conj_conj, Complex.conj_ofReal, Complex.conj_I, Finset.sum_mul, Finset.mul_sum]
-    refine Finset.sum_congr rfl fun r _ => Finset.sum_congr rfl fun s _ => ?_
-    have : Complex.I * Complex.I = -1 := Complex.I_mul_I
-    linear_combination (y r * conj (y s) * (kfun freq δ r s : ℂ)) * this
+    exact Finset.sum_congr rfl fun r _ => Finset.sum_congr rfl fun s _ => by
+      linear_combination (y r * conj (y s) * (kfun freq δ r s : ℂ)) * Complex.I_mul_I
   rw [hsum, norm_mul, Complex.norm_I, mul_one, Complex.norm_conj, ← hnorm]
-  exact norm_form_le hb h y
+  exact norm_form_le hb ⟨hinj, hpos, hadm⟩ y
 
 /-- … hence the bilinear H-MV of `Hypotheses.lean` with constant `2C` (polarization). -/
 theorem mvHilbert_of_eigenBound {C : ℝ} (hC : 0 < C) (hb : EigenBound C) :

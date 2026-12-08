@@ -10,7 +10,6 @@ were produced first, as a self-contained development (namespace `RHLinalg`) acco
 like all Lean code in this repository, written by Claude, under the direction of the paper's authors — and are
 incorporated here unchanged; they have no upstream outside this project (see README § Provenance and attribution).
 -/
-import Zeta23.LinAlg.PosIndex
 import Zeta23.LinAlg.VonNeumann
 import Zeta23.LinAlg.HermitianPosPart
 
@@ -63,24 +62,14 @@ lemma sum_sq_diff_lower {p m : ι → ℝ} (hm : ∀ i, 0 ≤ m i)
     {r : ℕ} (hr : #{i | p i ≠ 0} ≤ r) {c : ℝ} (hc : 0 ≤ c) :
     c * (∑ i, p i) - c ^ 2 / 4 * r - 2 * c * (∑ i, m i) ≤ ∑ i, (p i - m i) ^ 2 := by
   classical
-  set s : Finset ι := {i | p i ≠ 0} with hs_def
-  -- Pointwise: `(pᵢ−mᵢ)² ≥ c·pᵢ − 2c·mᵢ − (c²/4)·1_{i∈s}`.
-  have hptwise : ∀ i ∈ (univ : Finset ι),
-      c * p i - 2 * c * m i - (if i ∈ s then c ^ 2 / 4 else 0) ≤ (p i - m i) ^ 2 := by
-    intro i _
-    rcases eq_or_ne (p i) 0 with hi | hi
-    · have his : i ∉ s := by simp [hs_def, mem_filter, hi]
-      rw [if_neg his, hi]
-      nlinarith [hm i, sq_nonneg (m i)]
-    · have his : i ∈ s := by simp [hs_def, mem_filter, hi]
-      rw [if_pos his]
-      nlinarith [sq_ge_linear (p i - m i) c, hm i]
-  have hsum := sum_le_sum hptwise
-  simp only [sum_sub_distrib, ← mul_sum, sum_ite_mem, univ_inter, sum_const,
-    nsmul_eq_mul] at hsum
-  have hcard : (#s : ℝ) * (c ^ 2 / 4) ≤ r * (c ^ 2 / 4) :=
-    mul_le_mul_of_nonneg_right (Nat.cast_le.mpr hr) (by positivity)
-  linarith
+  set s : Finset ι := {i | p i ≠ 0}
+  have hsum := sum_le_sum (s := univ) fun i _ =>
+    show c * p i - 2 * c * m i - (if i ∈ s then c ^ 2 / 4 else 0) ≤ (p i - m i) ^ 2 by
+      by_cases hi : p i = 0
+      · rw [if_neg (by simp [s, hi]), hi]; nlinarith [hm i, sq_nonneg (m i)]
+      · rw [if_pos (by simp [s, hi])]; nlinarith [sq_ge_linear (p i - m i) c, hm i]
+  simp only [sum_sub_distrib, ← mul_sum, sum_ite_mem, univ_inter, sum_const, nsmul_eq_mul] at hsum
+  linarith [mul_le_mul_of_nonneg_right (Nat.cast_le (α := ℝ).mpr hr) (by positivity : 0 ≤ c ^ 2 / 4)]
 
 /-- **Sum estimate B** (second elementary estimate in the proof of [lem:ranktrace]). For `q ≥ 0` with at most `b`
 indices where `q` is nonzero: `∑qᵢ² ≥ 2c·∑qᵢ − c²·b`. -/
@@ -88,21 +77,14 @@ lemma sum_sq_lower_of_card_pos_le {q : ι → ℝ}
     {b : ℕ} (hb : #{i | q i ≠ 0} ≤ b) (c : ℝ) :
     2 * c * (∑ i, q i) - c ^ 2 * b ≤ ∑ i, (q i) ^ 2 := by
   classical
-  set s : Finset ι := {i | q i ≠ 0} with hs_def
-  have hptwise : ∀ i ∈ (univ : Finset ι),
-      2 * c * q i - (if i ∈ s then c ^ 2 else 0) ≤ (q i) ^ 2 := by
-    intro i _
-    rcases eq_or_ne (q i) 0 with hi | hi
-    · have his : i ∉ s := by simp [hs_def, mem_filter, hi]
-      rw [if_neg his, hi]; simp
-    · have his : i ∈ s := by simp [hs_def, mem_filter, hi]
-      rw [if_pos his]; exact sq_ge_linear' (q i) c
-  have hsum := sum_le_sum hptwise
-  simp only [sum_sub_distrib, ← mul_sum, sum_ite_mem, univ_inter, sum_const,
-    nsmul_eq_mul] at hsum
-  have hcard : (#s : ℝ) * c ^ 2 ≤ b * c ^ 2 :=
-    mul_le_mul_of_nonneg_right (Nat.cast_le.mpr hb) (sq_nonneg c)
-  linarith
+  set s : Finset ι := {i | q i ≠ 0}
+  have hsum := sum_le_sum (s := univ) fun i _ =>
+    show 2 * c * q i - (if i ∈ s then c ^ 2 else 0) ≤ (q i) ^ 2 by
+      by_cases hi : q i = 0
+      · rw [if_neg (by simp [s, hi]), hi]; simp
+      · rw [if_pos (by simp [s, hi])]; exact sq_ge_linear' (q i) c
+  simp only [sum_sub_distrib, ← mul_sum, sum_ite_mem, univ_inter, sum_const, nsmul_eq_mul] at hsum
+  linarith [mul_le_mul_of_nonneg_right (Nat.cast_le (α := ℝ).mpr hb) (sq_nonneg c)]
 
 end Elementary
 
@@ -167,93 +149,42 @@ theorem rank_trace_ineq {P Q : Matrix n n 𝕜}
     c * rtrace P - c ^ 2 / 4 * r + 2 * c * rtrace Q - c ^ 2 * b
       ≤ frobSq (P + Q) := by
   classical
-  -- Positive/negative parts of `Q`.
-  set Qp := hermPosPart hQ with hQp_def
-  set Qm := hermNegPart hQ with hQm_def
+  set Qp := hermPosPart hQ
+  set Qm := hermNegPart hQ
   have hQdec : Q = Qp - Qm := (hermPosPart_sub_hermNegPart hQ).symm
-  have hQp_psd : Qp.PosSemidef := hermPosPart_posSemidef hQ
-  have hQm_psd : Qm.PosSemidef := hermNegPart_posSemidef hQ
-  have hQpQm : Qp * Qm = 0 := hermPosPart_mul_hermNegPart hQ
-  have hQmQp : Qm * Qp = 0 := hermNegPart_mul_hermPosPart hQ
-  have hrkQp : Qp.rank ≤ b := by
-    rw [hQp_def, rank_hermPosPart hQ]; exact hb
-  -- Sorted eigenvalues on `Fin d`.
-  set d := Fintype.card n
-  set p : Fin d → ℝ := hP.isHermitian.eigenvalues₀
-  set m : Fin d → ℝ := hQm_psd.isHermitian.eigenvalues₀
-  have hp_nn : ∀ k, 0 ≤ p k := fun k => by
-    rw [show p k = hP.isHermitian.eigenvalues (eigEquiv k) from
-      (eigenvalues_eigEquiv hP.isHermitian k).symm]
-    exact hP.eigenvalues_nonneg _
+  have hQp_psd := hermPosPart_posSemidef hQ
+  have hQm_psd := hermNegPart_posSemidef hQ
+  set p := hP.isHermitian.eigenvalues₀
+  set m := hQm_psd.isHermitian.eigenvalues₀
   have hm_nn : ∀ k, 0 ≤ m k := fun k => by
-    rw [show m k = hQm_psd.isHermitian.eigenvalues (eigEquiv k) from
-      (eigenvalues_eigEquiv hQm_psd.isHermitian k).symm]
+    rw [show m k = hQm_psd.isHermitian.eigenvalues (eigEquiv k) from (eigenvalues_eigEquiv _ k).symm]
     exact hQm_psd.eigenvalues_nonneg _
-  -- `#{k : pₖ ≠ 0} = rank P ≤ r`.
   have hp_card : #{k | p k ≠ 0} ≤ r := by
-    calc #{k | p k ≠ 0}
-        = #{i | hP.isHermitian.eigenvalues i ≠ 0} :=
-          (card_eigenvalues_reindex hP.isHermitian (· ≠ 0)).symm
-      _ = P.rank := by
-          rw [hP.isHermitian.rank_eq_card_non_zero_eigs, Fintype.card_subtype]
-      _ ≤ r := hr
-  -- Trace/frobSq identities reindexed to `Fin d`.
-  have htraceP : rtrace P = ∑ k, p k := by
-    rw [rtrace_eq_sum_eigenvalues hP.isHermitian]
-    exact sum_eigenvalues_reindex hP.isHermitian id
-  have htraceQm : rtrace Qm = ∑ k, m k := by
-    rw [rtrace_eq_sum_eigenvalues hQm_psd.isHermitian]
-    exact sum_eigenvalues_reindex hQm_psd.isHermitian id
-  have hfrobP : frobSq P = ∑ k, (p k) ^ 2 := by
-    rw [frobSq_hermitian_eq_sum_sq_eigenvalues hP.isHermitian]
-    exact sum_eigenvalues_reindex hP.isHermitian (· ^ 2)
-  have hfrobQm : frobSq Qm = ∑ k, (m k) ^ 2 := by
-    rw [frobSq_hermitian_eq_sum_sq_eigenvalues hQm_psd.isHermitian]
-    exact sum_eigenvalues_reindex hQm_psd.isHermitian (· ^ 2)
-  -- Step 1: Frobenius expansion.
-  have hexpand : frobSq (P + Q)
-      = frobSq P + 2 * RCLike.re (P * Qp).trace - 2 * RCLike.re (P * Qm).trace
-        + frobSq Qp + frobSq Qm := by
-    have h1 : frobSq (-Qm) = frobSq Qm := by
-      unfold frobSq; rw [conjTranspose_neg, neg_mul_neg]
-    have h2 : RCLike.re (Qp * -Qm).trace = 0 := by
-      rw [mul_neg, hQpQm]; simp
-    rw [hQdec, frobSq_add_hermitian hP.isHermitian
-        (hQp_psd.isHermitian.sub hQm_psd.isHermitian),
-      sub_eq_add_neg Qp Qm,
-      frobSq_add_hermitian hQp_psd.isHermitian hQm_psd.isHermitian.neg,
-      h1, h2, mul_add, mul_neg, trace_add, trace_neg, map_add, map_neg]
-    ring
-  -- Step 2: drop `tr(PQ₊) ≥ 0`.
-  have hPQp : 0 ≤ RCLike.re (P * Qp).trace := trace_mul_nonneg_of_posSemidef hP hQp_psd
-  -- Step 3: von Neumann on `P, Q₋`.
-  have hvN : RCLike.re (P * Qm).trace ≤ ∑ k, p k * m k :=
-    vonNeumann_trace_ineq hP.isHermitian hQm_psd.isHermitian
-  -- Step 4: the von Neumann step gives `frobSq P − 2 tr(PQ₋) + frobSq Q₋ ≥ ∑(pₖ−mₖ)²`.
-  have hstep4 : ∑ k, (p k - m k) ^ 2
-      ≤ frobSq P - 2 * RCLike.re (P * Qm).trace + frobSq Qm := by
-    have hsplit : ∑ k, (p k - m k) ^ 2
-        = ∑ k, (p k)^2 - 2 * ∑ k, p k * m k + ∑ k, (m k)^2 := by
-      simp only [sub_sq, Finset.sum_add_distrib, Finset.sum_sub_distrib,
-        Finset.mul_sum, mul_assoc]
-    rw [hsplit, hfrobP, hfrobQm]; linarith
-  -- Step 5: elementary estimate A.
-  have hstep5 : c * rtrace P - c^2/4 * r - 2 * c * rtrace Qm
-      ≤ ∑ k, (p k - m k) ^ 2 := by
-    rw [htraceP, htraceQm]
+    rw [← card_eigenvalues_reindex hP.isHermitian (· ≠ 0), ← Fintype.card_subtype,
+      ← hP.isHermitian.rank_eq_card_non_zero_eigs]
+    exact hr
+  have hexpand : frobSq (P + Q) = frobSq P + 2 * RCLike.re (P * Qp).trace
+      - 2 * RCLike.re (P * Qm).trace + frobSq Qp + frobSq Qm := by
+    have h1 : frobSq (-Qm) = frobSq Qm := by unfold frobSq; rw [conjTranspose_neg, neg_mul_neg]
+    have h2 : RCLike.re (Qp * -Qm).trace = 0 := by rw [mul_neg, hermPosPart_mul_hermNegPart hQ]; simp
+    rw [hQdec, frobSq_add_hermitian hP.isHermitian (hQp_psd.isHermitian.sub hQm_psd.isHermitian),
+      sub_eq_add_neg Qp Qm, frobSq_add_hermitian hQp_psd.isHermitian hQm_psd.isHermitian.neg,
+      h1, h2, mul_add, mul_neg, trace_add, trace_neg, map_add, map_neg]; ring
+  have hstep4 : ∑ k, (p k - m k) ^ 2 ≤ frobSq P - 2 * RCLike.re (P * Qm).trace + frobSq Qm := by
+    have hsplit : ∑ k, (p k - m k) ^ 2 = ∑ k, (p k) ^ 2 - 2 * ∑ k, p k * m k + ∑ k, (m k) ^ 2 := by
+      simp only [sub_sq, Finset.sum_add_distrib, Finset.sum_sub_distrib, Finset.mul_sum, mul_assoc]
+    rw [hsplit, ← sum_eigenvalues_reindex hP.isHermitian (· ^ 2), ← frobSq_hermitian_eq_sum_sq_eigenvalues,
+      ← sum_eigenvalues_reindex hQm_psd.isHermitian (· ^ 2), ← frobSq_hermitian_eq_sum_sq_eigenvalues]
+    linarith [vonNeumann_trace_ineq hP.isHermitian hQm_psd.isHermitian]
+  have hstep5 : c * rtrace P - c ^ 2 / 4 * r - 2 * c * rtrace Qm ≤ ∑ k, (p k - m k) ^ 2 := by
+    rw [rtrace_eq_sum_eigenvalues hP.isHermitian, sum_eigenvalues_reindex hP.isHermitian (fun x => x),
+      rtrace_eq_sum_eigenvalues hQm_psd.isHermitian, sum_eigenvalues_reindex hQm_psd.isHermitian (fun x => x)]
     exact sum_sq_diff_lower hm_nn hp_card hc.le
-  -- Step 6: elementary estimate B on `Q₊`.
-  have hstep6 : 2 * c * rtrace Qp - c^2 * b ≤ frobSq Qp := by
-    rw [hQp_def, rtrace_hermPosPart, frobSq_hermPosPart]
-    refine sum_sq_lower_of_card_pos_le ?_ c
-    calc #{i | (hQ.eigenvalues i)⁺ ≠ 0}
-        = #{i | 0 < hQ.eigenvalues i} := by
-          congr 1; ext i; simp [posPart_eq_zero, not_le]
-      _ ≤ b := hb
-  -- Step 7: combine. `rtrace Q = rtrace Qp − rtrace Qm`.
-  have htraceQ : 2 * c * rtrace Q = 2 * c * rtrace Qp - 2 * c * rtrace Qm := by
-    rw [hQdec, rtrace_sub]; ring
-  linarith [hstep4, hstep5, hstep6, hPQp, hexpand, htraceQ]
+  have hstep6 : 2 * c * rtrace Qp - c ^ 2 * b ≤ frobSq Qp := by
+    rw [rtrace_hermPosPart, frobSq_hermPosPart]
+    exact sum_sq_lower_of_card_pos_le (by unfold posIndex at hb; convert hb using 2; ext i; simp [posPart_eq_zero, not_le]) c
+  have htraceQ : 2 * c * rtrace Q = 2 * c * rtrace Qp - 2 * c * rtrace Qm := by rw [hQdec, rtrace_sub]; ring
+  linarith [trace_mul_nonneg_of_posSemidef hP hQp_psd]
 
 /-- **Rank–trace inequality, `c = 2` form** (paper `lem:ranktrace`,
 "in particular"). Rearranged: `r ≥ 2 tr P + 4 tr Q − 4b − ‖P+Q‖_F²`. -/

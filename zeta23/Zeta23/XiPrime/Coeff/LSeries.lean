@@ -54,45 +54,28 @@ lemma lamC_conv_xiCoeffJ (Λs : ℂ) (N : ℕ) :
       = ∑ j ∈ Finset.range (Ω N), (Λs⁻¹) ^ (j + 1) * ((lamLogConv (j + 1) N : ℝ) : ℂ) := by
   rw [LSeries.convolution_def]
   simp only
-  have hexp : ∀ p ∈ N.divisorsAntidiagonal,
-      lamC p.1 * xiCoeffJ Λs p.2
-        = ∑ j ∈ Finset.range (Ω N), lamC p.1 * ((Λs⁻¹) ^ (j + 1) * ((lamLogConv j p.2 : ℝ) : ℂ)) := by
-    intro p hp
-    have hΩ : Ω p.2 ≤ Ω N := by
-      have := cardFactors_of_mem_divisorsAntidiagonal hp; omega
-    rw [xiCoeffJ_eq_sum_range_of_le Λs hΩ, mul_sum]
-  rw [sum_congr rfl hexp, sum_comm]
+  rw [sum_congr rfl fun p hp => by
+      rw [xiCoeffJ_eq_sum_range_of_le Λs (show Ω p.2 ≤ Ω N by have := cardFactors_of_mem_divisorsAntidiagonal hp; omega), mul_sum],
+    sum_comm]
   refine sum_congr rfl fun j _ => ?_
-  rw [← lam_mul_lamLogConv j, ArithmeticFunction.mul_apply]
-  push_cast
-  rw [mul_sum]
-  refine sum_congr rfl fun p _ => ?_
-  simp only [lamC_apply]
-  ring
+  rw [← lam_mul_lamLogConv j, ArithmeticFunction.mul_apply]; push_cast; rw [mul_sum]
+  exact sum_congr rfl fun p _ => by simp only [lamC_apply]; ring
 
 /-- **the convolution identity**, pointwise:  Λ⋆·C_J(N) − (Λ ∗ C_J)(N) = Λ(N) log N  (Λ⋆ ≠ 0). -/
 theorem xiCoeffJ_identity {Λs : ℂ} (hΛ : Λs ≠ 0) (N : ℕ) :
     Λs * xiCoeffJ Λs N - (lamC ⍟ xiCoeffJ Λs) N = lamLogC N := by
-  rw [lamC_conv_xiCoeffJ]
-  unfold xiCoeffJ
-  rw [mul_sum]
-  have h1 : ∀ j ∈ Finset.range (Ω N),
-      Λs * ((Λs⁻¹) ^ (j + 1) * ((lamLogConv j N : ℝ) : ℂ)) = (Λs⁻¹) ^ j * ((lamLogConv j N : ℝ) : ℂ) := by
-    intro j _
-    calc Λs * ((Λs⁻¹) ^ (j + 1) * ((lamLogConv j N : ℝ) : ℂ))
-        = (Λs * Λs⁻¹) * ((Λs⁻¹) ^ j * ((lamLogConv j N : ℝ) : ℂ)) := by rw [pow_succ]; ring
-      _ = (Λs⁻¹) ^ j * ((lamLogConv j N : ℝ) : ℂ) := by rw [mul_inv_cancel₀ hΛ, one_mul]
-  rw [sum_congr rfl h1, ← sum_sub_distrib,
-    Finset.sum_range_sub' (fun j => (Λs⁻¹) ^ j * ((lamLogConv j N : ℝ) : ℂ)),
+  rw [lamC_conv_xiCoeffJ, xiCoeffJ, mul_sum,
+    sum_congr rfl fun j _ => by
+      rw [pow_succ, show Λs * ((Λs⁻¹) ^ j * Λs⁻¹ * ((lamLogConv j N : ℝ) : ℂ))
+        = (Λs * Λs⁻¹) * ((Λs⁻¹) ^ j * ((lamLogConv j N : ℝ) : ℂ)) by ring, mul_inv_cancel₀ hΛ, one_mul],
+    ← sum_sub_distrib, Finset.sum_range_sub' (fun j => (Λs⁻¹) ^ j * ((lamLogConv j N : ℝ) : ℂ)),
     lamLogConv_eq_zero_of_le (le_refl (Ω N)), lamLogConv_zero_apply]
   simp [lamLogC]
 
 /-- the identity as an equality of sequences:  Λ·log = Λ⋆•C_J − Λ ∗ C_J. -/
 lemma lamLogC_eq {Λs : ℂ} (hΛ : Λs ≠ 0) :
-    lamLogC = (Λs • xiCoeffJ Λs) - (lamC ⍟ xiCoeffJ Λs) := by
-  funext N
-  simp only [Pi.sub_apply, Pi.smul_apply, smul_eq_mul]
-  exact (xiCoeffJ_identity hΛ N).symm
+    lamLogC = (Λs • xiCoeffJ Λs) - (lamC ⍟ xiCoeffJ Λs) :=
+  funext fun N => (xiCoeffJ_identity hΛ N).symm
 
 /-! ### helpers -/
 
@@ -102,15 +85,11 @@ lemma norm_xiCoeffJ_rpow_nonneg (Λs : ℂ) (σ : ℝ) (N : ℕ) : 0 ≤ ‖xiCo
 
 lemma sum_range_le_sum_Ioc {f : ℕ → ℝ} (hf : ∀ n, 0 ≤ f n) (hf0 : f 0 = 0) (n : ℕ) :
     ∑ i ∈ range n, f i ≤ ∑ i ∈ Ioc 0 n, f i := by
-  have hsub : range n ⊆ insert 0 (Ioc 0 n) := by
-    intro i hi
-    rw [mem_insert, mem_Ioc]
-    rcases Nat.eq_zero_or_pos i with h | h
+  have hsub : range n ⊆ insert 0 (Ioc 0 n) := fun i hi => by
+    rw [mem_insert, mem_Ioc]; rcases Nat.eq_zero_or_pos i with h | h
     · exact Or.inl h
     · exact Or.inr ⟨h, (mem_range.mp hi).le⟩
-  calc ∑ i ∈ range n, f i ≤ ∑ i ∈ insert 0 (Ioc 0 n), f i :=
-        sum_le_sum_of_subset_of_nonneg hsub fun i _ _ => hf i
-    _ = ∑ i ∈ Ioc 0 n, f i := by rw [sum_insert (by simp), hf0, zero_add]
+  exact (sum_le_sum_of_subset_of_nonneg hsub fun i _ _ => hf i).trans_eq (by rw [sum_insert (by simp), hf0, zero_add])
 
 /-- ‖term f s n‖ for our sequences: ‖C_J(N)‖ N^{-Re s}. -/
 lemma norm_term_xiCoeffJ (Λs s : ℂ) (N : ℕ) :
@@ -128,15 +107,18 @@ variable {σ₀ : ℝ}
 /-- A(σ) := Σ' Λ(n) n^{−σ}. -/
 def Asig (σ : ℝ) : ℝ := ∑' n : ℕ, Λ n * (n : ℝ) ^ (-σ)
 
-lemma summable_lam_rpow_of_gt_one {σ : ℝ} (hσ : 1 < σ) : Summable (fun n : ℕ => Λ n * (n : ℝ) ^ (-σ)) := by
-  have h := (ArithmeticFunction.LSeriesSummable_vonMangoldt
-    (s := ((σ : ℝ) : ℂ)) (by simp only [Complex.ofReal_re]; exact hσ)).norm
-  refine h.congr fun n => ?_
+private lemma norm_term_lamC (s : ℂ) (n : ℕ) (hs : s.re ≠ 0) :
+    ‖LSeries.term lamC s n‖ = Λ n * (n : ℝ) ^ (-s.re) := by
   rw [LSeries.norm_term_eq]
   rcases eq_or_ne n 0 with rfl | hn
-  · simp [Real.zero_rpow (by linarith : (-σ) ≠ 0)]
-  · rw [if_neg hn, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg ArithmeticFunction.vonMangoldt_nonneg,
-      Complex.ofReal_re, div_eq_mul_inv, Real.rpow_neg (Nat.cast_nonneg n)]
+  · simp [Real.zero_rpow (neg_ne_zero.mpr hs)]
+  · rw [if_neg hn, lamC_apply, Complex.norm_real, Real.norm_eq_abs,
+      abs_of_nonneg ArithmeticFunction.vonMangoldt_nonneg, div_eq_mul_inv, Real.rpow_neg (Nat.cast_nonneg n)]
+
+lemma summable_lam_rpow_of_gt_one {σ : ℝ} (hσ : 1 < σ) : Summable (fun n : ℕ => Λ n * (n : ℝ) ^ (-σ)) :=
+  (ArithmeticFunction.LSeriesSummable_vonMangoldt (s := ((σ : ℝ) : ℂ)) (by simpa using hσ)).norm.congr fun n => by
+    change ‖LSeries.term lamC ((σ : ℝ) : ℂ) n‖ = _
+    simpa using norm_term_lamC ((σ : ℝ) : ℂ) n (by simp; linarith)
 
 lemma lam_rpow_nonneg' (σ : ℝ) (n : ℕ) : 0 ≤ Λ n * (n : ℝ) ^ (-σ) :=
   mul_nonneg ArithmeticFunction.vonMangoldt_nonneg (Real.rpow_nonneg (Nat.cast_nonneg n) _)
@@ -174,88 +156,45 @@ lemma sum_norm_xiCoeffJ_rpow_le_gen (hσ₀ : 1 < σ₀) {Λs : ℂ} (hΛ : R0si
     rw [hxdef, inv_mul_le_iff₀ hΛpos]; unfold R0sig at hΛ; rw [← hσ', ← hA] at hΛ; linarith
   have hxA0 : 0 ≤ x * A := mul_nonneg hx0 hA0
   have hpt : ∀ N ∈ Ioc 0 X, ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-σ₀)
-      ≤ (1 / ε) * ∑ i ∈ range X, x ^ (i + 1) * ((Λ ^ (i + 1)) N * (N : ℝ) ^ (-σ')) := by
-    intro N hN
+      ≤ (1 / ε) * ∑ i ∈ range X, x ^ (i + 1) * ((Λ ^ (i + 1)) N * (N : ℝ) ^ (-σ')) := fun N hN => by
     have hN0 : (0:ℝ) < N := by exact_mod_cast (mem_Ioc.mp hN).1
-    have hΩ : Ω N ≤ X := (cardFactors_le_self N).trans (mem_Ioc.mp hN).2
-    have h1 := norm_xiCoeffJ_le Λs N
-    have hF0 : 0 ≤ Fmaj x N := Fmaj_nonneg hx0 N
-    have hr0 : (0:ℝ) ≤ (N:ℝ) ^ (-σ₀) := Real.rpow_nonneg hN0.le _
-    have hlog : Real.log N ≤ (1 / ε) * (N : ℝ) ^ ε := by
-      have := Real.log_le_rpow_div (Nat.cast_nonneg N) hε0
-      rw [div_eq_mul_one_div, mul_comm] at this
-      exact this
-    have hsplit : (N : ℝ) ^ ε * (N : ℝ) ^ (-σ₀) = (N : ℝ) ^ (-σ') := by
-      rw [← Real.rpow_add hN0, hsplitexp]
+    have hlog : Real.log N ≤ (1 / ε) * (N : ℝ) ^ ε :=
+      (Real.log_le_rpow_div (Nat.cast_nonneg N) hε0).trans_eq (by rw [div_eq_mul_one_div, mul_comm])
+    have := norm_xiCoeffJ_le Λs N; have := Fmaj_nonneg hx0 N
     calc ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-σ₀)
-        ≤ (Real.log N * Fmaj x N) * (N : ℝ) ^ (-σ₀) := mul_le_mul_of_nonneg_right h1 hr0
-      _ ≤ ((1 / ε) * (N : ℝ) ^ ε * Fmaj x N) * (N : ℝ) ^ (-σ₀) :=
-          mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hlog hF0) hr0
-      _ = (1 / ε) * (Fmaj x N * ((N : ℝ) ^ ε * (N : ℝ) ^ (-σ₀))) := by ring
-      _ = (1 / ε) * (Fmaj x N * (N : ℝ) ^ (-σ')) := by rw [hsplit]
+        ≤ (Real.log N * Fmaj x N) * (N : ℝ) ^ (-σ₀) := by gcongr
+      _ ≤ ((1 / ε) * (N : ℝ) ^ ε * Fmaj x N) * (N : ℝ) ^ (-σ₀) := by gcongr
+      _ = (1 / ε) * (Fmaj x N * (N : ℝ) ^ (-σ')) := by rw [← hsplitexp, Real.rpow_add hN0]; ring
       _ = (1 / ε) * ∑ i ∈ range X, x ^ (i + 1) * ((Λ ^ (i + 1)) N * (N : ℝ) ^ (-σ')) := by
-          rw [Fmaj_eq_sum_range_of_le x hΩ, sum_mul]
+          rw [Fmaj_eq_sum_range_of_le x ((cardFactors_le_self N).trans (mem_Ioc.mp hN).2), sum_mul]
           congr 1; exact sum_congr rfl fun i _ => by ring
-  have hε' : 0 ≤ 1 / ε := by positivity
   calc ∑ N ∈ Ioc 0 X, ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-σ₀)
-      ≤ ∑ N ∈ Ioc 0 X, (1 / ε) * ∑ i ∈ range X, x ^ (i + 1) * ((Λ ^ (i + 1)) N * (N : ℝ) ^ (-σ')) :=
-        sum_le_sum hpt
-    _ = (1 / ε) * ∑ i ∈ range X, x ^ (i + 1) * ∑ N ∈ Ioc 0 X, (Λ ^ (i + 1)) N * (N : ℝ) ^ (-σ') := by
-        rw [← mul_sum, sum_comm]
-        congr 1; exact sum_congr rfl fun i _ => by rw [mul_sum]
-    _ ≤ (1 / ε) * ∑ i ∈ range X, x ^ (i + 1) * (∑ n ∈ Ioc 0 X, Λ n * (n : ℝ) ^ (-σ')) ^ (i + 1) := by
-        refine mul_le_mul_of_nonneg_left (sum_le_sum fun i _ => ?_) hε'
-        exact mul_le_mul_of_nonneg_left
-          (sum_Ioc_pow_apply_le (SubmultWeight.rpow_neg σ') vonMangoldt_nonneg' X i) (pow_nonneg hx0 _)
+      ≤ (1 / ε) * ∑ i ∈ range X, x ^ (i + 1) * ∑ N ∈ Ioc 0 X, (Λ ^ (i + 1)) N * (N : ℝ) ^ (-σ') :=
+        (sum_le_sum hpt).trans_eq (by rw [← mul_sum, sum_comm]; congr 1; exact sum_congr rfl fun i _ => by rw [mul_sum])
     _ ≤ (1 / ε) * ∑ i ∈ range X, x ^ (i + 1) * A ^ (i + 1) := by
-        refine mul_le_mul_of_nonneg_left (sum_le_sum fun i _ => ?_) hε'
-        exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (sum_nonneg fun n _ => lam_rpow_nonneg' σ' n)
-          (sum_lam_rpow_le_Asig hσ'1 X) _) (pow_nonneg hx0 _)
+        gcongr with i
+        exact (sum_Ioc_pow_apply_le (SubmultWeight.rpow_neg σ') vonMangoldt_nonneg' X i).trans
+          (pow_le_pow_left₀ (sum_nonneg fun _ _ => lam_rpow_nonneg' σ' _) (sum_lam_rpow_le_Asig hσ'1 X) _)
     _ = (1 / ε) * ((x * A) * ∑ i ∈ range X, (x * A) ^ i) := by
-        congr 1
-        rw [mul_sum]
-        exact sum_congr rfl fun i _ => by rw [mul_pow]; ring
+        congr 1; rw [mul_sum]; exact sum_congr rfl fun i _ => by rw [mul_pow]; ring
     _ ≤ (1 / ε) * ((x * A) * 2) := by
-        refine mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left ?_ hxA0) hε'
-        calc ∑ i ∈ range X, (x * A) ^ i ≤ ∑ i ∈ range X, (1 / 2 : ℝ) ^ i :=
-              sum_le_sum fun i _ => pow_le_pow_left₀ hxA0 hxA i
-          _ ≤ 2 := sum_geometric_two_le X
-    _ = (4 / (σ₀ - 1)) * A / ‖Λs‖ := by
-        rw [hxdef, hε]
-        have : σ₀ - 1 ≠ 0 := by linarith
-        field_simp
-        ring
+        gcongr; exact (sum_le_sum fun i _ => pow_le_pow_left₀ hxA0 hxA i).trans (sum_geometric_two_le X)
+    _ = (4 / (σ₀ - 1)) * A / ‖Λs‖ := by rw [hxdef, hε]; have : σ₀ - 1 ≠ 0 := sub_ne_zero.mpr hσ₀.ne'; field_simp; ring
 
 /-- summability on the line σ₀. -/
 lemma summable_norm_xiCoeffJ_gen (hσ₀ : 1 < σ₀) {Λs : ℂ} (hΛ : R0sig σ₀ ≤ ‖Λs‖) :
-    Summable (fun N : ℕ => ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-σ₀)) := by
-  have hf : ∀ N, 0 ≤ ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-σ₀) := norm_xiCoeffJ_rpow_nonneg Λs σ₀
-  have hf0 : ‖xiCoeffJ Λs 0‖ * ((0:ℕ) : ℝ) ^ (-σ₀) = 0 := by simp
-  exact summable_of_sum_range_le hf fun n =>
-    (sum_range_le_sum_Ioc hf hf0 n).trans (sum_norm_xiCoeffJ_rpow_le_gen hσ₀ hΛ n)
-
-/-- **(C2) on any line σ₀ > 1.** -/
-theorem norm_xiCoeffJ_tsum_le_of_gt_one (σ₀ : ℝ) (hσ₀ : 1 < σ₀) :
-    ∃ R₀ C : ℝ, 0 < R₀ ∧ ∀ Λs : ℂ, R₀ ≤ ‖Λs‖ →
-      Summable (fun N : ℕ => ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-σ₀)) ∧
-      ∑' N, ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-σ₀) ≤ C / ‖Λs‖ := by
-  refine ⟨R0sig σ₀, (4 / (σ₀ - 1)) * Asig (sigAux σ₀), R0sig_pos σ₀, fun Λs hΛ => ?_⟩
-  have hf : ∀ N, 0 ≤ ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-σ₀) := norm_xiCoeffJ_rpow_nonneg Λs σ₀
-  have hf0 : ‖xiCoeffJ Λs 0‖ * ((0:ℕ) : ℝ) ^ (-σ₀) = 0 := by simp
-  have hbound : ∀ n, ∑ i ∈ range n, ‖xiCoeffJ Λs i‖ * (i : ℝ) ^ (-σ₀)
-      ≤ (4 / (σ₀ - 1)) * Asig (sigAux σ₀) / ‖Λs‖ :=
-    fun n => (sum_range_le_sum_Ioc hf hf0 n).trans (sum_norm_xiCoeffJ_rpow_le_gen hσ₀ hΛ n)
-  exact ⟨summable_of_sum_range_le hf hbound, Real.tsum_le_of_sum_range_le hf hbound⟩
+    Summable (fun N : ℕ => ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-σ₀)) :=
+  summable_of_sum_range_le (norm_xiCoeffJ_rpow_nonneg Λs σ₀) fun n =>
+    (sum_range_le_sum_Ioc (norm_xiCoeffJ_rpow_nonneg Λs σ₀) (by simp) n).trans
+      (sum_norm_xiCoeffJ_rpow_le_gen hσ₀ hΛ n)
 
 /-- summability of ‖C_J‖·N^{−σ} for σ ≥ σ₀. -/
 lemma summable_norm_xiCoeffJ_rpow_gen (hσ₀ : 1 < σ₀) {Λs : ℂ} (hΛ : R0sig σ₀ ≤ ‖Λs‖) {σ : ℝ} (hσ : σ₀ ≤ σ) :
-    Summable (fun N : ℕ => ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-σ)) := by
-  refine (summable_norm_xiCoeffJ_gen hσ₀ hΛ).of_nonneg_of_le (norm_xiCoeffJ_rpow_nonneg Λs σ) fun N => ?_
-  rcases Nat.eq_zero_or_pos N with rfl | hN
-  · have hσ0 : -σ ≠ 0 := by linarith
-    simp [Real.zero_rpow hσ0]
-  · refine mul_le_mul_of_nonneg_left ?_ (norm_nonneg _)
-    exact Real.rpow_le_rpow_of_exponent_le (by exact_mod_cast hN) (by linarith)
+    Summable (fun N : ℕ => ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-σ)) :=
+  (summable_norm_xiCoeffJ_gen hσ₀ hΛ).of_nonneg_of_le (norm_xiCoeffJ_rpow_nonneg Λs σ) fun N => by
+    rcases Nat.eq_zero_or_pos N with rfl | hN
+    · simp [Real.zero_rpow (show -σ ≠ 0 by linarith)]
+    · exact mul_le_mul_of_nonneg_left (Real.rpow_le_rpow_of_exponent_le (by exact_mod_cast hN) (by linarith)) (norm_nonneg _)
 
 /-- ‖A(s)‖ ≤ A(σ′) for Re s ≥ σ₀. -/
 lemma norm_LSeries_lamC_le_gen (hσ₀ : 1 < σ₀) {s : ℂ} (hs : σ₀ ≤ s.re) :
@@ -264,16 +203,14 @@ lemma norm_LSeries_lamC_le_gen (hσ₀ : 1 < σ₀) {s : ℂ} (hs : σ₀ ≤ s.
   have hσ' : sigAux σ₀ ≤ σ₀ := by unfold sigAux; linarith
   have hΛC : LSeriesSummable lamC s :=
     ArithmeticFunction.LSeriesSummable_vonMangoldt (by linarith : 1 < s.re)
-  unfold LSeries
-  refine (norm_tsum_le_tsum_norm hΛC.norm).trans ?_
-  refine hΛC.norm.tsum_le_tsum (fun n => ?_) (summable_lam_rpow_of_gt_one hσ'1)
-  rw [LSeries.norm_term_eq]
-  rcases eq_or_ne n 0 with rfl | hn
+  refine (norm_tsum_le_tsum_norm hΛC.norm).trans
+    (hΛC.norm.tsum_le_tsum (fun n => ?_) (summable_lam_rpow_of_gt_one hσ'1))
+  rw [norm_term_lamC s n (by linarith)]
+  rcases Nat.eq_zero_or_pos n with rfl | hn
   · simp
-  · rw [if_neg hn, lamC_apply, Complex.norm_real, Real.norm_eq_abs,
-      abs_of_nonneg ArithmeticFunction.vonMangoldt_nonneg, div_eq_mul_inv, ← Real.rpow_neg (Nat.cast_nonneg n)]
-    refine mul_le_mul_of_nonneg_left ?_ ArithmeticFunction.vonMangoldt_nonneg
-    exact Real.rpow_le_rpow_of_exponent_le (by exact_mod_cast Nat.pos_of_ne_zero hn) (by linarith)
+  · exact mul_le_mul_of_nonneg_left
+      (Real.rpow_le_rpow_of_exponent_le (by exact_mod_cast hn) (by linarith))
+      ArithmeticFunction.vonMangoldt_nonneg
 
 /-- **(C1) the closed form on any line σ₀ > 1**:  L(C_J, s) = B(s)/(Λ⋆ − A(s))  for σ₀ ≤ Re s, ‖Λ⋆‖ ≥ R₀(σ₀). -/
 theorem LSeries_xiCoeffJ_of_gt_one (σ₀ : ℝ) (hσ₀ : 1 < σ₀) :
@@ -283,40 +220,23 @@ theorem LSeries_xiCoeffJ_of_gt_one (σ₀ : ℝ) (hσ₀ : 1 < σ₀) :
       LSeries (fun N => xiCoeffJ Λs N) s
         = LSeries (fun n => ((Λ n * Real.log n : ℝ) : ℂ)) s / (Λs - LSeries (fun n => ((Λ n : ℝ) : ℂ)) s) := by
   refine ⟨R0sig σ₀, R0sig_pos σ₀, fun Λs hΛ s hs => ?_⟩
-  have hΛpos : 0 < ‖Λs‖ := lt_of_lt_of_le (R0sig_pos σ₀) hΛ
-  have hΛ0 : Λs ≠ 0 := norm_pos_iff.mp hΛpos
+  have hΛ0 : Λs ≠ 0 := norm_pos_iff.mp (lt_of_lt_of_le (R0sig_pos σ₀) hΛ)
   have hsumσ := summable_norm_xiCoeffJ_rpow_gen hσ₀ hΛ hs
-  have hCJ : LSeriesSummable (fun N => xiCoeffJ Λs N) s := by
-    refine Summable.of_norm ?_
-    exact hsumσ.congr fun N => (norm_term_xiCoeffJ Λs s N).symm
-  have hΛC : LSeriesSummable lamC s :=
-    ArithmeticFunction.LSeriesSummable_vonMangoldt (by linarith : 1 < s.re)
-  have hconv : LSeriesSummable (lamC ⍟ (fun N => xiCoeffJ Λs N)) s :=
-    (LSeriesHasSum.convolution hΛC.LSeriesHasSum hCJ.LSeriesHasSum).LSeriesSummable
-  have hsmul : LSeriesSummable (Λs • (fun N => xiCoeffJ Λs N)) s := hCJ.smul Λs
-  have hA := norm_LSeries_lamC_le_gen hσ₀ hs
-  have hne : Λs - LSeries lamC s ≠ 0 := by
-    intro h
+  have hCJ : LSeriesSummable (fun N => xiCoeffJ Λs N) s :=
+    Summable.of_norm (hsumσ.congr fun N => (norm_term_xiCoeffJ Λs s N).symm)
+  have hΛC : LSeriesSummable lamC s := ArithmeticFunction.LSeriesSummable_vonMangoldt (by linarith : 1 < s.re)
+  have hconv := (LSeriesHasSum.convolution hΛC.LSeriesHasSum hCJ.LSeriesHasSum).LSeriesSummable
+  have hne : Λs - LSeries lamC s ≠ 0 := fun h => by
     have : ‖Λs‖ = ‖LSeries lamC s‖ := by rw [sub_eq_zero.mp h]
-    unfold R0sig at hΛ; linarith [Asig_nonneg (sigAux σ₀)]
-  have hB : LSeries lamLogC s = LSeries (fun N => xiCoeffJ Λs N) s * (Λs - LSeries lamC s) := by
-    have hfun : lamLogC = (Λs • (fun N => xiCoeffJ Λs N)) - (lamC ⍟ (fun N => xiCoeffJ Λs N)) :=
-      lamLogC_eq hΛ0
-    rw [hfun, LSeries_sub hsmul hconv, LSeries_smul, LSeries_convolution' hΛC hCJ]
-    ring
+    unfold R0sig at hΛ; linarith [norm_LSeries_lamC_le_gen hσ₀ hs, Asig_nonneg (sigAux σ₀)]
   refine ⟨hsumσ, hne, ?_⟩
   change LSeries (fun N => xiCoeffJ Λs N) s = LSeries lamLogC s / (Λs - LSeries lamC s)
-  rw [eq_div_iff hne, hB]
+  rw [eq_div_iff hne, lamLogC_eq hΛ0, LSeries_sub (hCJ.smul Λs) hconv, LSeries_smul, LSeries_convolution' hΛC hCJ]
+  ring
 
 end general
 
 /-! ### the line Re s = 5/4 (the ξ′ explicit formula's contour): instances of the general statements -/
-
-/-- **(C2) absolute bound** at 5/4:  Σ' ‖C_J(N;Λ⋆)‖ N^{-5/4} ≤ C/‖Λ⋆‖ for ‖Λ⋆‖ ≥ R₀ (with summability). -/
-theorem norm_xiCoeffJ_tsum_le : ∃ R₀ C : ℝ, 0 < R₀ ∧ ∀ Λs : ℂ, R₀ ≤ ‖Λs‖ →
-    Summable (fun N : ℕ => ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-(5/4 : ℝ))) ∧
-    ∑' N, ‖xiCoeffJ Λs N‖ * (N : ℝ) ^ (-(5/4 : ℝ)) ≤ C / ‖Λs‖ :=
-  norm_xiCoeffJ_tsum_le_of_gt_one (5/4) (by norm_num)
 
 /-- **(C1) the closed form** at 5/4:  L(C_J, s) = B(s)/(Λ⋆ − A(s))  for 5/4 ≤ Re s and ‖Λ⋆‖ ≥ R₀. -/
 theorem LSeries_xiCoeffJ : ∃ R₀ : ℝ, 0 < R₀ ∧ ∀ Λs : ℂ, R₀ ≤ ‖Λs‖ → ∀ s : ℂ, 5 / 4 ≤ s.re →

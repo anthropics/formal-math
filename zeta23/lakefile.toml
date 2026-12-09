@@ -17,7 +17,7 @@ name = "Zeta23"
 
 # --- Comparator challenge/solution layer (README.md, "Verifying the statements"). Trusted:
 # ChallengeDeps + Challenge (Mathlib-only). Untrusted: Solution (imports Zeta23). Topic modules
-# (Challenge.XiPrime, Solution.XiPrime, ChallengeDeps.XiPrime) live under the matching directories.
+# (XiPrime and PairCeiling) live under the matching directories.
 [[lean_lib]]
 name = "ChallengeDeps"
 roots = ["ChallengeDeps"]

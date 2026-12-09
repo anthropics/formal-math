@@ -1,6 +1,6 @@
 # Audit record
 
-This file records the checks that were run on exactly the sources in this repository and how to reproduce them. Nothing here is part of the trusted base: a reader can re-run everything below, and can run the [comparator](https://github.com/leanprover/comparator) tool against the trusted statement files `Challenge.lean` and `Challenge/XiPrime.lean` (see README.md, "Verifying the statements with Comparator"). Paths and configuration names in the revision notes below are those of the revision they describe; since the Palomar-layout revision (last section) the challenge, solution and configuration files live at the top level of this directory (`comparator/config.json` → `comparator.json`, `comparator/config-xiprime.json` → `comparator-xiprime.json`, `comparator/PrintAxioms*.lean` → `scripts/PrintAxioms*.lean`).
+This file records the checks that were run on exactly the sources in this repository and how to reproduce them. Nothing here is part of the trusted base: a reader can re-run everything below, and can run the [comparator](https://github.com/leanprover/comparator) tool against the trusted statement files `Challenge.lean`, `Challenge/XiPrime.lean` and `Challenge/PairCeiling.lean` (see README.md, "Verifying the statements with Comparator"). Paths and configuration names in the revision notes below are those of the revision they describe; since the Palomar-layout revision (last section) the challenge, solution and configuration files live at the top level of this directory (`comparator/config.json` → `comparator.json`, `comparator/config-xiprime.json` → `comparator-xiprime.json`, `comparator/PrintAxioms*.lean` → `scripts/PrintAxioms*.lean`).
 
 Toolchain: Lean `leanprover/lean4:v4.33.0-rc2`; Mathlib commit `51e6992efd06126df61a496bebf8f49482a4e129` (the commit Mathlib's tag `v4.33.0-rc2` points to, read from the tag archive; pinned in `lake-manifest.json`). Library name: `Zeta23`. Repository: <https://github.com/anthropics/formal-math/tree/main/zeta23>.
 
@@ -14,6 +14,13 @@ lake build Solution.XiPrime && lake env lean scripts/PrintAxioms/XiPrime.lean
 lake env lean scripts/PrintAxioms/PairCeiling.lean
 lake build Challenge          # the trusted statement files; expect only the deliberate sorry placeholders
 ```
+
+### Checking the bandwidth-one ceiling with Comparator
+
+On Linux, run `COMPARATOR_CONFIGS=comparator-pairceiling.json bash ../.github/scripts/comparator-check.sh` from this directory.
+The topic checks the general stability inequality and the exact, decimal, and signed bounds for
+the 256-periodic law. The three law-specific statements still assume `EnclOK`: Comparator checks
+the implications and does not re-derive the enclosures from the law.
 
 ## Recorded results at this commit
 

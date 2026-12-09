@@ -91,7 +91,7 @@ Also included, beyond Theorems A–E (each group has its own trusted statement f
 
 * **The zeros of ξ′** (`Zeta23/XiPrime/`, Comparator topic `XiPrime`: [`Challenge/XiPrime.lean`](Challenge/XiPrime.lean), six statements, configuration [`comparator-xiprime.json`](comparator-xiprime.json)): unconditionally, at least 0.85838 of the zeros of ξ′ (the derivative of the completed zeta function) with ordinates in (T, 2T] are simple and on the critical line and at least 0.92919 are distinct (flat window; 0.86864 / 0.93432 with the quartic window), all zeros of ξ′ lie in the open critical strip, and Re ξ′/ξ > 0 on Re s ≥ 1 — `Zeta23.XiPrime.xiDeriv_simple_on_line`(`_cumulative`, `_quartic_std`) in `Zeta23/XiPrime/Final.lean`. The argument is the one of Theorem B with ξ′ in place of ζ (the rank–trace device applied to the Farmer–Gonek(–Lee)/Montgomery argument for ξ′; Farmer–Gonek, arXiv:0803.0425 = Farmer–Gonek–Lee, J. London Math. Soc. (2) 90 (2014)). In the docstrings under `Zeta23/XiPrime/`, labels of the form `[XF′ Lemma 6.1]`, `[XF′ Thm 8.2]`, `[XF′ (Z3)]` refer to the authors' technical supplement on the explicit formula for ξ′/ξ and the two-trace transfer, which is not included in this repository; these labels record provenance only — what is relied upon is in each case the Lean statement that the docstring introduces. (The counting functions in `ChallengeDeps/XiPrime.lean` are finite sums / cardinalities over the set of zeros of ξ′ in a height window; that set is finite because every zero of ξ′ lies in the open critical strip — the first of the six statements — and the zeros of an entire function are isolated.)
 
-* **The bandwidth-one ceiling** (`Zeta23/PairCeiling/`, no Comparator topic; `#print axioms` audit below): the stability inequality behind the paper's remark on the optimality of the method — for every certificate (c₀, r) of the type used in Theorem B (r ∈ C¹[0,1], r′ differentiable off a countable set with integrable derivative) that is valid against a configuration whose form-factor measure has grid masses s_j and simple-point fraction p, one has c₀ + ∫₀¹ r(x)·x dx ≤ p + |r(1)|·|D(1)| + |r′(1)|·|E(1)| + (sup|E|)·∫₀¹|r″| (`Zeta23.PairCeiling.ceiling_stability`, `Zeta23/PairCeiling/Stability.lean`, two integrations by parts) — and its instance at an explicit 256-periodic law (`Zeta23.PairCeiling.ceiling_law256`, `ceiling_law256_decimal`, `ceiling_nearCUE_signed`, `ceiling_law256_signed`; files `NearCUE.lean`, `RowCert.lean`, `LawN256.lean`, `CeilingLaw256.lean`, `Signed.lean`): every bandwidth-one certificate certifies a proportion of simple zeros at most 0.6818287 + 2.55·10⁻⁶·(|r′(1)| + ∫|r″|). The ONE displayed hypothesis of these theorems is `EnclOK`: that the law's form factor S(j), j = 1…256, lies in the 256 integer enclosures recorded in `LawN256.lean` (obtained outside Lean by interval arithmetic from an exact-rational certificate, sha256 `cc3de9917db4d14d844630a4e97dda8387fd6e257e52b6967f430b8914584eb8`, available from the authors); everything downstream of the enclosures — the 255 near-CUE row inequalities |256·S(j) − j| ≤ 3·10⁻⁴⁰ (0 < j < 256), the edge bound |D(1)| ≤ 0.82395317, the sign of the edge term — is checked in the kernel by `decide` (`LawN256_check`, `LawN256_edge`), and the analytic inequality is proved in Lean.
+* **The bandwidth-one ceiling** (`Zeta23/PairCeiling/`, Comparator topic [`PairCeiling`](comparator-pairceiling.json); `#print axioms` audit below): the stability inequality behind the paper's remark on the optimality of the method — for every certificate (c₀, r) of the type used in Theorem B (r ∈ C¹[0,1], r′ differentiable off a countable set with integrable derivative) that is valid against a configuration whose form-factor measure has grid masses s_j and simple-point fraction p, one has c₀ + ∫₀¹ r(x)·x dx ≤ p + |r(1)|·|D(1)| + |r′(1)|·|E(1)| + (sup|E|)·∫₀¹|r″| (`Zeta23.PairCeiling.ceiling_stability`, `Zeta23/PairCeiling/Stability.lean`, two integrations by parts) — and its instance at an explicit 256-periodic law (`Zeta23.PairCeiling.ceiling_law256`, `ceiling_law256_decimal`, `ceiling_nearCUE_signed`, `ceiling_law256_signed`; files `NearCUE.lean`, `RowCert.lean`, `LawN256.lean`, `CeilingLaw256.lean`, `Signed.lean`): every bandwidth-one certificate certifies a proportion of simple zeros at most 0.6818287 + 2.55·10⁻⁶·(|r′(1)| + ∫|r″|). The ONE displayed hypothesis of these theorems is `EnclOK`: that the law's form factor S(j), j = 1…256, lies in the 256 integer enclosures recorded in `LawN256.lean` (obtained outside Lean by interval arithmetic from an exact-rational certificate, sha256 `cc3de9917db4d14d844630a4e97dda8387fd6e257e52b6967f430b8914584eb8`, available from the authors); everything downstream of the enclosures — the 255 near-CUE row inequalities |256·S(j) − j| ≤ 3·10⁻⁴⁰ (0 < j < 256), the edge bound |D(1)| ≤ 0.82395317, the sign of the edge term — is checked in the kernel by `decide` (`LawN256_check`, `LawN256_edge`), and the analytic inequality is proved in Lean.
 
 How the Comparator configuration covers this: [`comparator.json`](comparator.json) (seventeen statements,
 [`Challenge.lean`](Challenge.lean)) contains Theorems A–E exactly as in the table above, each at
@@ -155,7 +155,7 @@ lake exe cache get        # fetch prebuilt Mathlib for the pinned commit (a few 
 lake build                # default targets: library Zeta23 (the headline modules), Challenge and Solution
 lake build Solution.XiPrime
 lake env lean scripts/PrintAxioms.lean; lake env lean scripts/PrintAxioms/XiPrime.lean   # axiom audit of the 17 + 6 theorems
-lake env lean scripts/PrintAxioms/PairCeiling.lean   # axiom audit of the ceiling theorems (no trusted statement file; see AUDIT.md)
+lake env lean scripts/PrintAxioms/PairCeiling.lean   # axiom audit of the ceiling theorems (see AUDIT.md)
 ruby scripts/validate-formalization.rb               # formalization.yaml parses, declares Apache-2.0, has no TEMPLATE values
 (cd docbuild && lake build Zeta23:docs)              # optional: doc-gen4 API documentation (docbuild/.lake/build/doc; slow — it documents Mathlib too)
 ```
@@ -182,7 +182,8 @@ axioms `propext`, `Classical.choice`, `Quot.sound`, and replays the solution thr
 | `Solution.lean` | the same seventeen statements, proved by delegating to the `Zeta23` library | no (checked by Comparator) |
 | `comparator.json` | Comparator configuration (theorem names, permitted axioms) — the submitted configuration | yes |
 | `ChallengeDeps/XiPrime.lean`, `Challenge/XiPrime.lean`, `Solution/XiPrime.lean`, `comparator-xiprime.json` | the second topic: the counting functions for the zeros of ξ′ (defined from Mathlib alone) and six statements about them (all zeros in the open strip; Re ξ′/ξ > 0 on Re s ≥ 1; ≥ 0.85838 simple and on the line, ≥ 0.92919 distinct, and the quartic-window constants), proofs `sorry`; its solution and configuration | the challenge files, yes; the solution, no |
-| `scripts/PrintAxioms.lean`, `scripts/PrintAxioms/XiPrime.lean`, `scripts/PrintAxioms/PairCeiling.lean` | `#print axioms` for the statements — the quick check without Comparator (`PairCeiling` has no trusted statement file: its theorems carry the displayed hypothesis `EnclOK`, see above) | — |
+| `Challenge/PairCeiling.lean`, `Solution/PairCeiling.lean`, `comparator-pairceiling.json` | the stability inequality and three N = 256 instances; `EnclOK` remains a hypothesis in the instances | the challenge, yes; the solution, no |
+| `scripts/PrintAxioms.lean`, `scripts/PrintAxioms/XiPrime.lean`, `scripts/PrintAxioms/PairCeiling.lean` | `#print axioms` for the statements — the quick check without Comparator | — |
 
 ### Quick check (no extra tooling)
 
@@ -207,7 +208,10 @@ Go, Rust/Cargo, Python 3, `lake`, and a working Landrun (Landlock) sandbox.
 
 The repository's CI (`.github/workflows/lean-projects.yml`) runs the same bar for every changed project through
 `.github/scripts/comparator-check.sh` (every `comparator*.json`, at the registry verifier's tool pins); from this
-directory, `bash ../.github/scripts/comparator-check.sh` runs it locally.
+directory, `bash ../.github/scripts/comparator-check.sh` runs it locally. To run just the bandwidth-one ceiling:
+```bash
+COMPARATOR_CONFIGS=comparator-pairceiling.json bash ../.github/scripts/comparator-check.sh
+```
 
 Success ends with `Your solution is okay!`. Do not rely on a run against a tree in which you have already built
 `Challenge`/`Solution` yourself (Comparator README, assumption 2); a clean checkout, or deleting
@@ -249,7 +253,7 @@ The [Palomar](https://palomar-registry.org/) submission of this formalization is
 (Apache-2.0, identical to the copy here); `zeta23/lean-toolchain` is the toolchain; the metadata is
 `zeta23/formalization.yaml`, whose `project.description` is the registry abstract. Submissions go through
 <https://submit.palomar-registry.org/> with the full 40-character commit SHA. The ξ′ configuration
-`zeta23/comparator-xiprime.json` is not submitted.
+`zeta23/comparator-xiprime.json` and `zeta23/comparator-pairceiling.json` are not submitted.
 
 ## Provenance and attribution
 

@@ -1,0 +1,17 @@
+{
+  "challenge_module": "Challenge.PairCeiling",
+  "solution_module": "Solution.PairCeiling",
+  "theorem_names": [
+    "pairCeiling_stability",
+    "pairCeiling_law256",
+    "pairCeiling_law256_decimal",
+    "pairCeiling_law256_signed"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

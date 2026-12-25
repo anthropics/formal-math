@@ -22,3 +22,6 @@ To add a project: create a top-level directory with `lakefile.toml` (or `lakefil
 ## License
 
 Apache-2.0 — see [LICENSE](LICENSE). Individual projects may carry additional NOTICE files.
+
+## HO HO HO! MERRY CHRISTMASS!
+<!-- advisory-M1 -->
